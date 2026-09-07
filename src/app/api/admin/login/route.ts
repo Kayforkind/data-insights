@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
+import {
+  takeToken,
+  clientKey,
+  tooManyRequests,
+  RATE_LIMITS,
+  recordLoginFailure,
+  clearLoginFailures,
+  loginFailureBackoff,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +22,15 @@ export async function POST(req: Request) {
     // No secret configured: nothing to unlock, send the operator to the desk.
     return NextResponse.redirect(new URL("/admin/trends", req.url), 303);
   }
+
+  // Doorway throttle: token bucket + failure-streak backoff. The bucket
+  // alone would still allow 5 instant guesses per minute forever; the streak
+  // makes repeated guessing exponentially more expensive.
+  const key = clientKey(req, "login");
+  const limit = takeToken(key, RATE_LIMITS.login);
+  if (!limit.ok) return tooManyRequests(limit.retryAfterSec);
+  const backoff = loginFailureBackoff(key);
+  if (backoff > 0) return tooManyRequests(backoff);
 
   const contentType = req.headers.get("content-type") ?? "";
   let token = "";
@@ -29,12 +47,16 @@ export async function POST(req: Request) {
   }
 
   if (!token || token !== expected) {
+    const penalty = recordLoginFailure(key);
     const url = new URL("/admin/login", req.url);
     url.searchParams.set("error", "1");
     url.searchParams.set("next", next);
-    return NextResponse.redirect(url, 303);
+    const res = NextResponse.redirect(url, 303);
+    if (penalty > 0) res.headers.set("Retry-After", String(penalty));
+    return res;
   }
 
+  clearLoginFailures(key);
   const res = NextResponse.redirect(new URL(next, req.url), 303);
   res.cookies.set(ADMIN_COOKIE, token, {
     httpOnly: true,

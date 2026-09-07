@@ -43,7 +43,44 @@ export const RATE_LIMITS = {
   // Thumbnail proxy: a homepage river is dozens of cards; burst must
   // cover a full first paint or every image after the cap looks broken.
   img: { capacity: 200, refillPerMinute: 300 } as RateLimitConfig,
+  // Admin login: the one route that grants access gets the strictest door —
+  // 5 attempts burst, then ~1/minute sustained. Failure streaks stack extra
+  // backoff on top (see loginFailureBackoff).
+  login: { capacity: 5, refillPerMinute: 1 } as RateLimitConfig,
 } as const;
+
+/** Failure-streak backoff for the login route (token-bucket alone is too lenient). */
+const loginFailures = new Map<string, { count: number; lastAt: number }>();
+
+/**
+ * Record a failed login attempt. Returns the extra backoff seconds now in
+ * force: 0 for a first failure, doubling per consecutive failure, capped at
+ * 15 minutes. Calling this deliberately never clears the streak — only a
+ * successful login does.
+ */
+export function recordLoginFailure(key: string, now = Date.now()): number {
+  const entry = loginFailures.get(key);
+  const count = Math.min((entry?.count ?? 0) + 1, 20);
+  loginFailures.set(key, { count, lastAt: now });
+  return Math.min(count * count * 2, 900);
+}
+
+/** Clear the failure streak after a successful login. */
+export function clearLoginFailures(key: string): void {
+  loginFailures.delete(key);
+}
+
+/** Current extra backoff seconds for a key (0 when the streak is cold/expired). */
+export function loginFailureBackoff(key: string, now = Date.now()): number {
+  const entry = loginFailures.get(key);
+  if (!entry) return 0;
+  // Streak cools after 15 quiet minutes.
+  if (now - entry.lastAt > 900_000) {
+    loginFailures.delete(key);
+    return 0;
+  }
+  return Math.min(entry.count * entry.count * 2, 900);
+}
 
 export function takeToken(
   key: string,

@@ -149,6 +149,20 @@ async function tick(): Promise<void> {
       console.warn("[scheduler] trends pass failed:", err instanceof Error ? err.message : err);
     }
 
+    // Daily store backup: idempotent per day, so the 5-min tick is safe.
+    try {
+      const { backupStoresDaily } = await import("./backup");
+      const backup = await backupStoresDaily();
+      if (backup.ran && backup.result) {
+        console.log(
+          `[scheduler] backup: ${backup.result.copied.length} stores → ${backup.result.stamp}` +
+            (backup.result.pruned.length ? ` (pruned ${backup.result.pruned.length} old)` : ""),
+        );
+      }
+    } catch (err) {
+      console.warn("[scheduler] backup failed:", err instanceof Error ? err.message : err);
+    }
+
     const hb = heartbeat();
     hb.ticks += 1;
     hb.lastTickAt = startedAt;
