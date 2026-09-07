@@ -14,11 +14,15 @@ function fmtDate(ts: number) {
 
 export function BriefingHero({ report }: { report: DailyReport }) {
   return (
-    <header className="hero-grid overflow-hidden border-b border-white/10 text-white">
-      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.26em] text-white/50">
-          <span className="text-gold-soft">Daily insights / field note</span>
-          <span className="tnum">{report.date}</span>
+    <header className="hero-grid grain overflow-hidden border-b border-white/10 text-white">
+      <div className="relative mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
+        {/* The broadsheet dateline — engraved between rules, like the paper's */}
+        <div className="flex items-center gap-4 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/45">
+          <span className="h-px flex-1 bg-white/15" />
+          <span className="tnum whitespace-nowrap text-gold-soft">{report.date}</span>
+          <span aria-hidden>·</span>
+          <span>The Briefing Room</span>
+          <span className="h-px flex-1 bg-white/15" />
         </div>
         <div className="mt-7 grid gap-10 lg:grid-cols-[1fr_310px] lg:items-end">
           <div>
@@ -26,11 +30,11 @@ export function BriefingHero({ report }: { report: DailyReport }) {
               <span className="h-px w-8 bg-gold" />
               Founder &amp; innovator briefing
             </div>
-            <h1 className="max-w-4xl font-serif-display text-4xl font-medium leading-[1.02] md:text-6xl">
+            <h1 className="max-w-4xl font-serif-display text-4xl font-medium leading-[1.06] md:text-6xl">
               The Scout Report
               <span className="block text-gold-soft">What is moving now.</span>
             </h1>
-            <p className="mt-5 max-w-3xl text-[15px] leading-7 text-white/65">
+            <p className="drop-cap mt-5 max-w-3xl text-[15px] leading-7 text-white/65">
               A concise field note on the signals, technologies, risks, and opportunities most likely to shape the next operating cycle.
             </p>
             <div className="mt-5 flex flex-wrap gap-2 text-[11px] text-white/55">

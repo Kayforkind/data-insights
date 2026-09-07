@@ -1,19 +1,32 @@
 import { NextResponse } from "next/server";
-import { loadDailyReport } from "@/lib/report-server";
+import { ensureStories } from "@/lib/report-server";
+import { archiveCount, readArchiveStories } from "@/lib/storyArchive";
 import { portalCard, UNLICENSED_SURFACE } from "@/lib/rights";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const report = await loadDailyReport();
+/**
+ * GET /api/portal?limit=100&offset=0
+ * Bounded pagination over the append-only archive (newest first). Defaults
+ * match the previous fixed behavior (100 cards) so existing clients work
+ * unchanged; callers can page deeper with offset.
+ */
+export async function GET(req: Request) {
+  // Serve the archive; scheduler/Refresh are the only network pulls.
+  await ensureStories();
+
+  const params = new URL(req.url).searchParams;
+  const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 100));
+  const offset = Math.max(0, Math.min(10_000, Number(params.get("offset")) || 0));
+
+  const stories = (await readArchiveStories()).slice(offset, offset + limit);
   return NextResponse.json(
     {
       rights: UNLICENSED_SURFACE,
-      date: report.date,
-      generatedAt: report.generatedAt,
-      sourcesUsed: report.sourcesUsed,
-      sourcesFailed: report.sourcesFailed,
-      cards: report.events.map(portalCard),
+      total: await archiveCount(),
+      offset,
+      limit,
+      cards: stories.map(portalCard),
     },
     {
       headers: { "Cache-Control": "public, max-age=120, stale-while-revalidate=300" },

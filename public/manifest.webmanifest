@@ -1,0 +1,19 @@
+{
+  "name": "Navigators Insights — Founder Intelligence",
+  "short_name": "NavigatorsInsights",
+  "description": "Live news intelligence with AI assessments, category rivers, and per-story analysis.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c172b",
+  "theme_color": "#0c172b",
+  "categories": ["news", "business", "technology"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

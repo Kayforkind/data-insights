@@ -1,6 +1,7 @@
 import type { ImpactDimension, ReportEvent } from "@/lib/types";
 import { SOURCES } from "@/lib/types";
 import { TopicBadge } from "./TopicBadge";
+import { formatPostedAt } from "@/lib/dates";
 
 const DIM_COLOR: Record<ImpactDimension, string> = {
   "Information Security": "#b3122d",
@@ -81,7 +82,7 @@ export function EventCard({ event }: { event: ReportEvent }) {
         <tbody>
           <Row k="Who" v={event.who} />
           <Row k="What" v={event.what} />
-          <Row k="When" v={event.when} />
+          <Row k="When" v={formatPostedAt(event.publishedAt)} />
           <Row k="Where" v={event.where} />
           <Row k="Why" v={event.why} />
           <Row k="How" v={event.how} last />
@@ -138,7 +139,7 @@ function Row({ k, v, last }: { k: string; v: string; last?: boolean }) {
     <tr className={last ? "" : ""}>
       <th
         scope="row"
-        className="w-16 py-1.5 pr-3 text-left align-top text-[10px] font-semibold uppercase tracking-[0.14em] text-muted"
+        className="museum-label w-16 py-1.5 pr-3 text-left align-top"
       >
         {k}
       </th>

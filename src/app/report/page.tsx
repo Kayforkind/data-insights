@@ -1,24 +1,20 @@
-import { ingestAll } from "@/lib/ingest";
-import { synthesizeReport } from "@/lib/synthesize";
-import { getCachedReport, setCachedReport } from "@/lib/cache";
+import { loadDailyReport } from "@/lib/report-server";
+import { ReadingProgress } from "@/components/report/ReadingProgress";
+import { DossierFolder } from "@/components/atrium/DossierFolder";
 import { BriefingHero } from "@/components/report/BriefingHero";
 import { ReportCharts } from "@/components/report/ReportCharts";
 import { TopThemes } from "@/components/report/TopThemes";
 import { FocusTopics } from "@/components/report/FocusTopics";
 import { ImpactSections } from "@/components/report/ImpactSections";
 import { KeyQuestions } from "@/components/report/KeyQuestions";
+import { WireMovers } from "@/components/trends/WireMovers";
 import { SiteNav } from "@/components/SiteNav";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function ReportPage() {
-  let report = getCachedReport();
-  if (!report) {
-    const { events, sourcesUsed, sourcesFailed } = await ingestAll();
-    report = await synthesizeReport(events, sourcesUsed, sourcesFailed);
-    setCachedReport(report);
-  }
+  const report = await loadDailyReport();
 
   if (report.totalEvents === 0) {
     return (
@@ -39,6 +35,7 @@ export default async function ReportPage() {
 
   return (
     <main className="min-h-full">
+      <ReadingProgress />
       <SiteNav />
       <BriefingHero report={report} />
       <div className="no-print border-b border-rule bg-surface">
@@ -50,11 +47,42 @@ export default async function ReportPage() {
           </div>
         </div>
       </div>
+      {/* The dossier cover — the one indulgence: the spread opens from a
+          manila folder whose flap lifts once, on the room clock. */}
+      <section aria-label="Today's dossier" className="section-wash border-b border-rule">
+        <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+          <DossierFolder
+            eyebrow="The dossier cover"
+            title="The day's briefing"
+            briefing={{
+              date: new Date(report.generatedAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              }).toUpperCase(),
+              preparedAt: new Date(report.generatedAt).toLocaleString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+              executiveSummary:
+                report.executiveSummary.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") ||
+                report.executiveSummary,
+              keyQuestions: report.keyQuestions,
+              topThemes: report.topThemes,
+              storyCount: report.totalEvents,
+              sourceCount: report.sourcesUsed.length,
+            }}
+          />
+        </div>
+      </section>
       <ReportCharts report={report} />
       <TopThemes report={report} />
       <FocusTopics report={report} />
       <ImpactSections report={report} />
       <KeyQuestions report={report} />
+      {/* The Wire — top movers across the trend boards (Trends plan §12).
+          Renders an honest "no movement" state pre-first-cycle. */}
+      <WireMovers />
     </main>
   );
 }

@@ -1,6 +1,19 @@
 @import "tailwindcss";
 
+/* ===========================================================================
+   THE INSTITUTE AT NIGHT — design tokens (Phase 0 of docs/visual-plan.md)
+
+   The palette gets its thesis: deep navy walls, warm lamplight gold, paper
+   surfaces, brass fittings. Motion runs on ONE clock — five duration tokens
+   and three easings consumed by CSS and framer-motion alike. Two textures
+   (paper grain, wall grain) and three depths (glass, plaque, desk) are
+   tokens so every room agrees with every other room.
+   =========================================================================== */
+
 :root {
+  color-scheme: light;
+
+  /* -- Room palette (day mode: the institute by day) -- */
   --background: #f4f1eb;
   --foreground: #142033;
   --ink: #142033;
@@ -17,6 +30,66 @@
   --surface-3: #e6e1d8;
   --shadow-sm: 0 8px 24px rgba(20, 32, 51, 0.06);
   --shadow-md: 0 18px 50px rgba(20, 32, 51, 0.11);
+  --scroll-track: #ebe7df;
+  --scroll-thumb: #c4bcae;
+
+  /* -- One clock: motion tokens -- */
+  --dur-micro: 120ms;   /* presses, toggles, chip flips */
+  --dur-control: 200ms; /* hovers, menus, switches */
+  --dur-object: 320ms;  /* cards, drawers, catalog cards */
+  --dur-room: 560ms;    /* section reveals, folder opens */
+  --dur-induction: 900ms; /* the one big moment, used sparingly */
+
+  /* -- Easing tokens -- */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);  /* reveals, entrances */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);       /* departures */
+  --ease-room: cubic-bezier(0.65, 0, 0.35, 1);   /* door-walk, page turns */
+
+  /* -- Stagger -- */
+  --stagger-step: 40ms; /* one stagger step; max 3 items at once */
+
+  /* -- Textures -- */
+  /* Paper grain: a tiny feTurbulence SVG tile, inlined so it needs no request. */
+  --grain-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.055'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain-opacity: 0.5;
+  /* Morning light by day is softer than the lamps at night. */
+  --lamp-strength: 0.55;
+  /* Wall grain for dark rooms: slightly stronger, cooler. */
+  --wall-grain-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.08'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23w)'/%3E%3C/svg%3E");
+  --wall-grain-opacity: 0.35;
+
+  /* -- Depth tokens (three depths only) -- */
+  --glass-ring: inset 0 1px 0 rgba(255, 255, 255, 0.25); /* museum glass sheen */
+  --plaque-depth: inset 0 -2px 0 rgba(0, 0, 0, 0.18);    /* engraved wall plate */
+  --desk-shadow: 0 2px 6px rgba(20, 32, 51, 0.08);        /* document on a desk */
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* -- Room palette (night mode: the institute at night) -- */
+  --background: #0c172b;
+  --foreground: #e8e6df;
+  --ink: #e8e6df;
+  --ink-soft: #b4b8c4;
+  --navy: #1a2b4a;
+  --indigo: #8aa0c8;
+  --gold: #d6b16a;
+  --gold-soft: #e4c78a;
+  --muted: #8b93a3;
+  --rule: #2a3548;
+  --surface: #121c30;
+  --surface-2: #18243a;
+  --surface-3: #1e2c44;
+  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --scroll-track: #0c172b;
+  --scroll-thumb: #3a4a63;
+
+  /* Lamp pools are warmer and slightly stronger at night. */
+  --grain-opacity: 0.7;
+  --wall-grain-opacity: 0.55;
+  --lamp-strength: 1;
 }
 
 @theme inline {
@@ -42,6 +115,10 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* The whole document is one room: the door-wipe animates this name whenever
+     a navigation runs through document.startViewTransition (DoorWipe.tsx).
+     With no transition started the name is inert. */
+  view-transition-name: rooms;
 }
 
 body {
@@ -51,12 +128,444 @@ body {
 }
 
 .font-serif-display {
-  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif), ui-serif, Georgia, "Times New Roman", serif;
   letter-spacing: -0.018em;
+  font-optical-sizing: auto;
 }
 
 .text-balance { text-wrap: balance; }
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* ---- The broadsheet (visual plan Phase 4 — the Briefing Room) ----
+   The daily report set as a reading room: a drop cap on the lede, engraved
+   dateline above it. */
+.drop-cap::first-letter {
+  float: left;
+  font-family: var(--font-serif), ui-serif, Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  font-size: 3.3em;
+  line-height: 0.82;
+  padding-right: 0.12em;
+  padding-top: 0.06em;
+  color: var(--gold);
+}
+
+/* Long unbreakable tokens (repo names, URLs, slugs) must never widen a card
+   or push a layout past the viewport. `anywhere` (not `break-word`) so it
+   also shrinks min-content sizing. */
+h1, h2, h3, h4, p, blockquote, li, dt, dd, figcaption {
+  overflow-wrap: anywhere;
+}
+
+/* Keeps white overlay headlines readable over light or busy photos. */
+.title-shadow { text-shadow: 0 1px 2px rgba(0,0,0,0.65), 0 4px 16px rgba(0,0,0,0.45); }
+
+/* ---- The building's ambient shell (visual plan Phase 1: the shell) ----
+   One lamp pool falls from the top of every room; one paper grain lies over
+   every surface. Both are fixed, pointer-transparent overlays that blend with
+   the room beneath them — multiply by day (paper), screen by night (film
+   grain). Static by construction; reduced-motion has nothing to disable. */
+.ambient-lamp,
+.ambient-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.ambient-lamp {
+  background: radial-gradient(
+    80% 52% at 50% 0%,
+    rgba(214, 177, 106, calc(0.20 * var(--lamp-strength, 1))) 0%,
+    rgba(214, 177, 106, calc(0.07 * var(--lamp-strength, 1))) 42%,
+    transparent 76%
+  );
+  mix-blend-mode: soft-light;
+}
+html.dark .ambient-lamp { mix-blend-mode: screen; }
+.ambient-grain {
+  background-image: var(--grain-url);
+  background-size: 160px 160px;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: multiply;
+}
+html.dark .ambient-grain { mix-blend-mode: screen; }
+
+/* ---- The museum label (Part II of the visual plan) ----
+   Every object on the site gets labeled like a museum exhibit: what it is,
+   when, from where. One class, reused in every room. */
+.museum-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.museum-label-gold {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+/* The lit room: a small brass lamp dot marking the nav entry you are standing
+   in (visual plan Phase 1 — nav as building directory). */
+.lamp-mark {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--gold-soft);
+  box-shadow: 0 0 6px rgba(214, 177, 106, 0.8);
+}
+
+@keyframes lampPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(214, 177, 106, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(214, 177, 106, 0); }
+}
+.lamp-live { animation: lampPulse 2.4s ease-in-out infinite; }
+
+/* ---- The dossier folder (visual plan component kit #2) ----
+   A manila folder on the atrium's front desk. The flap lifts once — 560ms,
+   the room clock — and stays open for the visit; it is a real object, not
+   an accordion. */
+.folder { perspective: 1200px; }
+.folder-flap {
+  transform-origin: top center;
+  backface-visibility: hidden;
+  transition:
+    transform var(--dur-room) var(--ease-room),
+    opacity var(--dur-room) var(--ease-room);
+}
+.folder-flap.flap-open {
+  transform: rotateX(-92deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.fold-out {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    max-height var(--dur-room) var(--ease-room),
+    opacity var(--dur-room) var(--ease-room),
+    visibility 0s linear var(--dur-room);
+}
+.fold-out[data-folded="false"] {
+  max-height: 560px;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    max-height var(--dur-room) var(--ease-room),
+    opacity var(--dur-room) var(--ease-room),
+    visibility 0s;
+}
+
+/* ---- The brass plaque (visual plan component kit #1/#3 — the stats) ----
+   Flat, engraved, mounted on the wall: a dark surface, double hairline gold
+   frame, a serif tabular numeral, and the museum label beneath. No floating,
+   no hover lift — plaques don't move. */
+.brass-plaque {
+  position: relative;
+  border: 1px solid rgba(214, 177, 106, 0.45);
+  outline: 1px solid rgba(214, 177, 106, 0.18);
+  outline-offset: 3px;
+  background:
+    linear-gradient(160deg, rgba(214, 177, 106, 0.10) 0%, transparent 42%),
+    var(--surface);
+  box-shadow:
+    var(--plaque-depth),
+    0 10px 26px rgba(20, 32, 51, 0.16);
+}
+.brass-plaque::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain-url);
+  opacity: calc(var(--grain-opacity) * 0.8);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+html.dark .brass-plaque::before { mix-blend-mode: screen; }
+
+/* The brass pin — a tiny lamp-dot that heads every museum label on the
+   hall's objects (visual plan Part VI, component kit #1). */
+.brass-pin {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--gold-soft);
+  box-shadow: 0 0 5px rgba(214, 177, 106, 0.7);
+}
+
+/* ---- The film room (visual plan Phase 3 — the Hall) ----
+   Film cards carry a filmstrip edge (sprocket holes as a repeated dot
+   gradient) and, on hover, the faint glow of a screen lighting up. The
+   honesty labels on the card are untouched — the glow is just the lamp. */
+.film-strip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background-image: radial-gradient(
+    circle at 7px 4px,
+    rgba(214, 177, 106, 0.38) 2px,
+    transparent 2.6px
+  );
+  background-size: 14px 8px;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+.film-screen {
+  transition:
+    box-shadow var(--dur-control) var(--ease-enter),
+    border-color var(--dur-control) var(--ease-enter);
+}
+.film-screen:hover {
+  border-color: rgba(214, 177, 106, 0.65);
+  box-shadow:
+    0 0 0 1px rgba(214, 177, 106, 0.3),
+    0 0 26px rgba(214, 177, 106, 0.16);
+}
+
+/* ---- The instrument frame (visual plan Phase 5 — the Observatory; kit #3) ----
+   A thin gold border with dial ticks along the top edge and an engraved
+   caption. Charts and dials sit inside it like instruments on a stand. */
+.instrument-frame {
+  position: relative;
+  border: 1px solid rgba(184, 139, 61, 0.45);
+  background:
+    linear-gradient(160deg, rgba(184, 139, 61, 0.05) 0%, transparent 38%),
+    var(--surface);
+}
+.instrument-frame::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(220px, 60%);
+  height: 7px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(184, 139, 61, 0.55) 0 1px,
+    transparent 1px 14px
+  );
+  pointer-events: none;
+}
+
+/* ---- The Engine Room (visual plan Phase 6) ----
+   Agents as stations along labeled rails (SVG — labeled beats three.js here).
+   The machinery visualizes desk structure; it does not fake runtime state. */
+.engine-rails {
+  width: 100%;
+}
+.engine-rails svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.engine-rails text {
+  font-family: var(--font-serif), Georgia, serif;
+}
+.engine-rail-feeder {
+  stroke: rgba(184, 139, 61, 0.45);
+  stroke-width: 1.5;
+}
+.engine-rail-label {
+  fill: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.engine-rail-stream {
+  stroke-dashoffset: 0;
+  transition: opacity var(--dur-control) var(--ease-enter), stroke-width var(--dur-control) var(--ease-enter);
+}
+.engine-station {
+  cursor: pointer;
+  outline: none;
+}
+.engine-station:focus-visible .engine-station-node {
+  stroke: var(--gold);
+  stroke-width: 2;
+}
+.engine-station-node {
+  transition: r var(--dur-control) var(--ease-enter);
+}
+.engine-station-active .engine-station-node {
+  r: 9;
+}
+.engine-station-active .engine-rail-stream {
+  animation: rail-flow 1.6s linear infinite;
+}
+@keyframes rail-flow {
+  to { stroke-dashoffset: -32; }
+}
+.engine-station-name {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.engine-station-role {
+  fill: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+/* The telegraph tape — task logs in a brass-framed viewport.
+   Entries land at the bottom and the tape follows; monospace on the
+   object clock. */
+.telegraph-tape {
+  border: 1px solid rgba(184, 139, 61, 0.5);
+  background: var(--surface-2);
+}
+.telegraph-tape-viewport {
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+.telegraph-tape-entry {
+  display: flex;
+  gap: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.telegraph-tape-time {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.telegraph-tape-glyph {
+  flex-shrink: 0;
+}
+.telegraph-tape-info .telegraph-tape-glyph { color: var(--muted); }
+.telegraph-tape-warn .telegraph-tape-glyph { color: #d9a441; }
+.telegraph-tape-error .telegraph-tape-glyph { color: #d05c5c; }
+.telegraph-tape-text { color: var(--ink-soft); }
+.telegraph-tape-empty {
+  color: var(--muted);
+  font-style: italic;
+  padding: 4px 0;
+}
+
+/* Status lamps — informative only: lamp state = real pipeline state.
+   Green/amber/red with a soft glow; the pulse runs on the control clock. */
+.status-lamp {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-lamp-green {
+  background: #4a9d6b;
+  box-shadow: 0 0 6px rgba(74, 157, 107, 0.6);
+}
+.status-lamp-amber {
+  background: #d9a441;
+  box-shadow: 0 0 6px rgba(217, 164, 65, 0.6);
+}
+.status-lamp-red {
+  background: #d05c5c;
+  box-shadow: 0 0 6px rgba(208, 92, 92, 0.6);
+}
+.status-lamp-off {
+  background: var(--surface-3, #2a2f3a);
+  box-shadow: none;
+}
+
+/* ---- The brass switch (visual plan component kit #7) ----
+   The view toggle: 200ms press with a spring-back. The knob travels on the
+   control clock; the label that lights up is the view you're in. */
+.brass-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(184, 139, 61, 0.5);
+  background: var(--surface-2);
+}
+.brass-switch button {
+  padding: 5px 14px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition:
+    color var(--dur-control) var(--ease-enter),
+    background-color var(--dur-control) var(--ease-enter),
+    transform var(--dur-micro) var(--ease-enter);
+}
+.brass-switch button:active {
+  transform: scale(0.96); /* the spring-back press */
+}
+.brass-switch button[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--navy-deep);
+}
+
+/* ---- The induction moment (visual plan Phase 3 — the Hall) ----
+   One 900ms sequence when a wing opens: the lamp warms up (PortraitLamp's
+   uniform drives the first half) and the citation fades in last. One-time
+   per visit; the page is still afterwards. */
+@keyframes citation-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.wing-citation {
+  animation: citation-in 500ms var(--ease-enter) 400ms both;
+}
+
+/* ---- Grain overlay (one texture token, used by every room) ---- */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain-url);
+  opacity: var(--grain-opacity);
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+html.dark .grain::after { mix-blend-mode: screen; }
+.wall-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--wall-grain-url);
+  opacity: var(--wall-grain-opacity);
+  pointer-events: none;
+}
+
+/* ---- The lamp pool (Part II: light is a token) ----
+   A room's one light source. Place with utility classes; intensity via
+   --lamp-strength. */
+.lamp-pool {
+  position: relative;
+}
+.lamp-pool::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    60% 45% at 50% 0%,
+    rgba(214, 177, 106, calc(0.16 * var(--lamp-strength, 1))) 0%,
+    rgba(214, 177, 106, calc(0.05 * var(--lamp-strength, 1))) 45%,
+    transparent 75%
+  );
+  pointer-events: none;
+}
 
 /* Premium editorial surfaces */
 .paper-card {
@@ -66,7 +575,10 @@ body {
 }
 
 .paper-card-hover {
-  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    transform var(--dur-control) var(--ease-enter),
+    box-shadow var(--dur-control) var(--ease-enter),
+    border-color var(--dur-control) var(--ease-enter);
 }
 .paper-card-hover:hover {
   transform: translateY(-3px);
@@ -93,7 +605,7 @@ body {
 }
 
 .section-wash {
-  background: linear-gradient(180deg, #f4f1eb 0%, #ece8df 100%);
+  background: linear-gradient(180deg, var(--background) 0%, var(--surface-2) 100%);
 }
 
 .rule-top { border-top: 1px solid var(--rule); }
@@ -106,7 +618,9 @@ body {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-up { animation: fadeUp 500ms ease-out both; }
+.animate-fade-up {
+  animation: fadeUp var(--dur-room) var(--ease-enter) both;
+}
 
 @keyframes pulseDot {
   0%, 100% { box-shadow: 0 0 0 0 rgba(46,125,91,0.22); }
@@ -114,13 +628,105 @@ body {
 }
 .live-dot { animation: pulseDot 2.4s ease-in-out infinite; }
 
+@keyframes sliderProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.slider-progress {
+  transform-origin: left;
+  animation: sliderProgress 6s linear forwards;
+}
+
+/* Horizontal scroll strips without a visible scrollbar (tabs, chips). */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---- Category backdrops (living themes) ---- */
+.backdrop-svg { width: 100%; height: 100%; }
+
+@keyframes bdDash { to { stroke-dashoffset: -240; } }
+.bd-dash { stroke-dasharray: 10 8; animation: bdDash 7s linear infinite; }
+
+@keyframes bdBlink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.bd-blink { animation: bdBlink 2.6s ease-in-out infinite; }
+
+@keyframes bdDrift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
+.bd-drift { animation: bdDrift 10s ease-in-out infinite alternate; }
+
+@keyframes bdSpinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.bd-spin-slow { transform-origin: center; animation: bdSpinSlow 24s linear infinite; }
+
+@keyframes bdFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+.bd-float { animation: bdFloat 6s ease-in-out infinite; }
+
+@keyframes bdGrow { 0% { transform: scaleY(0.55); } 100% { transform: scaleY(1); } }
+.bd-grow { animation: bdGrow 1.4s ease-out both; }
+
+@keyframes bdSlide { from { transform: translate(0, 0); } to { transform: translate(46px, 46px); } }
+.bd-slide { animation: bdSlide 6s linear infinite; }
+
+@keyframes bdPing { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(1.9); opacity: 0; } }
+.bd-ping { transform-origin: center; transform-box: fill-box; animation: bdPing 3.2s ease-out infinite; }
+
+@keyframes bdBreathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.bd-breathe { animation: bdBreathe 5s ease-in-out infinite; }
+
+/* ---- Marquee ticker (latest headlines) ---- */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { display: inline-flex; white-space: nowrap; animation: marquee 45s linear infinite; will-change: transform; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* ---- Walking between rooms: the View Transitions door-wipe (Phase 0b) ----
+   Every same-origin navigation runs through document.startViewTransition
+   (see components/DoorWipe.tsx). One vertical brass edge sweeps across the
+   viewport left-to-right: the old room's snapshot disappears behind it, the
+   new room's snapshot is revealed ahead of it. The edge itself is painted
+   with a drop-shadow glow on the new snapshot's clip edge — filter applies
+   after clipping, so the glow rides the moving seam. Browsers without the
+   API navigate instantly (no transition is started); prefers-reduced-motion
+   users get a plain navigation. */
+@keyframes door-wipe-in {
+  from { clip-path: inset(0 100% 0 0); } /* hidden; right edge at 0% */
+  to { clip-path: inset(0 0 0 0); }      /* revealed left-to-right */
+}
+@keyframes door-wipe-out {
+  from { clip-path: inset(0 0 0 0); }    /* fully visible */
+  to { clip-path: inset(0 0 0 100%); }   /* hidden; edge swept to 100% */
+}
+::view-transition-old(rooms) {
+  animation: door-wipe-out var(--dur-room) var(--ease-room) forwards;
+}
+::view-transition-new(rooms) {
+  animation: door-wipe-in var(--dur-room) var(--ease-room) forwards;
+  /* The brass door edge: a warm glow just right of the moving clip seam. */
+  filter: drop-shadow(14px 0 18px rgba(214, 177, 106, 0.5));
+  z-index: 1;
+}
+::view-transition-group(rooms) {
+  animation-duration: var(--dur-room);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(rooms),
+  ::view-transition-new(rooms) {
+    animation: none !important;
+  }
+  .bd-dash, .bd-blink, .bd-drift, .bd-spin-slow, .bd-float, .bd-grow, .bd-slide, .bd-ping, .bd-breathe, .marquee-track, .lamp-live, .live-dot { animation: none !important; }
+  .folder-flap, .fold-out { transition: none !important; }
+  .wing-citation { animation: none !important; }
+}
+
+/* Safe-area helper for the mobile app tab bar */
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.25rem); }
+
 ::-webkit-scrollbar { width: 9px; height: 9px; }
-::-webkit-scrollbar-track { background: #ebe7df; }
-::-webkit-scrollbar-thumb { background: #c4bcae; border-radius: 6px; }
+::-webkit-scrollbar-track { background: var(--scroll-track); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 6px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; color: #000; }
   .paper-card { box-shadow: none !important; }
+  .grain::after, .wall-grain::before, .ambient-lamp, .ambient-grain { display: none !important; }
 }

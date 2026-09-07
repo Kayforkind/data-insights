@@ -1,4 +1,5 @@
-import type { ContentBasis, DailyReport, ReportEvent, SourceId } from "./types";
+import type { ContentBasis, DailyReport, ReportEvent, SocialPulse, SourceId } from "./types";
+import { classifyCategories } from "./categories";
 
 export type { ContentBasis };
 
@@ -30,6 +31,32 @@ export function feedText(value: unknown): string {
     return String((value as { "#text"?: unknown })["#text"] ?? "");
   }
   return "";
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  mdash: "—", ndash: "–", hellip: "…", rsquo: "’", lsquo: "‘",
+  rdquo: "”", ldquo: "“", eacute: "é", egrave: "è", ccedil: "ç",
+  uuml: "ü", ouml: "ö", auml: "ä", deg: "°", plusmn: "±",
+};
+
+/** Decode HTML entities (&#8216;, &amp;, &hellip;) that feeds leave inside text nodes. */
+export function decodeEntities(input: string): string {
+  let out = input;
+  // Two passes handle double-encoded feeds (&amp;#8216;).
+  for (let pass = 0; pass < 2; pass++) {
+    out = out.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (match, body: string) => {
+      if (body.startsWith("#")) {
+        const code =
+          body[1] === "x" || body[1] === "X"
+            ? parseInt(body.slice(2), 16)
+            : parseInt(body.slice(1), 10);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+      }
+      return NAMED_ENTITIES[body.toLowerCase()] ?? match;
+    });
+  }
+  return out;
 }
 
 function stripHtml(s: string): string {
@@ -121,6 +148,62 @@ export function portalCard(event: ReportEvent) {
     contentBasis: event.contentBasis,
     topics: event.topics,
     impacts: event.impacts,
+    categories: event.categories ?? classifyCategories(event.title, event.excerpt, event.source),
+    alsoOn: event.alsoOn ?? null,
     score: event.score ?? null,
+    updatedAt: event.updatedAt ?? null,
+    revisionCount: event.revisions?.length ?? 0,
+    winning: Boolean(event.socialPulse),
   };
+}
+
+export type PortalCardData = ReturnType<typeof portalCard>;
+
+/** Compact card payload back into the shape PortalCard expects. */
+export function eventFromPortalCard(card: PortalCardData): ReportEvent {
+  return {
+    id: card.id,
+    source: card.source,
+    title: card.title,
+    url: card.url,
+    publishedAt: card.publishedAt,
+    score: card.score ?? undefined,
+    who: "",
+    what: card.title,
+    when: "",
+    where: "",
+    why: "",
+    how: "",
+    summary: card.dek,
+    excerpt: card.excerpt ?? undefined,
+    imageUrl: card.imageUrl ?? undefined,
+    contentBasis: card.contentBasis,
+    impacts: card.impacts,
+    signals: [],
+    ideasWorthExploring: [],
+    whatToWatch: [],
+    topics: card.topics,
+    categories: card.categories,
+    alsoOn: card.alsoOn ?? undefined,
+    updatedAt: card.updatedAt ?? undefined,
+    revisions:
+      card.revisionCount > 0
+        ? [
+            {
+              previousTitle: "",
+              newTitle: card.title,
+              notedAt: card.updatedAt ?? card.publishedAt,
+            },
+          ]
+        : undefined,
+    socialPulse: winningPulseFromCard(card),
+  };
+}
+
+export function winningPulseFromCard(card: PortalCardData): SocialPulse | undefined {
+  if (!card.winning) return undefined;
+  const source = card.source;
+  const platform: SocialPulse["platform"] =
+    source === "youtube" || source === "instagram" ? source : "reddit";
+  return { platform, reactions: [] };
 }

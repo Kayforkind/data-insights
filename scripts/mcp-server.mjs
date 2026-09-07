@@ -19,22 +19,37 @@ async function handle(message) {
   if (message.method === "notifications/initialized") return null;
   if (message.method === "tools/list") {
     return { jsonrpc: "2.0", id: message.id, result: { tools: [
-      { name: "get_daily_report", description: "Get today's synthesized founder intelligence report.", inputSchema: { type: "object", properties: {} } },
-      { name: "get_weekly_report", description: "Get the weekly synthesis with themes, risks, opportunities, and experiments.", inputSchema: { type: "object", properties: {} } },
-      { name: "get_analyst_recommendations", description: "Get explainable analyst posture and recommendations.", inputSchema: { type: "object", properties: {} } },
-      { name: "search_signals", description: "Search today's signals by keyword, topic, or source.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Search term" } }, required: ["query"] } },
+      { name: "get_live_posts", description: "Get current live posts and story permalinks. Reports are intentionally excluded.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 100 }, offset: { type: "integer", minimum: 0, maximum: 10000 } } } },
+      { name: "search_live_posts", description: "Search current live posts by keyword, topic, category, or source. Reports are intentionally excluded.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Search term" }, category: { type: "string", description: "Optional news-section filter" }, topic: { type: "string", description: "Optional topic filter" }, limit: { type: "integer", minimum: 1, maximum: 50 }, offset: { type: "integer", minimum: 0 } }, required: ["query"] } },
+      { name: "get_trends", description: "Get topics/sections accelerating right now (momentum vs baseline) plus cross-story themes. Live analysis only — daily/weekly reports stay excluded.", inputSchema: { type: "object", properties: {} } },
+      { name: "generate_ideas", description: "Generate grounded, buildable ideas from live posts and their assessments.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 5 } } } },
     ] } };
   }
   if (message.method === "tools/call") {
     const name = message.params?.name;
-    if (name === "get_daily_report") return { jsonrpc: "2.0", id: message.id, result: result(await get("/api/report")) };
-    if (name === "get_weekly_report") return { jsonrpc: "2.0", id: message.id, result: result(await get("/api/weekly")) };
-    if (name === "get_analyst_recommendations") return { jsonrpc: "2.0", id: message.id, result: result(await get("/api/analyst")) };
-    if (name === "search_signals") {
-      const daily = await get("/api/report");
-      const query = String(message.params?.arguments?.query || "").toLowerCase();
-      const events = daily.events.filter((event) => `${event.title} ${event.summary} ${event.topics.join(" ")} ${event.source}`.toLowerCase().includes(query));
-      return { jsonrpc: "2.0", id: message.id, result: result(events) };
+    if (name === "get_live_posts") {
+      const limit = Math.min(100, Math.max(1, Number(message.params?.arguments?.limit || 40)));
+      const offset = Math.min(10000, Math.max(0, Number(message.params?.arguments?.offset || 0)));
+      const portal = await get(`/api/portal?limit=${limit}&offset=${offset}`);
+      return { jsonrpc: "2.0", id: message.id, result: result({ total: portal.total, offset, limit, posts: portal.cards || [] }) };
+    }
+    if (name === "search_live_posts") {
+      const args = message.params?.arguments || {};
+      const params = new URLSearchParams({ q: String(args.query || "").slice(0, 200) });
+      if (args.category) params.set("category", String(args.category));
+      if (args.topic) params.set("topic", String(args.topic));
+      params.set("limit", String(Math.min(50, Math.max(1, Number(args.limit || 20)))));
+      params.set("offset", String(Math.min(10000, Math.max(0, Number(args.offset || 0)))));
+      const search = await get(`/api/search?${params.toString()}`);
+      return { jsonrpc: "2.0", id: message.id, result: result({ total: search.total, query: search.query, results: search.results }) };
+    }
+    if (name === "get_trends") {
+      const trends = await get("/api/trends");
+      return { jsonrpc: "2.0", id: message.id, result: result({ generatedAt: trends.generatedAt, trends: trends.trends, themes: trends.themes }) };
+    }
+    if (name === "generate_ideas") {
+      const limit = Math.min(5, Math.max(1, Number(message.params?.arguments?.limit || 2)));
+      return { jsonrpc: "2.0", id: message.id, result: result(await fetch(`${base}/api/ideas/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit }) }).then(async (response) => { if (!response.ok) throw new Error(`${response.status} ${response.statusText}`); return response.json(); })) };
     }
     return { jsonrpc: "2.0", id: message.id, error: { code: -32602, message: `Unknown tool: ${name}` } };
   }

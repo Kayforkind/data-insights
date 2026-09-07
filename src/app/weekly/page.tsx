@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { SiteNav } from "@/components/SiteNav";
+import { ReadingProgress } from "@/components/report/ReadingProgress";
 import { loadDailyReport } from "@/lib/report-server";
 import { buildWeeklyReport } from "@/lib/weekly";
 import { buildAnalystBrief } from "@/lib/analyst";
+import { elevateQuotes } from "@/lib/weeklyPerspectives";
+import { readPerspectivesFor } from "@/lib/perspectives";
+import { readArchiveStories } from "@/lib/storyArchive";
+import { WeeklyVoices } from "@/components/weekly/WeeklyVoices";
 import { SOURCES } from "@/lib/types";
+import { weeklyTrendEntries, trendQuoteProvenance } from "@/lib/trendCrossLinks";
+import { effectiveGeos } from "@/lib/trendGeos";
+import { TrendRetrospective } from "@/components/weekly/TrendRetrospective";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -18,11 +26,30 @@ export default async function WeeklyPage() {
   const daily = await loadDailyReport();
   const weekly = buildWeeklyReport(daily);
   const analyst = buildAnalystBrief(daily, weekly);
+  // Weekly voices: strongest public commentary lifted from the week's archive
+  // window (the weekly report reviews seven days, so elevation draws from the
+  // same window — top stories by impact), not just today's briefing.
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const allStories = await readArchiveStories();
+  const weekStories = allStories
+    .filter((s) => Date.now() - s.publishedAt < WEEK_MS)
+    .sort((a, b) => (b.enrichment?.impactScore ?? 0) - (a.enrichment?.impactScore ?? 0) || b.publishedAt - a.publishedAt)
+    .slice(0, 20)
+    .map((e) => ({ id: e.id, title: e.title }));
+  const perspectiveRecords = await readPerspectivesFor(weekStories.map((s) => s.id));
+  const elevated = elevateQuotes(weekStories, perspectiveRecords);
+  // The Wire's voices: trend deep-reads live in the same perspectives store,
+  // so their strongest quotes join the week's voices (labeled by edition).
+  const trendQuotes = await weeklyTrendEntries(
+    effectiveGeos().map((g) => g.id),
+    3,
+  );
   const start = new Date(weekly.weekStart).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const end = new Date(weekly.weekEnd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
   return (
     <main className="min-h-full bg-background">
+      <ReadingProgress />
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
@@ -71,14 +98,19 @@ export default async function WeeklyPage() {
         </div>
       </section>
 
+      <WeeklyVoices quotes={elevated} trendQuotes={trendQuotes} />
+
+      {/* The Wire over the week — trend boards read as one story (plan §13). */}
+      <TrendRetrospective />
+
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 lg:grid-cols-2">
-          <div><SectionTitle eyebrow="03 / Coverage" title="Where evidence came from" description="A source-weighted view of this week's signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-9 text-right text-xs text-muted">{s.count}</span></div>)}</div></div>
-          <div><SectionTitle eyebrow="04 / Focus" title="Topic distribution" description="The domains where the most activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-9 text-right text-xs text-muted">{t.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow="06 / Coverage" title="Where evidence came from" description="A source-weighted view of this week's signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-9 text-right text-xs text-muted">{s.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow="07 / Focus" title="Topic distribution" description="The domains where the most activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-9 text-right text-xs text-muted">{t.count}</span></div>)}</div></div>
         </div>
       </section>
 
-      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow="05 / Carry forward" title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
+      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow="08 / Carry forward" title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
     </main>
   );
 }

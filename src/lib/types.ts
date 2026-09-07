@@ -1,4 +1,4 @@
-// Core domain types for the Data Insights daily report.
+// Core domain types for the Navigators Insights daily report.
 
 export type ImpactDimension =
   | "Information Security"
@@ -49,6 +49,31 @@ export const TOPICS: Topic[] = [
   "EdTech",
 ];
 
+/**
+ * Broad newspaper-style news sections. "Top News" is a computed view (the
+ * highest-signal stories), never assigned by the classifier — see lib/categories.ts.
+ */
+export type NewsCategory =
+  | "Top News"
+  | "Gaming"
+  | "Software & Dev"
+  | "Robotics & Makers"
+  | "Web3 & Crypto"
+  | "Startups & Products"
+  | "Cybersecurity"
+  | "Biotech & Health"
+  | "Climate & Energy"
+  | "Space"
+  | "Business & Finance"
+  | "Consumer Tech"
+  | "Politics"
+  | "US Domestic"
+  | "State Domestic"
+  | "International"
+  | "AI"
+  | "Research"
+  | "Other";
+
 export type SourceId =
   | "hackernews"
   | "producthunt"
@@ -67,7 +92,9 @@ export type SourceId =
   | "stat-news"
   | "defiant"
   | "spacenews"
-  | "fiercebiotech";
+  | "fiercebiotech"
+  | "youtube"
+  | "instagram";
 
 export interface SourceMeta {
   id: SourceId;
@@ -94,9 +121,25 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   defiant: { id: "defiant", label: "The Defiant", accent: "#9b59b6" },
   spacenews: { id: "spacenews", label: "SpaceNews", accent: "#1a3a5c" },
   fiercebiotech: { id: "fiercebiotech", label: "Fierce Biotech", accent: "#005a7a" },
+  youtube: { id: "youtube", label: "YouTube", accent: "#ff0000" },
+  instagram: { id: "instagram", label: "Instagram", accent: "#e1306c" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";
+
+/**
+ * A correction/revision observed at ingest time: the source materially changed
+ * the story (new headline vs. what we archived). The previous headline is kept
+ * so the story page can show a transparent correction log.
+ */
+export interface StoryRevision {
+  /** The superseded headline (the one we previously archived). */
+  previousTitle: string;
+  /** The headline that replaced it. */
+  newTitle: string;
+  /** When we noticed the change. */
+  notedAt: number;
+}
 
 /** Raw, source-native item normalized into a common shape. */
 export interface RawEvent {
@@ -112,6 +155,8 @@ export interface RawEvent {
   imageUrl?: string;
   contentBasis: ContentBasis;
   tags?: string[];
+  /** Audience pulse from the originating platform (top comments, not a second card). */
+  socialPulse?: SocialPulse;
 }
 
 /** Synthesized event with 5W1H fields and impact classification. */
@@ -139,6 +184,139 @@ export interface ReportEvent {
   ideasWorthExploring: string[];
   whatToWatch: string[];
   topics: Topic[];
+  /** Broad news-section categories, primary first. Backfilled on read for
+   * stories archived before this field existed. */
+  categories?: NewsCategory[];
+  /** Other sources running the same story (cross-source dedup, lib/dedup.ts).
+   * The canonical story absorbs syndicated copies instead of the archive
+   * growing duplicate cards. */
+  alsoOn?: SourceId[];
+  /** Previous headlines when a source corrected/rewrote its story
+   * (lib/storyArchive.ts merge step). */
+  revisions?: StoryRevision[];
+  /** Last time ingest refreshed this story with a material change. */
+  updatedAt?: number;
+  /* * Cached editorial assessment; filled lazily by lib/enrich.ts. */
+  enrichment?: StoryEnrichment;
+  /** Why this is winning on the source site — idea-engine context, not a comment dump. */
+  socialPulse?: SocialPulse;
+}
+
+/** Compact audience signal copied from Reddit / YouTube / Instagram winners. */
+export interface SocialPulse {
+  platform: "reddit" | "youtube" | "instagram";
+  score?: number;
+  commentCount?: number;
+  reactions: { author: string; text: string; score?: number }[];
+}
+
+export type Sentiment = "positive" | "neutral" | "negative";
+
+/** Editorial assessment of the underlying article (our own words, never the
+ * publisher's text). Produced by the free-model provider chain in lib/enrich.ts.
+ */
+export interface StoryEnrichment {
+  /** 2–3 sentence plain-words summary of the full article. */
+  summary: string;
+  /** 3–5 concrete takeaways. */
+  keyPoints: string[];
+  /** Why it matters — significance for founders/operators. */
+  significance: string;
+  /** Companies/people/orgs mentioned. */
+  entities: string[];
+  /** Tone of the event for operators. */
+  sentiment: Sentiment;
+  /** 0–100 — how strongly this should register on a founder's radar. */
+  impactScore: number;
+  /** How much the engine trusts this assessment (article text availability). */
+  confidence: "high" | "medium" | "low";
+  /** Concrete signals to monitor next. */
+  whatToWatch: string[];
+  /** Provider/model that produced the analysis ("deterministic" if fallback). */
+  model: string;
+  /** Schema/prompt version stamp — assessments older than the current
+   * ASSESSMENT_VERSION (lib/enrich.ts) are re-run by the scheduler policy. */
+  assessmentVersion?: number;
+  generatedAt: number;
+}
+
+/**
+ * A product/startup idea distilled from one story's assessment.
+ * Problem-first and inspiration-linked: every idea names the concrete pain it
+ * removes and the story detail that sparked it.
+ */
+export interface GeneratedIdea {
+  /** Stable id: hash of the inspiration story + idea title (dedupe key). */
+  id: string;
+  /** The inspiration source — links the idea back to the story page. */
+  storyId: string;
+  storyTitle: string;
+  storyUrl?: string;
+  title: string;
+  /** The specific problem this removes — always the lead field. */
+  problem: string;
+  /** Which detail of the story sparked the idea. */
+  inspiration: string;
+  /** High-level: what it is and how it works. */
+  description: string;
+  /** What an MVP looks like / first concrete step. */
+  approach?: string;
+  /** Who has this problem. */
+  audience?: string;
+  /** Why this is newly possible or urgent. */
+  whyNow?: string;
+  /** Product form selected because it best fits the problem. */
+  format?: string;
+  /** Sections of the inspiration story (primary first). */
+  categories: NewsCategory[];
+  topics: Topic[];
+  /** 0–100 engine estimate: how original the angle is. */
+  novelty: number;
+  /** 0–100 engine estimate: buildability for a small team. */
+  feasibility: number;
+  /** Impact score of the inspiration story — the market signal. */
+  marketSignal: number;
+  /** Concrete validation plan: how a founder would test this idea cheaply
+   * before committing to build it. */
+  validation?: IdeaValidation;
+  /** Engine that produced it ("deterministic" if fallback). */
+  model: string;
+  generatedAt: number;
+}
+
+/** A cheap, concrete way to test an idea before building it. */
+export interface IdeaValidation {
+  /** The falsifiable bet this idea rests on. */
+  hypothesis: string;
+  /** The first cheap experiment to run. */
+  firstExperiment: string;
+  /** The number/metric that proves or kills the hypothesis. */
+  successMetric: string;
+  /** 3 concrete steps for week one. */
+  weekOne: string[];
+  /** Rough cost/time of the first experiment. */
+  costEstimate: string;
+}
+
+/**
+ * A thesis synthesized ACROSS stories (not one story's assessment): several
+ * live stories pointing at the same underlying shift, what it implies, and
+ * the scenario to watch.
+ */
+export interface CrossStoryTheme {
+  /** Stable key: topic + 3-day bucket, e.g. "Artificial Intelligence:2026-08-26T". */
+  key: string;
+  topic: string;
+  storyIds: string[];
+  /** 2–4 sentence thesis connecting the stories. */
+  thesis: string;
+  /** Concrete implications for founders/operators. */
+  implications: string[];
+  /** One scenario worth watching, with its trigger. */
+  watchScenario: string;
+  /** Engine that produced it ("deterministic" if fallback). */
+  model: string;
+  generatedAt: number;
 }
 
 export interface ImpactSection {

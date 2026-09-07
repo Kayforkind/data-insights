@@ -1,0 +1,302 @@
+import type { NewsCategory, SourceId } from "./types";
+
+/**
+ * Broad news-section categories (newspaper-style), layered on top of the
+ * finer-grained Topic taxonomy. "Top News" is never assigned by the lexicon —
+ * it is a computed view of the highest-signal stories (see `topNews`).
+ *
+ * Priority order matters: the first lexicon that matches becomes the PRIMARY
+ * category (categories[0]). Specific sections (Gaming, Cybersecurity, health,
+ * climate, state politics) are checked before broad ones (Politics, US
+ * Domestic, International) so stories land in the most precise section.
+ */
+export const NEWS_CATEGORIES: { id: NewsCategory; label: string; color: string }[] = [
+  { id: "Top News", label: "Top News", color: "#b88b3d" },
+  { id: "AI", label: "AI", color: "#7c3aed" },
+  { id: "Software & Dev", label: "Software & Dev", color: "#4f46e5" },
+  { id: "Robotics & Makers", label: "Robotics", color: "#ea580c" },
+  { id: "Gaming", label: "Gaming", color: "#2563eb" },
+  { id: "Cybersecurity", label: "Cybersecurity", color: "#dc2626" },
+  { id: "Web3 & Crypto", label: "Web3 & Crypto", color: "#eab308" },
+  { id: "Business & Finance", label: "Business", color: "#a16207" },
+  { id: "Startups & Products", label: "Startups", color: "#16a34a" },
+  { id: "Consumer Tech", label: "Consumer Tech", color: "#f43f5e" },
+  { id: "Politics", label: "Politics", color: "#9f1239" },
+  { id: "US Domestic", label: "US Domestic", color: "#0d7c66" },
+  { id: "State Domestic", label: "State Domestic", color: "#2e7d5b" },
+  { id: "International", label: "International", color: "#394f7d" },
+  { id: "Biotech & Health", label: "Biotech", color: "#db2777" },
+  { id: "Climate & Energy", label: "Climate", color: "#0d9488" },
+  { id: "Space", label: "Space", color: "#0891b2" },
+  { id: "Research", label: "Research", color: "#64748b" },
+  { id: "Other", label: "Other", color: "#758093" },
+];
+
+const CATEGORY_COLOR: Record<NewsCategory, string> = Object.fromEntries(
+  NEWS_CATEGORIES.map((c) => [c.id, c.color]),
+) as Record<NewsCategory, string>;
+
+export function categoryColor(id: NewsCategory): string {
+  return CATEGORY_COLOR[id] ?? CATEGORY_COLOR.Other;
+}
+
+/**
+ * Order defines primary-category priority (excluding the computed Top News):
+ * specific sections first, broad geo sections later, AI before International
+ * so AI stories stay in AI even with a geo angle.
+ */
+const LEX: { category: NewsCategory; keywords: string[] }[] = [
+  {
+    category: "Gaming",
+    keywords: [
+      "gaming", "gta ", "playstation", "xbox", "nintendo",
+      "video game", "esport", "console", " steam ", "epic games",
+      "switch 2", "speedrun", "blizzard", " rpg",
+      " game ", "games ", "gamer",
+    ],
+  },
+  {
+    category: "Cybersecurity",
+    keywords: [
+      "breach", "vulnerab", "exploit", "malware", "ransomware", "phishing",
+      "zero-day", "0day", "cve", "backdoor", "botnet", "data leak",
+      "encryption", "spyware", "ddos", "hacker", "cyber", "stealer",
+      "security research", "password",
+    ],
+  },
+  {
+    category: "Biotech & Health",
+    keywords: [
+      " fda", "biotech", "clinical trial", "pharma", "genomics", "crispr",
+      "vaccine", "cancer", "therapy", "patient", "disease", "medical",
+      "diagnosis", "gene ", "obesity",
+    ],
+  },
+  {
+    category: "Climate & Energy",
+    keywords: [
+      "climate", "carbon", "solar", " wind ", "renewable", "energy grid",
+      "emission", "clean energy", "nuclear", "battery", "geothermal",
+      "decarbon", "heat wave", "wildfire", "power plant",
+      "ppwr", "packaging waste",
+    ],
+  },
+  {
+    category: "Space",
+    keywords: [
+      " space ", "spacex", "nasa", "rocket", "satellite", "orbit",
+      "lunar", " mars", "starlink", "asteroid", "astronaut", "telescope",
+      "spacecraft",
+    ],
+  },
+  {
+    category: "Robotics & Makers",
+    keywords: [
+      "robot", "robotics", "ros2", "drone", "humanoid", "actuator",
+      "locomotion", "manipulator", "self-driving", "autonomous vehicle",
+      "slam", "lidar", "quadruped", "mechanical", "maker", "arduino",
+      "raspberry", "3d print", "cnc ", "diy ", "movements",
+    ],
+  },
+  {
+    category: "Web3 & Crypto",
+    keywords: [
+      "crypto", "blockchain", "defi", "bitcoin", "ethereum", " web3",
+      "nft", "stablecoin", "tokeniz", "wallet", "on-chain", "solana",
+      "eurr", "eurc", "regulated issuer",
+    ],
+  },
+  {
+    category: "Business & Finance",
+    keywords: [
+      "startup", "funding", "raises", "series a", "series b", "acquisition",
+      "acqui", "ipo ", "venture", "valuation", "unicorn", "layoff",
+      "earnings", "revenue", "merger", "seed round", "fintech", "bank",
+      "payments", "stock ", "shares", "economy", "inflation",
+      "investors",
+    ],
+  },
+  {
+    category: "Startups & Products",
+    keywords: [
+      "product hunt", "launch hn", "show hn", "launches", "launch",
+      "introduces", "unveils", "announcing", " beta", "ships",
+    ],
+  },
+  {
+    category: "Software & Dev",
+    keywords: [
+      "open source", "github", "developer", "codebase", "coding",
+      "programming", "software", "linux", "kernel", " api", "dns",
+      "sdk", " cli", "library", "framework", "deploy", "devops",
+      "database", " ros2", "compiler", "self-host",
+      " rust", "rust ", "htmx", " key-value", "linux", "windows 7",
+      "windows 11", " windows ", " gui", "guis ", "distro", "kernel",
+      "twelve-factor", " dram",
+    ],
+  },
+  {
+    category: "Consumer Tech",
+    keywords: [
+      "iphone", "android", "smartphone", "gadget", "wearable", "smartwatch",
+      "social media", "tiktok", "instagram", "youtube", "streaming",
+      "app store", "bluesky", "browser", "laptop", "headphones", "earbuds",
+      "netflix", "spotify", "creator",
+      "apple tv", "carplay", "fire tv", "dolby",
+    ],
+  },
+  {
+    category: "State Domestic",
+    keywords: [
+      "state legislature", "statehouse", "state capitol", "state law",
+      "state court", "state judge", "state agency", "statewide",
+      "state assembly", "state senate", "state budget", "governor",
+      "city council", "mayor", "county ",
+    ],
+  },
+  {
+    category: "Politics",
+    keywords: [
+      "election", "congress", "senate", "house of representatives",
+      "president", "white house", "legislation", "lawmaker", "impeach",
+      "campaign", "ballot", "supreme court", "trump", "biden", "harris",
+      "pelosi", "schumer", "parliament", "prime minister", "chancellor",
+      "political", "diplomat", "sanction", "tariff", "referendum",
+    ],
+  },
+  {
+    category: "US Domestic",
+    keywords: [
+      "ftc ", "justice department", "federal judge", "federal court",
+      "federal agency", "homeland security", "fema", " cdc ", " epa ",
+      "federal reserve", "us economy", "u.s. economy", "us city",
+      "u.s. city", "us state", "u.s. state", "washington, d.c",
+      "federal ban", "federal ruling",
+      "circuit court", "9th circuit", "ninth circuit", "appeals court",
+      "police", "license plate",
+    ],
+  },
+  {
+    category: "AI",
+    keywords: [
+      " ai ", "ai-", " ai,", " ai.", " ai's", "a.i.", "artificial intelligence",
+      " llm", "llm ", "gpt", "openai", "anthropic", "claude", "gemini",
+      "copilot", "machine learning", "deep learning", "neural network",
+      "chatbot", "foundation model", " model", "agent", "qwen",
+      "glm", "open-weight", "open weight", "llama", "grok",
+    ],
+  },
+  {
+    category: "International",
+    keywords: [
+      "china", "chinese", "beijing", "india", "russia", "kremlin",
+      "ukraine", "israel", "gaza", "iran", "north korea", "south korea",
+      "japan", "tokyo", " uk ", "britain", "british", "london",
+      "france", "french", "germany", "german", "berlin", "europe",
+      "european union", " eu ", "nato", "united nations", "global",
+      "worldwide", "singapore", "taiwan", "hong kong", "middle east",
+      "africa", "latin america", "brazil", "mexico", "canada",
+      "australia", "seoul", "geneva", "brussels",
+    ],
+  },
+  {
+    category: "Research",
+    keywords: [
+      "paper", "preprint", "arxiv", "study", "researchers", "university",
+      "journal", "peer-review", "nobel", "dataset", "benchmark",
+      "scientists", "conference", " ieee",
+    ],
+  },
+];
+
+/**
+ * When the headline has no lexicon hit, file onto the desk that intake
+ * actually covers — never dump a whole feed into Other.
+ */
+function defaultCategoryForSource(source: SourceId): NewsCategory {
+  switch (source) {
+    case "hackernews":
+    case "github":
+      return "Software & Dev";
+    case "producthunt":
+      return "Startups & Products";
+    case "youtube":
+    case "instagram":
+    case "verge":
+    case "engadget":
+      return "Consumer Tech";
+    case "arxiv-ai":
+    case "ieee-spectrum":
+      return "Research";
+    case "arxiv-robotics":
+      return "Robotics & Makers";
+    case "thehackernews":
+      return "Cybersecurity";
+    case "techcrunch":
+      return "Business & Finance";
+    case "canary-media":
+    case "carbon-brief":
+      return "Climate & Energy";
+    case "stat-news":
+    case "fiercebiotech":
+    case "endpoints":
+      return "Biotech & Health";
+    case "defiant":
+      return "Web3 & Crypto";
+    case "spacenews":
+      return "Space";
+    case "reddit":
+      return "Other";
+    default: {
+      const _exhaustive: never = source;
+      throw new Error(`unhandled source: ${_exhaustive}`);
+    }
+  }
+}
+
+/**
+ * Classify a story into news categories. Returns every matching category
+ * (priority order, primary first). Falls back to source-based defaults
+ * (Product Hunt → Startups, GitHub → Software) and finally ["Other"].
+ */
+export function classifyCategories(
+  title: string,
+  excerpt?: string,
+  source?: SourceId,
+): NewsCategory[] {
+  const hay = ` ${(title + " " + (excerpt ?? "")).toLowerCase()} `;
+  const out: NewsCategory[] = [];
+  for (const { category, keywords } of LEX) {
+    if (keywords.some((k) => hay.includes(k))) out.push(category);
+  }
+  if (out.length === 0) {
+    out.push(source ? defaultCategoryForSource(source) : "Other");
+  }
+  return out;
+}
+
+/** The headline section a story belongs to (falls back to Other). */
+export function primaryCategory(categories?: NewsCategory[]): NewsCategory {
+  return categories?.[0] ?? "Other";
+}
+
+/**
+ * "Top News" ranking: engagement that survives a recency decay, so a 300-point
+ * story from 6 hours ago outranks a 40-point story from 10 minutes ago only
+ * when the math says so. Scores are log-scaled because raw engagement units
+ * are wildly incomparable across sources (GitHub stars vs HN points) — log
+ * keeps 250k-star repos and 300-point threads in the same magnitude.
+ * Deterministic and explainable.
+ */
+export function topNews<T extends { score?: number | null; publishedAt: number }>(
+  stories: T[],
+  n = 10,
+): T[] {
+  const now = Date.now();
+  const rank = (s: T): number => {
+    const hours = Math.max(0, (now - s.publishedAt) / 3_600_000);
+    const score = typeof s.score === "number" ? s.score : 0;
+    return Math.log10(score + 10) / Math.pow(hours + 2, 1.25);
+  };
+  return [...stories].sort((a, b) => rank(b) - rank(a)).slice(0, n);
+}

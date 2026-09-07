@@ -1,18 +1,65 @@
-import { SOURCES } from "@/lib/types";
-import type { ReportEvent } from "@/lib/types";
+"use client";
 
-function SourceLine({ event, onDark = false }: { event: ReportEvent; onDark?: boolean }) {
-  const meta = SOURCES[event.source];
+import Link from "next/link";
+import type { ReportEvent } from "@/lib/types";
+import { SmartImage } from "@/components/SmartImage";
+import { LikeButton } from "@/components/LikeButton";
+import { primaryCategory, categoryColor } from "@/lib/categories";
+import { contributorForCategories } from "@/lib/contributors";
+import { ContributorAvatar } from "@/components/ContributorAvatar";
+import { PostedDate } from "@/components/PostedDate";
+
+export function storyHref(event: Pick<ReportEvent, "id">): string {
+  return `/story/${event.id}`;
+}
+
+export type CardVariant = "hero" | "feature" | "cover" | "row" | "tile";
+
+function SourceLine({
+  event,
+  onDark = false,
+  quiet = false,
+}: {
+  event: ReportEvent;
+  onDark?: boolean;
+  quiet?: boolean;
+}) {
+  const desk = primaryCategory(event.categories);
+  const accent = categoryColor(desk);
   return (
-    <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em]">
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.accent }} />
-      <span className={onDark ? "text-white" : undefined} style={onDark ? undefined : { color: meta.accent }}>{meta.label}</span>
-      <span className={onDark ? "text-white/70" : "text-muted"}>
-        {new Date(event.publishedAt).toLocaleString("en-US", {
-          month: "short",
-          day: "numeric",
-        })}
-      </span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] uppercase tracking-[0.14em]">
+      {quiet ? null : (
+        <>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
+          <span className={onDark ? "text-white" : undefined} style={onDark ? undefined : { color: accent }}>
+            {desk}
+          </span>
+        </>
+      )}
+      <PostedDate
+        at={event.publishedAt}
+        className={onDark ? "text-white/70 normal-case tracking-normal" : "text-muted normal-case tracking-normal"}
+      />
+      {event.socialPulse ? (
+        <span
+          className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] ${
+            onDark ? "bg-gold/25 text-gold-soft" : "bg-gold/15 text-gold"
+          }`}
+          title="Already winning on the source site — we filed it onto an existing desk"
+        >
+          Winning
+        </span>
+      ) : null}
+      {(event.revisions?.length ?? 0) > 0 ? (
+        <span
+          className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] ${
+            onDark ? "bg-amber-400/20 text-amber-300" : "bg-amber-500/10 text-amber-700"
+          }`}
+          title="The source updated this story after we first archived it — see the correction log"
+        >
+          Updated
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -24,105 +71,272 @@ function Photo({
   event: ReportEvent;
   className: string;
 }) {
-  const meta = SOURCES[event.source];
-  if (event.imageUrl) {
-    return (
-      // Feed/API thumbnail; unknown CDNs, so native img rather than next/image.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={event.imageUrl}
-        alt=""
-        className={className}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-      />
-    );
-  }
+  const desk = primaryCategory(event.categories);
   return (
-    <div
-      className={`flex items-end p-4 ${className}`}
-      style={{ background: `${meta.accent}22` }}
-    >
-      <span className="text-sm font-semibold" style={{ color: meta.accent }}>
-        {meta.label}
-      </span>
-    </div>
+    <SmartImage
+      src={event.imageUrl}
+      alt={event.title}
+      className={className}
+      fallbackLabel={desk}
+      fallbackAccent={categoryColor(desk)}
+    />
   );
 }
 
 export function PortalCard({
   event,
   variant = "tile",
+  likeCount = 0,
+  quiet = false,
 }: {
   event: ReportEvent;
-  variant?: "hero" | "row" | "tile";
+  variant?: CardVariant;
+  likeCount?: number;
+  quiet?: boolean;
 }) {
-  if (variant === "hero") {
-    return (
-      <article className="group relative min-h-[340px] overflow-hidden bg-navy-deep sm:min-h-[420px]">
-        <a href={event.url} target="_blank" rel="noopener noreferrer" className="absolute inset-0">
-          <Photo
-            event={event}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-        </a>
-        <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-8">
-          <SourceLine event={event} onDark />
-          <h2 className="mt-3 max-w-3xl font-serif-display text-3xl font-semibold leading-tight text-balance sm:text-4xl">
-            <a href={event.url} target="_blank" rel="noopener noreferrer">
-              {event.title}
-            </a>
-          </h2>
-          {event.excerpt ? (
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80 line-clamp-2">
-              {event.excerpt}
-            </p>
-          ) : null}
-        </div>
-      </article>
-    );
+  switch (variant) {
+    case "hero":
+      return <HeroCard event={event} likeCount={likeCount} quiet={quiet} />;
+    case "feature":
+      return <FeatureCard event={event} likeCount={likeCount} quiet={quiet} />;
+    case "cover":
+      return <CoverCard event={event} likeCount={likeCount} quiet={quiet} />;
+    case "row":
+      return <RowCard event={event} likeCount={likeCount} quiet={quiet} />;
+    case "tile":
+      return <TileCard event={event} likeCount={likeCount} quiet={quiet} />;
+    default: {
+      const _exhaustive: never = variant;
+      throw new Error(`unhandled card variant: ${_exhaustive}`);
+    }
   }
+}
 
-  if (variant === "row") {
-    return (
-      <article className="group grid grid-cols-[112px_minmax(0,1fr)] gap-3 border-b border-rule py-3 last:border-b-0">
-        <a href={event.url} target="_blank" rel="noopener noreferrer" className="overflow-hidden">
-          <Photo
-            event={event}
-            className="h-[74px] w-full object-cover transition group-hover:opacity-90"
-          />
-        </a>
-        <div className="min-w-0">
-          <SourceLine event={event} />
-          <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink">
-            <a href={event.url} target="_blank" rel="noopener noreferrer" className="hover:text-indigo">
-              {event.title}
-            </a>
-          </h3>
-        </div>
-      </article>
-    );
-  }
-
+function HeroCard({
+  event,
+  likeCount,
+  quiet,
+}: {
+  event: ReportEvent;
+  likeCount: number;
+  quiet: boolean;
+}) {
+  const contributor = contributorForCategories(event.categories);
+  const desk = primaryCategory(event.categories);
   return (
-    <article className="group flex h-full flex-col overflow-hidden border border-rule bg-surface">
-      <a href={event.url} target="_blank" rel="noopener noreferrer" className="overflow-hidden">
+    <article className="group relative min-h-[340px] overflow-hidden bg-navy-deep sm:min-h-[420px]">
+      <Link href={storyHref(event)} className="absolute inset-0" aria-label={event.title}>
+        <Photo
+          event={event}
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/10" />
+      </Link>
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/60 to-transparent p-6 pt-20 text-white sm:p-8">
+        {quiet ? null : (
+          <span
+            className="mb-3 inline-block rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"
+            style={{ background: categoryColor(desk) }}
+          >
+            {desk}
+          </span>
+        )}
+        <SourceLine event={event} onDark quiet={quiet} />
+        <h2 className="title-shadow mt-3 max-w-3xl font-serif-display text-2xl font-semibold leading-snug text-balance sm:text-4xl sm:leading-tight">
+          <Link href={storyHref(event)} className="hover:text-gold-soft">
+            {event.title}
+          </Link>
+        </h2>
+        {event.excerpt ? (
+          <p className="title-shadow mt-3 max-w-2xl text-sm leading-6 text-white/85 line-clamp-2">
+            {event.excerpt}
+          </p>
+        ) : null}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/70">
+            <ContributorAvatar contributor={contributor} size={22} /> {contributor.name}
+          </span>
+          <span className="inline-flex items-center gap-2 text-[12px] font-semibold text-gold-soft">
+            Read the full story
+            <span className="transition group-hover:translate-x-1">→</span>
+          </span>
+          <LikeButton storyId={event.id} initialCount={likeCount} variant="overlay" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function FeatureCard({
+  event,
+  likeCount,
+  quiet,
+}: {
+  event: ReportEvent;
+  likeCount: number;
+  quiet: boolean;
+}) {
+  const desk = primaryCategory(event.categories);
+  return (
+    <article className="paper-card paper-card-hover group grid overflow-hidden sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <Link href={storyHref(event)} className="min-h-[180px] overflow-hidden sm:min-h-[220px]" tabIndex={-1} aria-hidden>
+        <Photo
+          event={event}
+          className="h-full min-h-[180px] w-full object-cover transition duration-500 group-hover:scale-[1.03] sm:min-h-[220px]"
+        />
+      </Link>
+      <div className="flex flex-col p-5">
+        {quiet ? null : (
+          <span
+            className="mb-2 w-fit rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"
+            style={{ background: categoryColor(desk) }}
+          >
+            {desk}
+          </span>
+        )}
+        <SourceLine event={event} quiet={quiet} />
+        <h3 className="mt-2 font-serif-display text-xl font-semibold leading-snug text-ink sm:text-2xl">
+          <Link href={storyHref(event)} className="hover:text-indigo">
+            {event.title}
+          </Link>
+        </h3>
+        {event.excerpt ? (
+          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.excerpt}</p>
+        ) : event.summary ? (
+          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.summary}</p>
+        ) : null}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+          <Link href={storyHref(event)} className="text-[12px] font-semibold text-indigo">
+            Story details →
+          </Link>
+          <LikeButton storyId={event.id} initialCount={likeCount} variant="card" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function CoverCard({
+  event,
+  likeCount,
+  quiet,
+}: {
+  event: ReportEvent;
+  likeCount: number;
+  quiet: boolean;
+}) {
+  const desk = primaryCategory(event.categories);
+  return (
+    <article className="group relative h-full min-h-[220px] overflow-hidden rounded-md bg-navy-deep">
+      <Link href={storyHref(event)} className="absolute inset-0" aria-label={event.title}>
+        <Photo
+          event={event}
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+      </Link>
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4 text-white">
+        {quiet ? null : (
+          <span
+            className="mb-2 inline-block rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"
+            style={{ background: categoryColor(desk) }}
+          >
+            {desk}
+          </span>
+        )}
+        <SourceLine event={event} onDark quiet={quiet} />
+        <h3 className="title-shadow mt-1 font-serif-display text-lg font-semibold leading-snug">
+          <Link href={storyHref(event)} className="hover:text-gold-soft">
+            {event.title}
+          </Link>
+        </h3>
+        <div className="mt-2">
+          <LikeButton storyId={event.id} initialCount={likeCount} variant="overlay" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function RowCard({
+  event,
+  likeCount,
+  quiet,
+}: {
+  event: ReportEvent;
+  likeCount: number;
+  quiet: boolean;
+}) {
+  return (
+    <article className="group grid grid-cols-[96px_minmax(0,1fr)] gap-3 border-b border-rule py-3 last:border-b-0 sm:grid-cols-[112px_minmax(0,1fr)]">
+      <Link href={storyHref(event)} className="overflow-hidden" tabIndex={-1} aria-hidden>
+        <Photo
+          event={event}
+          className="h-[74px] w-full object-cover transition group-hover:opacity-90"
+        />
+      </Link>
+      <div className="min-w-0">
+        <SourceLine event={event} quiet={quiet} />
+        <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink">
+          <Link href={storyHref(event)} className="hover:text-indigo">
+            {event.title}
+          </Link>
+        </h3>
+        {likeCount > 0 ? (
+          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-rose-600 tnum">
+            ♥ {likeCount}
+          </span>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+function TileCard({
+  event,
+  likeCount,
+  quiet,
+}: {
+  event: ReportEvent;
+  likeCount: number;
+  quiet: boolean;
+}) {
+  const desk = primaryCategory(event.categories);
+  return (
+    <article className="paper-card paper-card-hover group relative flex h-full flex-col overflow-hidden rounded-md">
+      {quiet ? null : (
+        <span
+          className="absolute left-3 top-3 z-10 rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"
+          style={{ background: categoryColor(desk) }}
+        >
+          {desk}
+        </span>
+      )}
+      <Link href={storyHref(event)} className="overflow-hidden" tabIndex={-1} aria-hidden>
         <Photo
           event={event}
           className="h-44 w-full object-cover transition duration-500 group-hover:scale-[1.03]"
         />
-      </a>
+      </Link>
       <div className="flex flex-1 flex-col p-4">
-        <SourceLine event={event} />
+        <SourceLine event={event} quiet={quiet} />
         <h3 className="mt-2 font-serif-display text-lg font-semibold leading-snug text-ink">
-          <a href={event.url} target="_blank" rel="noopener noreferrer" className="hover:text-indigo">
+          <Link href={storyHref(event)} className="hover:text-indigo">
             {event.title}
-          </a>
+          </Link>
         </h3>
         {event.excerpt ? (
           <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.excerpt}</p>
         ) : null}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+          <Link
+            href={storyHref(event)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-indigo"
+          >
+            Story details <span className="transition group-hover:translate-x-1">→</span>
+          </Link>
+          <LikeButton storyId={event.id} initialCount={likeCount} variant="card" />
+        </div>
       </div>
     </article>
   );

@@ -42,3 +42,14 @@ next-env.d.ts
 
 # local runtime archive (generated daily/weekly report JSON)
 .data-insights/
+
+# backup exports (npm run export)
+backups/
+
+dev-server.log
+.next-dev.log
+avatar-gen.log
+.next/
+
+# editor/agent-local config
+.cursor/

@@ -4,8 +4,9 @@ import { SOURCES } from "@/lib/types";
 export function KeyQuestions({ report }: { report: DailyReport }) {
   return (
     <section className="border-t border-rule bg-surface-2">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1fr_1fr] md:gap-0">
+        {/* Genuine column rules between the spread's text columns. */}
+        <div className="md:pr-10 md:[border-right:1px_solid_var(--rule)]">
           <h3 className="text-[11px] uppercase tracking-[0.2em] text-muted">
             Questions to carry forward
           </h3>
@@ -24,7 +25,7 @@ export function KeyQuestions({ report }: { report: DailyReport }) {
           </ol>
         </div>
 
-        <div>
+        <div className="md:pl-10">
           <h3 className="text-[11px] uppercase tracking-[0.2em] text-muted">
             Methodology &amp; source status
           </h3>
@@ -73,7 +74,7 @@ export function KeyQuestions({ report }: { report: DailyReport }) {
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-5 py-6 text-[11px] text-muted sm:flex-row sm:px-8">
           <span>
-            Data Insights — Daily Founder &amp; Innovator Briefing ·{" "}
+            Navigators Insights — Daily Founder &amp; Innovator Briefing ·{" "}
             <span className="tnum">{report.date}</span>
           </span>
           <span className="tnum">

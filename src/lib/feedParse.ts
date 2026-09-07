@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import {
   contentBasisFor,
+  decodeEntities,
   excerptFromFeedItem,
   feedText,
 } from "./rights";
@@ -66,7 +67,7 @@ export function mapRssItem(
   const excerpt = excerptFromFeedItem(source, item);
   return {
     source,
-    title: feedText(item.title),
+    title: decodeEntities(feedText(item.title)),
     url: hrefOf(item.link),
     author: feedText(item["dc:creator"]) || undefined,
     publishedAt: item.pubDate ? Date.parse(feedText(item.pubDate)) : Date.now(),
@@ -86,7 +87,7 @@ export function mapAtomEntry(
   const pub = feedText(entry.published) || feedText(entry.updated);
   return {
     source,
-    title: feedText(entry.title),
+    title: decodeEntities(feedText(entry.title)),
     url: atomLink(entry),
     publishedAt: pub ? Date.parse(pub) : Date.now(),
     excerpt,

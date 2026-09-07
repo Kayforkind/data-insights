@@ -224,7 +224,7 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       "Developer Tools",
     ],
     description:
-      "Reddit — community-sourced discussion from r/technology, r/science, r/netsec. Degrades gracefully when IP-blocked.",
+      "Reddit winners from desks we already publish (programming, AI, netsec, startups, games, space, …), plus r/technology, r/science, r/netsec JSON. Meme-frontpage posts are dropped.",
     reliability: {
       type: "community-curated",
       bias: "Subreddit-dependent. r/technology leans populist-consumer; r/netsec is practitioner-grade; r/science is link-to-journal. Hivemind dynamics can amplify or suppress stories non-transparently.",
@@ -234,7 +234,7 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
     },
     cadence: "real-time",
     access: {
-      method: "JSON API (per-subreddit top/day)",
+      method: "OpenCLI popular (desk-filtered) plus JSON API top/day",
       auth: "None (public, but IP-sensitive)",
       rateLimit: "Undocumented; datacenter IPs are soft-blocked",
       failureMode: "IP block returns HTML instead of JSON — detected and skipped.",
@@ -358,6 +358,70 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       auth: "None (public)",
       rateLimit: "None documented",
       failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "endpoints",
+    coverage: ["Biotech & Health"],
+    description:
+      "Endpoints News — biotech and pharma trade coverage of trials, FDA decisions, and deal flow.",
+    reliability: {
+      type: "editorial",
+      bias: "Industry-trade and investor-adjacent. Strong on clinical and regulatory process; less patient-advocacy framing than STAT.",
+      quality: "high",
+      notes:
+        "Complements STAT and Fierce Biotech. Best for trial readouts, FDA calendar, and biopharma M&A. Paywall on some articles; the RSS teaser is the licensed surface we use.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (endpoints.news/feed)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "CloudFront may 403 a non-browser UA — ingest retries with a browser UA, then skips.",
+    },
+  },
+  {
+    id: "youtube",
+    coverage: [
+      "Artificial Intelligence",
+      "Consumer Tech",
+      "Startups & Funding",
+    ],
+    description:
+      "YouTube winners this week — high-view videos in AI and startups, pulled through OpenCLI and filed on existing desks. Gaming and security winners still come from Reddit desks.",
+    reliability: {
+      type: "community-curated",
+      bias: "View-count is popularity, not quality. Creator incentives skew toward watch-time.",
+      quality: "variable",
+      notes:
+        "Used as engagement and idea-context, not as a substitute for editorial sources. Top comments attach to the story for the idea engine.",
+    },
+    cadence: "daily",
+    access: {
+      method: "OpenCLI YouTube search (views, past week)",
+      auth: "None for public search; login optional",
+      rateLimit: "Browser session; one command at a time",
+      failureMode: "Adapter timeout or empty results — skipped until the next tick.",
+    },
+  },
+  {
+    id: "instagram",
+    coverage: ["Consumer Tech", "Startups & Funding"],
+    description:
+      "Instagram explore posts that are currently winning, kept only when they map to a desk we already publish.",
+    reliability: {
+      type: "algorithmic",
+      bias: "Explore is personalized and visual-first. Login may be required.",
+      quality: "variable",
+      notes:
+        "Captions are capped. Comments are not scraped in bulk — a short audience pulse is stored for idea generation.",
+    },
+    cadence: "daily",
+    access: {
+      method: "OpenCLI Instagram explore",
+      auth: "Logged-in browser session when the adapter requires it",
+      rateLimit: "Browser session; one command at a time",
+      failureMode: "Login wall or empty explore — source marked failed, rest of ingest continues.",
     },
   },
   {

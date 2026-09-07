@@ -1,9 +1,9 @@
 import type { SourceId } from "./types";
 import { SOURCES } from "./types";
 
-// In-memory ring buffer of source availability checks.
-// Each ingestion run records which sources succeeded/failed.
-// Used by the dashboard and source detail pages to show uptime trends.
+// In-memory record of real source availability checks. Each ingestion run
+// records which sources succeeded/failed — nothing is seeded or simulated, so
+// a freshly started server reports "no data" until real checks accumulate.
 
 export interface AvailabilityRecord {
   at: number;
@@ -11,23 +11,13 @@ export interface AvailabilityRecord {
 }
 
 const MAX_RECORDS = 30;
-const history = new Map<SourceId, AvailabilityRecord[]>();
 
-// Seed with a plausible initial history based on known reliability.
-// This gives the uptime bars visual content from the first render.
-function seedHistory(id: SourceId): AvailabilityRecord[] {
-  const now = Date.now();
-  const records: AvailabilityRecord[] = [];
-  // Sources that are known to be reliable get a strong initial streak;
-  // Reddit gets a spottier pattern reflecting its IP-block sensitivity.
-  const reliability = id === "reddit" ? 0.5 : id === "defiant" ? 0.8 : 0.95;
-  for (let i = MAX_RECORDS - 1; i >= 0; i--) {
-    records.push({
-      at: now - i * 3600_000, // hourly intervals back
-      ok: Math.random() < reliability,
-    });
-  }
-  return records;
+// Shared across bundles via globalThis (dev splits module instances between
+// the instrumentation bundle and route bundles).
+function historyStore(): Map<SourceId, AvailabilityRecord[]> {
+  const g = globalThis as { __diUptimeHistory?: Map<SourceId, AvailabilityRecord[]> };
+  g.__diUptimeHistory ??= new Map();
+  return g.__diUptimeHistory;
 }
 
 export function recordAvailability(
@@ -35,27 +25,42 @@ export function recordAvailability(
   failed: SourceId[]
 ): void {
   const now = Date.now();
-  for (const id of Object.keys(SOURCES) as SourceId[]) {
-    if (!history.has(id)) history.set(id, seedHistory(id));
-    const records = history.get(id)!;
-    records.push({ at: now, ok: used.includes(id) });
+  const history = historyStore();
+  const seen = new Set<SourceId>();
+  const push = (id: SourceId, ok: boolean) => {
+    const records = history.get(id) ?? [];
+    records.push({ at: now, ok });
     if (records.length > MAX_RECORDS) records.shift();
+    history.set(id, records);
+  };
+  for (const id of used) {
+    seen.add(id);
+    push(id, true);
+  }
+  for (const id of failed) {
+    if (seen.has(id)) continue;
+    push(id, false);
   }
 }
 
+/** Real recorded checks for a source (oldest first). Empty until data exists. */
 export function getUptimeHistory(id: SourceId): AvailabilityRecord[] {
-  if (!history.has(id)) history.set(id, seedHistory(id));
-  return history.get(id)!;
+  return historyStore().get(id) ?? [];
 }
 
-export function getUptimePercent(id: SourceId): number {
+/**
+ * Uptime percent over the recorded checks, or null when the source has never
+ * been checked in this process. Callers should render "—" rather than a fake
+ * number — the previous seeded-random behavior misreported real health.
+ */
+export function getUptimePercent(id: SourceId): number | null {
   const records = getUptimeHistory(id);
-  if (records.length === 0) return 0;
+  if (records.length === 0) return null;
   const ok = records.filter((r) => r.ok).length;
   return Math.round((ok / records.length) * 100);
 }
 
-export function getAllUptime(): { id: SourceId; percent: number }[] {
+export function getAllUptime(): { id: SourceId; percent: number | null }[] {
   return (Object.keys(SOURCES) as SourceId[]).map((id) => ({
     id,
     percent: getUptimePercent(id),

@@ -1,0 +1,225 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { SiteNav } from "@/components/SiteNav";
+import { GeoSwitcher } from "@/components/trends/GeoSwitcher";
+import { WorldReactions } from "@/components/perspectives/WorldReactions";
+import { readTrendBoard, readTrendHistory, trendPerspectiveId, trendPerspectiveIdParts, type TrendBoard, type TrendItem } from "@/lib/trendPulseStore";
+import { readTrendPerspective } from "@/lib/trendPerspectives";
+import { readArchiveStories } from "@/lib/storyArchive";
+import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
+import { geoById } from "@/lib/trendGeos";
+
+/**
+ * The trend deep-read page: /trends/<key>?geo=<edition> (plan §10).
+ *
+ * One inducted trend gets the full treatment the news desk gets: what is
+ * trending (board summary + its rank movement across recent boards), the
+ * "What the world is saying" perspectives room (YouTube witnesses + Reddit
+ * thread, stance clusters, cross-language tensions, honesty labels), our own
+ * related coverage, and its story-graph edges.
+ */
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type Props = {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<{ geo?: string }>;
+};
+
+function decodeKey(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+async function findItemOnBoards(key: string, geo: string): Promise<{ item: TrendItem; board: TrendBoard } | null> {
+  const current = await readTrendBoard(geo);
+  const found = current?.items.find((i) => i.key === key);
+  if (current && found) return { item: found, board: current };
+  // Fell off the current board — look through recent snapshots so old links keep working.
+  const history = await readTrendHistory(geo, 12);
+  for (const board of history) {
+    const hit = board.items.find((i) => i.key === key);
+    if (hit) return { item: hit, board };
+  }
+  return null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { key: raw } = await params;
+  const key = decodeKey(raw);
+  return {
+    title: `${key.replace(/-/g, " ")} — what the world is saying — Navigators Insights`,
+    description: "The trending topic's deep read: witness videos, public commentary by stance, and our coverage.",
+  };
+}
+
+export default async function TrendDetailPage({ params, searchParams }: Props) {
+  const { key: raw } = await params;
+  const sp = await searchParams;
+  const geo = (sp.geo ?? "global").toLowerCase();
+  const key = decodeKey(raw);
+
+  const geoMeta = geoById(geo);
+
+  const hit = await findItemOnBoards(key, geo);
+  const record = await readTrendPerspective(key, geo);
+
+  if (!hit && !record) {
+    // Not on the board and never captured — honest 404, no fake room.
+    notFound();
+  }
+
+  const item = hit?.item;
+  const board = hit?.board;
+  const recordId = trendPerspectiveId(key, geo);
+  const parts = trendPerspectiveIdParts(recordId);
+
+  // Our own coverage: the board's cross-links, else a token search over the archive.
+  const stories = await readArchiveStories();
+  const linkedStories = (item?.storyIds ?? [])
+    .map((id) => stories.find((s) => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => !!s);
+  const fallbackStories = linkedStories.length === 0
+    ? stories
+        .filter((s) => {
+          const hay = `${s.title} ${(s.enrichment?.entities ?? []).join(" ")}`.toLowerCase();
+          const tokens = key.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 3);
+          return tokens.some((t) => hay.includes(t));
+        })
+        .slice(0, 4)
+    : [];
+
+  // Story-graph edges: reuse the reviewed-edge renderer against the top linked story.
+  const anchor = linkedStories[0] ?? null;
+  const edges = anchor ? await reviewedEdgesForStory(anchor, stories, 5) : [];
+  const edgeStories = new Map(
+    stories
+      .filter((s) => edges.some((e) => e.to === s.id))
+      .map((s) => [s.id, { id: s.id, title: s.title, url: s.url, publishedAt: s.publishedAt }]),
+  );
+
+  // Rank movement across recent boards for this key.
+  const history = await readTrendHistory(geo, 12);
+  const rankTrail: { boardNumber: number; rank: number; when: number }[] = history
+    .map((b) => {
+      const at = b.items.find((i) => i.key === key);
+      return at ? { boardNumber: b.boardNumber, rank: at.rank, when: b.generatedAt } : null;
+    })
+    .filter((x): x is { boardNumber: number; rank: number; when: number } => !!x)
+    .slice(0, 6);
+
+  const rankNow = item?.rank;
+  const rankTrailAsc = [{ boardNumber: board?.boardNumber ?? 0, rank: rankNow ?? 0, when: board?.generatedAt ?? 0 }, ...rankTrail].filter(
+    (x) => x.rank > 0,
+  );
+
+  return (
+    <main className="min-h-full bg-background">
+      <SiteNav />
+
+      <header className="border-b border-rule bg-navy-deep text-white">
+        <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
+            <Link href={`/trends?geo=${encodeURIComponent(geo)}`} className="hover:text-white">
+              ← The Wire
+            </Link>
+            <span className="h-px w-8 bg-gold" />
+            <span>Deep read · {geoMeta ? `${geoMeta.flag} ${geoMeta.label}` : geo.toUpperCase()}</span>
+          </div>
+          <h1 className="mt-3 font-serif-display text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
+            {item?.title ?? key.replace(/-/g, " ")}
+          </h1>
+          {item ? (
+            <p className="mt-3 max-w-3xl text-[15px] leading-7 text-white/80">{item.summary}</p>
+          ) : null}
+          {item ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="tnum rounded-full bg-gold/20 px-2.5 py-1 font-semibold uppercase tracking-[0.1em] text-gold">
+                #{item.rank} on board #{board?.boardNumber ?? "?"}
+              </span>
+              <span className="rounded-full border border-white/30 px-2.5 py-1 uppercase tracking-[0.1em] text-white/80">
+                {item.category}
+              </span>
+              <span className="rounded-full border border-white/30 px-2.5 py-1 uppercase tracking-[0.1em] text-white/80">
+                {item.momentum}
+              </span>
+              {item.mentions.reddit ? (
+                <span className="tnum rounded-full border border-white/30 px-2.5 py-1 text-white/80">Reddit · {item.mentions.reddit}</span>
+              ) : null}
+              {item.mentions.youtube ? (
+                <span className="tnum rounded-full border border-white/30 px-2.5 py-1 text-white/80">YouTube · {item.mentions.youtube}</span>
+              ) : null}
+              {item.mentions.newsnow ? (
+                <span className="tnum rounded-full border border-white/30 px-2.5 py-1 text-white/80">PH/GitHub/Steam · {item.mentions.newsnow}</span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
+        <GeoSwitcher active={geo} hrefFor={(g: string) => `/trends/${encodeURIComponent(key)}?geo=${encodeURIComponent(g)}`} />
+
+        {/* Why now + rank trail */}
+        <section className="mt-6 grid gap-4 md:grid-cols-3">
+          {item?.whyNow ? (
+            <div className="paper-card p-5 md:col-span-2">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Why it is on the board</h2>
+              <p className="mt-2 text-[14px] leading-6 text-ink">{item.whyNow}</p>
+            </div>
+          ) : null}
+          <div className="paper-card p-5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Rank trail</h2>
+            {rankTrailAsc.length > 1 ? (
+              <ol className="mt-2 space-y-1.5">
+                {rankTrailAsc.slice(0, 6).map((r, i) => (
+                  <li key={i} className="tnum flex items-baseline justify-between gap-3 text-[13px] text-ink-soft">
+                    <span>board #{r.boardNumber}</span>
+                    <span className="font-serif-display text-base text-ink">#{r.rank}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-[13px] text-muted">First appearance — no trail yet.</p>
+            )}
+          </div>
+        </section>
+
+        {/* The perspectives room — same component as story pages */}
+        <WorldReactions record={record} edges={edges} edgeStories={edgeStories} />
+
+        {/* Our coverage */}
+        {linkedStories.length > 0 || fallbackStories.length > 0 ? (
+          <section className="mt-8">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Our coverage</h2>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              {[...linkedStories, ...fallbackStories].slice(0, 4).map((s) => (
+                <li key={s.id} className="paper-card p-4">
+                  <Link href={`/story/${s.id}`} className="text-[14px] font-medium leading-6 text-ink hover:text-indigo">
+                    {s.title}
+                  </Link>
+                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-muted">{s.summary}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* Provenance */}
+        <p className="mt-8 border-t border-rule pt-4 text-[11px] leading-5 text-muted">
+          Record <span className="tnum">{recordId}</span>
+          {parts ? ` · edition ${parts.geo.toUpperCase()}` : ""} · comments are capped public snippets with links back to their
+          source threads; quotes render only after moderation
+          {record?.model ? ` · synthesis via ${record.model}` : " · synthesis pending"}
+          {board ? ` · board generated ${new Date(board.generatedAt).toLocaleString()}` : ""}
+          {" · "}<Link href={`/search?q=${encodeURIComponent(key.replace(/-/g, " "))}`} className="underline hover:text-ink">search this topic</Link>
+        </p>
+      </div>
+    </main>
+  );
+}

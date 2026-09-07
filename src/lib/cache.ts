@@ -2,10 +2,10 @@ import type { DailyReport } from "./types";
 import { recordAvailability } from "./uptime";
 import { saveDailyReport } from "./storage";
 
-// Short-lived in-memory cache so the live preview probe and rapid reloads
-// don't re-fetch every source on every request (each cold fetch is ~5s).
-// Cache validity is short (60s) to keep the report "daily/live" in spirit.
-const TTL_MS = 120_000; // 2 min — more sources now, keep ingress off the hot path.
+// Short-lived in-memory cache so a forced ingest + immediate reload
+// (Refresh button, scheduler tick) does not hit the network twice.
+// Page loads prefer the on-disk archive and do not depend on this TTL.
+const TTL_MS = 120_000;
 let cached: { report: DailyReport; at: number } | null = null;
 
 export function getCachedReport(): DailyReport | null {

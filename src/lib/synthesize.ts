@@ -16,6 +16,9 @@ import {
   formatOurDek,
 } from "./rights";
 import { hydrateMissingImages } from "./feedImage";
+import { stableStoryId } from "./storyArchive";
+import { deskHintFromTags } from "./socialTrends";
+import { classifyCategories } from "./categories";
 
 // ---- keyword lexicons for impact classification ----
 const LEX: Record<ImpactDimension, string[]> = {
@@ -195,7 +198,7 @@ function classifyTopics(
   if (source === "thehackernews" && !topics.includes("Cybersecurity"))
     topics.push("Cybersecurity");
   if (
-    (source === "verge" || source === "engadget") &&
+    (source === "verge" || source === "engadget" || source === "youtube" || source === "instagram") &&
     !topics.includes("Consumer Tech")
   )
     topics.push("Consumer Tech");
@@ -217,7 +220,7 @@ function classifyTopics(
   return topics;
 }
 
-function topThemes(events: RawEvent[]): { theme: string; count: number }[] {
+function topThemes(events: { title: string }[]): { theme: string; count: number }[] {
   const freq = new Map<string, number>();
   for (const e of events) {
     const words = e.title
@@ -439,6 +442,134 @@ function watchForTopics(topics: Topic[]): string[] {
   return out.slice(0, 2);
 }
 
+const MAX_IMAGE_HYDRATE = 48;
+
+function rawEventToReportEvent(e: RawEvent): ReportEvent {
+  const { impacts, signals } = classify(e.title, e.excerpt);
+  const topics = classifyTopics(e.title, e.source, e.tags);
+  const when = new Date(e.publishedAt || Date.now());
+  const who = extractWho(e.title);
+  const where = extractWhere(e.title, e.source);
+  const primary = impacts[0];
+  const contentBasis = e.contentBasis;
+  const classified = classifyCategories(e.title, e.excerpt, e.source);
+  const desk = deskHintFromTags(e.tags);
+  const categories = desk
+    ? [desk, ...classified.filter((c) => c !== desk)]
+    : classified;
+  return {
+    id: stableStoryId(e.source, e.url),
+    source: e.source,
+    title: e.title,
+    url: e.url,
+    publishedAt: e.publishedAt || Date.now(),
+    score: e.score,
+    who,
+    what: e.title,
+    when: when.toLocaleString("en-US", {
+      month: "short", day: "numeric", year: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    }),
+    where,
+    why: `${signals.slice(0, 3).join(", ")} signal(s) detected from ${SOURCES[e.source].label}.`,
+    how: `Outbound link only. No licensed full text. Basis: ${contentBasis}.`,
+    summary: formatOurDek({
+      sourceLabel: SOURCES[e.source].label,
+      topics,
+      signals,
+      basis: contentBasis,
+    }),
+    excerpt: e.excerpt,
+    imageUrl: e.imageUrl,
+    contentBasis,
+    impacts,
+    signals,
+    topics,
+    categories,
+    ideasWorthExploring: brainstormIdeas(e.title, topics, primary),
+    whatToWatch: watchForTopics(topics),
+    socialPulse: e.socialPulse,
+  };
+}
+
+/** Classify new/changed feed items for the archive. Caps image hydration. */
+export async function synthesizeIncoming(raw: RawEvent[]): Promise<ReportEvent[]> {
+  const needImage = raw.filter((event) => !event.imageUrl).slice(0, MAX_IMAGE_HYDRATE);
+  await hydrateMissingImages(needImage);
+  return raw.map(rawEventToReportEvent);
+}
+
+export function assembleDailyReport(
+  events: ReportEvent[],
+  sourcesUsed: SourceId[],
+  sourcesFailed: SourceId[],
+  options?: { generatedAt?: number; themeTitles?: { title: string }[] },
+): DailyReport {
+  const byImpact: ImpactSection[] = IMPACT_DIMENSIONS.map((dimension) => ({
+    dimension,
+    events: events.filter((e) => e.impacts.includes(dimension)),
+  })).filter((s) => s.events.length > 0);
+
+  const byTopic: TopicSection[] = TOPICS.map((topic) => ({
+    topic,
+    events: events.filter((e) => e.topics.includes(topic)),
+  })).filter((s) => s.events.length > 0);
+
+  const bySource: SourceBreakdown[] = sourcesUsed
+    .map((s) => ({ source: s, count: events.filter((e) => e.source === s).length }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  const themes = topThemes(options?.themeTitles ?? events);
+
+  const leadThemes = themes.slice(0, 3).map((t) => t.theme).join(", ");
+  const topicNames = byTopic.map((t) => t.topic).join(", ");
+  const executiveSummary =
+    `Today's briefing synthesizes ${events.length} signals across ${sourcesUsed.length} live source(s) ` +
+    `(${sourcesUsed.map((s) => SOURCES[s].label).join(", ")}). ` +
+    `Dominant themes: ${leadThemes || "broad-spectrum tech and security activity"}. ` +
+    `Focus topics in scope: ${topicNames || "general technology"}. ` +
+    `Information Security, Technology, Innovation, and Lifestyle vectors are each represented below ` +
+    `with a 5W1H breakdown, topic tagging, and forward-looking questions. ` +
+    (sourcesFailed.length
+      ? `Note: ${sourcesFailed.map((s) => SOURCES[s].label).join(", ")} were unavailable at generation time.`
+      : "All configured sources responded successfully.");
+
+  const keyQuestions = [
+    "Which of today's signals could become a material risk or opportunity within 90 days?",
+    "Are there clusters (same theme across multiple sources) that warrant deeper investigation?",
+    "What baseline metric would let us detect the impact of these signals on our roadmap?",
+    "Which signals map to our existing threat model or competitive landscape?",
+    "Which AI or robotics signal here, if productized first, would create a defensible moat?",
+    "What open-source project trending today should we evaluate, contribute to, or build a service layer around?",
+    "If we had to pick one signal to run a one-week spike on, which would have the highest information value?",
+    "Which signals indicate a behavior or infra shift our customers will expect from us within 6 months?",
+  ];
+
+  const report: DailyReport = {
+    date: new Date().toISOString().slice(0, 10),
+    generatedAt: options?.generatedAt ?? Date.now(),
+    totalEvents: events.length,
+    events,
+    byImpact,
+    byTopic,
+    bySource,
+    topThemes: themes,
+    executiveSummary,
+    keyQuestions,
+    sourcesUsed,
+    sourcesFailed,
+    rights: {
+      licensedFullText: false,
+      storesArticleHtml: false,
+      maxExcerptChars: UNLICENSED_SURFACE.maxExcerptChars,
+      notice: UNLICENSED_SURFACE.notice,
+    },
+  };
+  assertNoFullText(report);
+  return report;
+}
+
 export async function synthesizeReport(
   raw: RawEvent[],
   sourcesUsed: SourceId[],
@@ -484,109 +615,10 @@ export async function synthesizeReport(
   }
 
   await hydrateMissingImages(top);
-
-  const events: ReportEvent[] = top.map((e, i) => {
-    const { impacts, signals } = classify(e.title, e.excerpt);
-    const topics = classifyTopics(e.title, e.source, e.tags);
-    const when = new Date(e.publishedAt || Date.now());
-    const who = extractWho(e.title);
-    const where = extractWhere(e.title, e.source);
-    const primary = impacts[0];
-    const contentBasis = e.contentBasis;
-    return {
-      id: `${e.source}-${i}`,
-      source: e.source,
-      title: e.title,
-      url: e.url,
-      publishedAt: e.publishedAt || Date.now(),
-      score: e.score,
-      who,
-      what: e.title,
-      when: when.toLocaleString("en-US", {
-        month: "short", day: "numeric", year: "numeric",
-        hour: "2-digit", minute: "2-digit",
-      }),
-      where,
-      why: `${signals.slice(0, 3).join(", ")} signal(s) detected from ${SOURCES[e.source].label}.`,
-      how: `Outbound link only. No licensed full text. Basis: ${contentBasis}.`,
-      summary: formatOurDek({
-        sourceLabel: SOURCES[e.source].label,
-        topics,
-        signals,
-        basis: contentBasis,
-      }),
-      excerpt: e.excerpt,
-      imageUrl: e.imageUrl,
-      contentBasis,
-      impacts,
-      signals,
-      topics,
-      ideasWorthExploring: brainstormIdeas(e.title, topics, primary),
-      whatToWatch: watchForTopics(topics),
-    };
-  });
-
-  const byImpact: ImpactSection[] = IMPACT_DIMENSIONS.map((dimension) => ({
-    dimension,
-    events: events.filter((e) => e.impacts.includes(dimension)),
-  })).filter((s) => s.events.length > 0);
-
-  const byTopic: TopicSection[] = TOPICS.map((topic) => ({
-    topic,
-    events: events.filter((e) => e.topics.includes(topic)),
-  })).filter((s) => s.events.length > 0);
-
-  const bySource: SourceBreakdown[] = sourcesUsed
-    .map((s) => ({ source: s, count: events.filter((e) => e.source === s).length }))
-    .filter((s) => s.count > 0)
-    .sort((a, b) => b.count - a.count);
-
-  const themes = topThemes(raw);
-
-  const leadThemes = themes.slice(0, 3).map((t) => t.theme).join(", ");
-  const topicNames = byTopic.map((t) => t.topic).join(", ");
-  const executiveSummary =
-    `Today's briefing synthesizes ${events.length} signals across ${sourcesUsed.length} live source(s) ` +
-    `(${sourcesUsed.map((s) => SOURCES[s].label).join(", ")}). ` +
-    `Dominant themes: ${leadThemes || "broad-spectrum tech and security activity"}. ` +
-    `Focus topics in scope: ${topicNames || "general technology"}. ` +
-    `Information Security, Technology, Innovation, and Lifestyle vectors are each represented below ` +
-    `with a 5W1H breakdown, topic tagging, and forward-looking questions. ` +
-    (sourcesFailed.length
-      ? `Note: ${sourcesFailed.map((s) => SOURCES[s].label).join(", ")} were unavailable at generation time.`
-      : "All configured sources responded successfully.");
-
-  const keyQuestions = [
-    "Which of today's signals could become a material risk or opportunity within 90 days?",
-    "Are there clusters (same theme across multiple sources) that warrant deeper investigation?",
-    "What baseline metric would let us detect the impact of these signals on our roadmap?",
-    "Which signals map to our existing threat model or competitive landscape?",
-    "Which AI or robotics signal here, if productized first, would create a defensible moat?",
-    "What open-source project trending today should we evaluate, contribute to, or build a service layer around?",
-    "If we had to pick one signal to run a one-week spike on, which would have the highest information value?",
-    "Which signals indicate a behavior or infra shift our customers will expect from us within 6 months?",
-  ];
-
-  const report: DailyReport = {
-    date: new Date().toISOString().slice(0, 10),
-    generatedAt: Date.now(),
-    totalEvents: events.length,
-    events,
-    byImpact,
-    byTopic,
-    bySource,
-    topThemes: themes,
-    executiveSummary,
-    keyQuestions,
+  return assembleDailyReport(
+    top.map(rawEventToReportEvent),
     sourcesUsed,
     sourcesFailed,
-    rights: {
-      licensedFullText: false,
-      storesArticleHtml: false,
-      maxExcerptChars: UNLICENSED_SURFACE.maxExcerptChars,
-      notice: UNLICENSED_SURFACE.notice,
-    },
-  };
-  assertNoFullText(report);
-  return report;
+    { themeTitles: raw },
+  );
 }

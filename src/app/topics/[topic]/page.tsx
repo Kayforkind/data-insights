@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SOURCES, TOPICS } from "@/lib/types";
+import type { Metadata } from "next";
+import { TOPICS } from "@/lib/types";
 import type { Topic } from "@/lib/types";
-import { TOPIC_TAXONOMY, SOURCE_ASSESSMENTS } from "@/lib/sourceAssessments";
-import { getCachedReport } from "@/lib/cache";
+import { TOPIC_TAXONOMY } from "@/lib/sourceAssessments";
 import { SiteNav } from "@/components/SiteNav";
 import { topicColor } from "@/components/report/TopicBadge";
-import { EventCard } from "@/components/report/EventCard";
+import { LaidOutStories } from "@/components/news/LaidOutStories";
+import { readArchiveStories } from "@/lib/storyArchive";
+import { readLikes } from "@/lib/likes";
+import { groupByPrimaryDesk, storiesOnTopic } from "@/lib/archiveQuery";
+import { categorySlug } from "@/lib/themes";
+import { layoutFromSearchParam } from "@/lib/prefs";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export function generateStaticParams() {
   return TOPICS.map((t) => ({
@@ -93,12 +101,28 @@ const TOPIC_QUESTIONS: Record<Topic, string[]> = {
   ],
 };
 
-export default async function TopicDetailPage({
+export async function generateMetadata({
   params,
 }: {
   params: Promise<{ topic: string }>;
+}): Promise<Metadata> {
+  const { topic: slug } = await params;
+  const topic = TOPICS.find(
+    (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slug,
+  );
+  if (!topic) return { title: "Topic not found — Navigators Insights" };
+  return { title: `${topic} — Navigators Insights` };
+}
+
+export default async function TopicDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ topic: string }>;
+  searchParams: Promise<{ layout?: string | string[] }>;
 }) {
   const { topic: slug } = await params;
+  const initialLayout = layoutFromSearchParam((await searchParams).layout);
   const topic = TOPICS.find(
     (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slug
   );
@@ -106,17 +130,10 @@ export default async function TopicDetailPage({
 
   const tax = TOPIC_TAXONOMY.find((t) => t.topic === topic)!;
   const color = topicColor(topic);
-  const report = getCachedReport();
-  const topicEvents = report
-    ? report.events.filter((e) => e.topics.includes(topic))
-    : [];
-
-  // Sources that cover this topic.
-  const coveringSources = SOURCE_ASSESSMENTS.filter((s) =>
-    s.coverage.includes(topic)
-  );
-
-  const questions = TOPIC_QUESTIONS[topic];
+  const [allStories, likes] = await Promise.all([readArchiveStories(), readLikes()]);
+  const topicEvents = storiesOnTopic(allStories, topic);
+  const desks = groupByPrimaryDesk(topicEvents);
+  const questions = TOPIC_QUESTIONS[topic] ?? [];
 
   return (
     <main className="min-h-full bg-background">
@@ -146,13 +163,7 @@ export default async function TopicDetailPage({
               </span>
             </span>
             <span className="text-white/60">
-              Covering sources:{" "}
-              <span className="font-semibold text-gold-soft tnum">
-                {coveringSources.length}
-              </span>
-            </span>
-            <span className="text-white/60">
-              Today&apos;s events:{" "}
+              On this desk:{" "}
               <span className="font-semibold text-gold-soft tnum">
                 {topicEvents.length}
               </span>
@@ -187,35 +198,25 @@ export default async function TopicDetailPage({
           </div>
         </section>
 
-        {/* Covering sources */}
-        <section className="mt-10">
-          <h2 className="font-serif-display text-2xl font-semibold text-ink">
-            Sources covering this topic
-          </h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {coveringSources.map((s) => {
-              const meta = SOURCES[s.id];
-              return (
+        {desks.length > 0 ? (
+          <section className="mt-10">
+            <h2 className="font-serif-display text-2xl font-semibold text-ink">
+              Filed on our desks
+            </h2>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {desks.map((group) => (
                 <Link
-                  key={s.id}
-                  href={`/sources/${s.id}`}
-                  className="paper-card paper-card-hover p-4"
+                  key={group.desk}
+                  href={`/category/${categorySlug(group.desk)}`}
+                  className="rounded-full border border-rule bg-surface px-3.5 py-2 text-[13px] font-medium text-ink transition hover:border-gold/60"
                 >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ background: meta.accent }}
-                    />
-                    <span className="font-medium text-navy">{meta.label}</span>
-                  </div>
-                  <p className="mt-1 text-[12px] text-muted">
-                    {s.reliability.type} · {s.cadence} · {s.reliability.quality} quality
-                  </p>
+                  {group.desk}
+                  <span className="ml-2 text-[11px] text-muted tnum">{group.stories.length}</span>
                 </Link>
-              );
-            })}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* Topic-specific questions */}
         <section className="paper-card mt-10 bg-surface-2 p-6">
@@ -240,19 +241,27 @@ export default async function TopicDetailPage({
           </ol>
         </section>
 
-        {/* Today's events */}
-        {topicEvents.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-serif-display text-2xl font-semibold text-ink">
-              Today&apos;s events in {topic}
-            </h2>
-            <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
-              {topicEvents.map((e) => (
-                <EventCard key={e.id} event={e} />
-              ))}
-            </div>
-          </section>
-        )}
+        <section className="mt-10">
+          <LaidOutStories
+            events={topicEvents.slice(0, 16)}
+            likes={likes}
+            initialLayout={initialLayout}
+            heading={
+              <h2 className="font-serif-display text-2xl font-semibold text-ink">
+                Assessed stories
+              </h2>
+            }
+            empty={
+              <p className="text-[15px] leading-7 text-ink-soft">
+                No assessed stories on this theme yet.{" "}
+                <Link href="/" className="text-indigo underline decoration-gold decoration-2 underline-offset-2">
+                  Open the river
+                </Link>
+                .
+              </p>
+            }
+          />
+        </section>
 
         <div className="mt-10">
           <Link

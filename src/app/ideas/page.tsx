@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+import { SiteNav } from "@/components/SiteNav";
+import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
+import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
+import { readIdeas } from "@/lib/ideaStore";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export const metadata: Metadata = {
+  title: "Idea Engine — Navigators Insights",
+  description:
+    "Problem-first product and startup ideas, distilled by the assessment engine from the highest-signal stories.",
+};
+
+const STEPS = [
+  {
+    n: "01",
+    title: "Signal in",
+    body: "The autonomous loop pulls 15+ live feeds and archives every story — nothing is dropped.",
+  },
+  {
+    n: "02",
+    title: "Assessment",
+    body: "The engine reads the full article and scores impact, sentiment, and what to watch next.",
+  },
+  {
+    n: "03",
+    title: "Idea out",
+    body: "Each assessment is distilled into problem-first ideas that trace back to a concrete story detail.",
+  },
+];
+
+export default async function IdeasPage() {
+  const ideas = await readIdeas();
+
+  const storiesCovered = new Set(ideas.map((i) => i.storyId)).size;
+  const categoriesTouched = new Set(ideas.map((i) => i.categories[0]).filter(Boolean)).size;
+  const avgNovelty = ideas.length
+    ? Math.round(ideas.reduce((n, i) => n + i.novelty, 0) / ideas.length)
+    : 0;
+  const byEngine = ideas.filter((i) => i.model !== "deterministic").length;
+
+  return (
+    <main className="min-h-full bg-background">
+      <SiteNav />
+
+      {/* Themed hero */}
+      <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #3a2a08 0%, #b8860b 60%, #e2bd6f 100%)" }}>
+        <CategoryBackdrop category="Top News" />
+        <div className="relative mx-auto max-w-7xl px-5 pb-14 pt-12 sm:px-8">
+          <div className="flex items-start gap-4">
+            <span
+              aria-hidden
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-white/25 bg-black/25 text-3xl backdrop-blur-sm"
+            >
+              💡
+            </span>
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.3em] text-white/70">
+                Idea engine · inspired by the signal
+              </div>
+              <h1 className="mt-2 font-serif-display text-4xl font-semibold tracking-tight sm:text-6xl">
+                Where problems meet possibility
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm text-white/80 sm:text-base">
+                Every idea below is sparked by a real story, led by the problem it solves, and
+                grounded in what the assessment engine actually read — never generic trends.
+              </p>
+            </div>
+          </div>
+
+          {/* Engine stats */}
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Ideas sparked" value={String(ideas.length)} sub={`${byEngine} by LLM engine`} />
+            <StatCard label="Stories mined" value={String(storiesCovered)} sub="each linked to its source" />
+            <StatCard label="Sections touched" value={String(categoriesTouched)} sub="across the news taxonomy" />
+            <StatCard label="Avg novelty" value={`${avgNovelty}/100`} meter={avgNovelty} />
+          </div>
+        </div>
+      </header>
+
+      {/* How ideas are made */}
+      <section className="mx-auto max-w-7xl px-5 pt-10 sm:px-8">
+        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
+          <span className="h-px w-8 bg-gold" />
+          How ideas are made
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {STEPS.map((s) => (
+            <div key={s.n} className="paper-card p-4">
+              <div className="font-serif-display text-2xl text-gold tnum">{s.n}</div>
+              <h2 className="mt-1 font-serif-display text-lg font-semibold text-ink">{s.title}</h2>
+              <p className="mt-1 text-[12.5px] leading-5 text-muted">{s.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Explorer */}
+      <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+        <div className="mb-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
+          <span className="h-px w-8 bg-gold" />
+          The idea board — {ideas.length} sparked
+        </div>
+        <IdeaExplorer ideas={ideas} />
+      </section>
+    </main>
+  );
+}
+
+function StatCard({ label, value, sub, meter }: { label: string; value: string; sub?: string; meter?: number }) {
+  return (
+    <div className="rounded-md border border-white/20 bg-black/25 p-4 backdrop-blur-sm">
+      <div className="text-[10px] uppercase tracking-[0.16em] text-white/60">{label}</div>
+      <div className="mt-1 font-serif-display text-2xl text-white tnum">{value}</div>
+      {meter != null ? (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15">
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-gold" style={{ width: `${meter}%` }} />
+        </div>
+      ) : sub ? (
+        <div className="mt-1 text-[10.5px] text-white/55">{sub}</div>
+      ) : null}
+    </div>
+  );
+}

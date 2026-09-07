@@ -1,4 +1,5 @@
 import { feedText } from "./rights";
+import { normalizeImageUrl } from "./imageUrl";
 import type { RawEvent } from "./types";
 
 const IMAGE_FILE = /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i;
@@ -65,7 +66,6 @@ function isDecorative(url: string): boolean {
     lower.includes("creativecommons") ||
     lower.includes("/static/browse") ||
     lower.includes("arxiv-logo") ||
-    lower.includes("/static/") ||
     lower.includes("funder") ||
     lower.includes("sponsor") ||
     lower.includes("simons-foundation")
@@ -91,7 +91,19 @@ function collect(node: unknown, into: string[]) {
 }
 
 function decodeFeedUrl(url: string): string {
-  return url.replace(/&amp;/g, "&").replace(/&#038;/g, "&").trim();
+  return normalizeImageUrl(url) ?? url.replace(/&amp;/g, "&").trim();
+}
+
+export function githubRepoFromUrl(articleUrl: string): string | undefined {
+  try {
+    const u = new URL(articleUrl);
+    if (!u.hostname.replace(/^www\./, "").includes("github.com")) return undefined;
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (parts.length >= 2) return `${parts[0]}/${parts[1]}`;
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 function allImgSrcs(html: string): string[] {
@@ -120,7 +132,10 @@ export function extractArxivId(url: string): string | undefined {
   return abs[1].replace(/\.pdf$/i, "").replace(/v\d+$/i, "");
 }
 
-async function fetchHtml(url: string, timeoutMs = 5000): Promise<string | undefined> {
+async function fetchHtml(
+  url: string,
+  timeoutMs = 5000,
+): Promise<{ html: string; finalUrl: string } | undefined> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -133,7 +148,9 @@ async function fetchHtml(url: string, timeoutMs = 5000): Promise<string | undefi
       redirect: "follow",
     });
     if (!res.ok) return undefined;
-    return (await res.text()).slice(0, 200_000);
+    // res.url is the post-redirect URL — relative image paths must resolve
+    // against it, not the original (ArXiv redirects /html/<id> to a versioned URL).
+    return { html: (await res.text()).slice(0, 200_000), finalUrl: res.url };
   } catch {
     return undefined;
   } finally {
@@ -147,10 +164,12 @@ async function fetchArxivFigure(id: string): Promise<string | undefined> {
     `https://ar5iv.labs.arxiv.org/html/${id}`,
   ];
   for (const base of bases) {
-    const html = await fetchHtml(base, 7000);
-    if (!html) continue;
-    const figures = allImgSrcs(html)
-      .map((src) => resolveUrl(src, `${base}/`))
+    const page = await fetchHtml(base, 7000);
+    if (!page) continue;
+    // Resolve figure paths against the final (post-redirect) page URL so
+    // versioned asset paths like /html/<id>v1/figures/x.png stay valid.
+    const figures = allImgSrcs(page.html)
+      .map((src) => resolveUrl(src, page.finalUrl))
       .filter((src) => isLikelyImage(src, "image/") && !isDecorative(src));
     if (figures[0]) return figures[0];
   }
@@ -193,7 +212,7 @@ export function imageFromFeedItem(item: Record<string, unknown>): string | undef
     if (fromHtml) found.push(fromHtml);
   }
 
-  return found.map(decodeFeedUrl).find((url) => isLikelyImage(url));
+  return found.map(decodeFeedUrl).map((url) => normalizeImageUrl(url)).find((url): url is string => !!url);
 }
 
 function firstImgInHtml(html: string): string | undefined {
@@ -202,8 +221,9 @@ function firstImgInHtml(html: string): string | undefined {
 
 async function fetchPageImage(articleUrl: string): Promise<string | undefined> {
   if (!articleUrl.startsWith("http")) return undefined;
-  const html = await fetchHtml(articleUrl, 4500);
-  if (!html) return undefined;
+  const page = await fetchHtml(articleUrl, 4500);
+  if (!page) return undefined;
+  const html = page.html;
   const tagged =
     html.match(
       /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
@@ -217,24 +237,55 @@ async function fetchPageImage(articleUrl: string): Promise<string | undefined> {
     html.match(
       /<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']/i,
     );
-  let image = tagged?.[1] ? decodeFeedUrl(tagged[1]) : undefined;
-  if (!image) {
-    image = allImgSrcs(html)
-      .map((src) => resolveUrl(src, articleUrl))
-      .find((src) => isLikelyImage(src, "image/") && !isDecorative(src));
+  const candidates: string[] = [];
+  if (tagged?.[1]) candidates.push(decodeFeedUrl(tagged[1]));
+  for (const src of allImgSrcs(html)) {
+    candidates.push(resolveUrl(src, page.finalUrl || articleUrl));
   }
-  if (!image) return undefined;
-  if (image.startsWith("//")) image = `https:${image}`;
-  if (isLikelyImage(image, "image/") && !isDecorative(image)) return image;
+
+  for (const raw of candidates) {
+    let image = raw;
+    if (image.startsWith("//")) image = `https:${image}`;
+    const url = normalizeImageUrl(image);
+    if (!url || !isLikelyImage(url, "image/") || isDecorative(url)) continue;
+    if (await imageLooksReachable(url)) return url;
+  }
   return undefined;
 }
 
+/** Keep the URL unless the publisher is clearly serving a 404 / HTML error page. */
+async function imageLooksReachable(url: string): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3500);
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: ctrl.signal,
+      headers: {
+        Accept: "image/avif,image/webp,image/*,*/*;q=0.8",
+        "User-Agent": "Mozilla/5.0 (compatible; data-insights-scout/1.0)",
+      },
+    });
+    if (res.status === 404 || res.status === 410) return false;
+    const ctype = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (ctype.startsWith("text/html") || ctype.startsWith("application/json")) return false;
+    return true;
+  } catch {
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function findSmartImage(event: RawEvent): Promise<string | undefined> {
+  const repo = githubRepoFromUrl(event.url);
+  if (repo) return githubOpenGraphImage(repo);
   const arxivId = extractArxivId(event.url);
   if (arxivId || event.source === "arxiv-ai" || event.source === "arxiv-robotics") {
     if (arxivId) {
       const figure = await fetchArxivFigure(arxivId);
-      if (figure) return figure;
+      if (figure) return normalizeImageUrl(figure);
     }
   }
   return fetchPageImage(event.url);
@@ -244,20 +295,47 @@ async function findSmartImage(event: RawEvent): Promise<string | undefined> {
 export async function hydrateMissingImages(events: RawEvent[]): Promise<void> {
   await Promise.all(
     events.map(async (event) => {
-      if (event.imageUrl) return;
+      if (event.imageUrl) {
+        event.imageUrl = normalizeImageUrl(event.imageUrl) ?? event.imageUrl;
+        return;
+      }
       event.imageUrl = await findSmartImage(event);
     }),
   );
+}
+
+/** Fill imageless archive rows (capped). Also replaces stored 404 thumbnails. */
+export async function hydrateImagelessEvents(events: { id: string; url: string; source: RawEvent["source"]; imageUrl?: string }[]): Promise<{ id: string; imageUrl: string }[]> {
+  const found: { id: string; imageUrl: string }[] = [];
+  await Promise.all(
+    events.map(async (event) => {
+      const current = normalizeImageUrl(event.imageUrl) ?? event.imageUrl;
+      if (current && (await imageLooksReachable(current))) {
+        if (current !== event.imageUrl) found.push({ id: event.id, imageUrl: current });
+        return;
+      }
+      const imageUrl = await findSmartImage({
+        source: event.source,
+        title: "",
+        url: event.url,
+        publishedAt: 0,
+        contentBasis: "title-only",
+      });
+      if (imageUrl) found.push({ id: event.id, imageUrl });
+    }),
+  );
+  return found;
 }
 
 export function redditPreviewImage(data: Record<string, unknown>): string | undefined {
   const preview = data.preview as
     | { images?: { source?: { url?: string } }[] }
     | undefined;
-  const fromPreview = preview?.images?.[0]?.source?.url?.replace(/&amp;/g, "&");
-  if (fromPreview && isHttpUrl(fromPreview)) return fromPreview;
+  const fromPreview = preview?.images?.[0]?.source?.url;
+  const previewUrl = normalizeImageUrl(fromPreview);
+  if (previewUrl) return previewUrl;
   const thumb = String(data.thumbnail ?? "");
-  if (thumb.startsWith("http")) return thumb;
+  if (thumb.startsWith("http")) return normalizeImageUrl(thumb);
   return undefined;
 }
 
