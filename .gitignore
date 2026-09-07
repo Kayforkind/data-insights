@@ -50,6 +50,7 @@ dev-server.log
 .next-dev.log
 avatar-gen.log
 .next/
+.open-next/
 
 # editor/agent-local config
 .cursor/
