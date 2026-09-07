@@ -15,8 +15,11 @@ const TABS = [
   { href: "/history", label: "History", icon: "🗂️" },
 ];
 
-export function MobileTabBar() {
+export function MobileTabBar({ hideOnSplash = false }: { hideOnSplash?: boolean }) {
   const pathname = usePathname();
+
+  // Pre-launch the front page is the splash — no tabs leaking the room list.
+  if (hideOnSplash && pathname === "/") return null;
 
   return (
     <nav

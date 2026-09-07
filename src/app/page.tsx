@@ -1,18 +1,46 @@
 import type { Metadata } from "next";
+import { AtriumHome } from "@/components/atrium/AtriumHome";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 /**
- * The lobby under wraps. The full building exists behind these doors, but
- * until launch the front page shows only this: who is building and a way to
- * be told when the doors open. No details, no navigation, no leaks — and no
- * data reads, so it prerenders statically and serves from the CDN.
+ * The front door with a launch switch.
+ *
+ * Default (pre-launch): the under-development splash — brand, one line, no
+ * project details, nothing else. Set LAUNCH_MODE=1 (`wrangler secret put
+ * LAUNCH_MODE` / a line in .env.local) and the same address renders the full
+ * atrium — going live is a one-variable flip, no code change, no rebuild.
+ * The atrium also always exists at /atrium for the operator.
  */
-export const metadata: Metadata = {
-  title: "Navigators Insights — opening soon",
-  description: "Something worth reading is being built here.",
-  robots: { index: false, follow: false },
-};
+export function launchMode(): boolean {
+  return process.env.LAUNCH_MODE === "1";
+}
 
-export default function SplashPage() {
+export async function generateMetadata(): Promise<Metadata> {
+  if (launchMode()) {
+    return {
+      title: "Navigators Insights — Intelligence Platform for Founders & Innovators",
+      description:
+        "Live source registry, theme taxonomy, and daily synthesized scout reports for founders and innovators — structured with 5W1H and forward-looking impact analysis.",
+    };
+  }
+  return {
+    title: "Navigators Insights — opening soon",
+    description: "Something worth reading is being built here.",
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ layout?: string | string[] }>;
+}) {
+  if (launchMode()) {
+    return <AtriumHome searchParams={searchParams} />;
+  }
+
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-navy-deep px-6 text-center text-white">
       {/* The same ambient language as the building: one lamp pool, quiet grain */}

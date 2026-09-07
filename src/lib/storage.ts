@@ -116,6 +116,31 @@ function cloudRuntimeDetected(): boolean {
 }
 
 /**
+ * Read the STORE_KV binding straight off the OpenNext worker context —
+ * synchronous, import-free, and the reliable signal on Workers: OpenNext
+ * v1.20 does not set the CF_PAGES/CLOUDFLARE env markers the naive check
+ * looks for, which left the first deploy resolving a *file* store on the
+ * edge (every write then died with EPERM on mkdir).
+ *
+ * The context is registered on globalThis under a registered symbol by the
+ * worker entrypoint, so the same probe is harmless anywhere else (returns
+ * null in Node/next dev and we keep files).
+ */
+function kvBindingFromGlobalScope(): KVNamespaceLike | null {
+  try {
+    const ctx = (
+      globalThis as Record<symbol, { env?: Record<string, unknown> } | undefined>
+    )[Symbol.for("__cloudflare-context__")];
+    const binding = ctx?.env?.STORE_KV;
+    return binding && typeof (binding as KVNamespaceLike).get === "function"
+      ? (binding as KVNamespaceLike)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Resolve the KV binding when running on Cloudflare. The OpenNext helper is
  * loaded through a runtime `import()` against an untyped specifier so the
  * module never hard-depends on the package being installed locally; any
@@ -153,6 +178,14 @@ export function setDocStore(store: DocStore): void {
  */
 export function docStore(): DocStore {
   if (resolved) return resolved;
+  // Synchronous KV resolution first — on the Worker the binding is available
+  // from the global context immediately, so even the very first request in an
+  // isolate reads and writes KV (no file-store race, no EPERM crashes).
+  const kvSync = kvBindingFromGlobalScope();
+  if (kvSync) {
+    resolved = kvDocStore(kvSync);
+    return resolved;
+  }
   // Synchronous default: files. Cloud selection upgrades this on first use.
   resolved = fileDocStore();
   if (cloudRuntimeDetected()) {

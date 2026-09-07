@@ -43,7 +43,7 @@ export default function ErrorBoundary({
             Try again
           </button>
           <a
-            href="/"
+            href="/atrium"
             className="rounded-sm border border-rule px-5 py-2.5 text-[13px] font-semibold text-ink transition hover:border-gold hover:text-gold"
           >
             Back to the atrium

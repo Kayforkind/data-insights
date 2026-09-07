@@ -36,7 +36,7 @@ export function SiteNav() {
           <NavLink href="/search" label="Search" room="The Catalog" />
           <NavLink href="/command-center" label="Command" room="The Control Room" />
           <NavLink href="/history" label="History" room="The Archive" />
-          <NavLink href="/#desks" label="Desks" room="The Atrium" neverActive />
+          <NavLink href="/atrium#desks" label="Desks" room="The Atrium" neverActive />
           <AdminNavBadge />
           <ThemeToggle />
           <RefreshButton compact />

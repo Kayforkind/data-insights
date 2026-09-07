@@ -9,7 +9,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "navigators-insights",
-  "main": ".open-next/worker.js",
+  // Custom entry: re-exports the OpenNext worker and adds the scheduled()
+  // handler the cron trigger needs (see cloudflare-worker.mjs).
+  "main": "./cloudflare-worker.mjs",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {

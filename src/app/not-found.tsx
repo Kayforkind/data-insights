@@ -15,7 +15,7 @@ export default function NotFound() {
           everything that exists.
         </p>
         <nav className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[13px] font-semibold">
-          <Link href="/" className="text-gold hover:text-gold-soft">Atrium</Link>
+          <Link href="/atrium" className="text-gold hover:text-gold-soft">Atrium</Link>
           <Link href="/report" className="text-ink hover:text-gold">Daily briefing</Link>
           <Link href="/trends" className="text-ink hover:text-gold">Trending now</Link>
           <Link href="/ideas" className="text-ink hover:text-gold">Ideas</Link>

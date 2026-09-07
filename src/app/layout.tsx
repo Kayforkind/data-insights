@@ -48,6 +48,9 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Pre-launch the front page is the splash, so the room tabs must not leak
+  // there. After LAUNCH_MODE=1, "/" is the atrium and the tabs return.
+  const launched = process.env.LAUNCH_MODE === "1";
   return (
     <html
       lang="en"
@@ -65,7 +68,7 @@ export default function RootLayout({
           {/* Walking between rooms: View Transitions door-wipe (visual plan Phase 0) */}
           <DoorWipe />
           {/* App-style bottom navigation on phones */}
-          <MobileTabBar />
+          <MobileTabBar hideOnSplash={!launched} />
         </ThemeProvider>
       </body>
     </html>
