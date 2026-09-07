@@ -24,9 +24,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const person = await readPerson(slug);
   if (!person) return { title: "Not found — Navigators Insights" };
   const wing = getWing(slug);
+  const description = (
+    wing?.induction.citation ?? person.dossier?.whyInspiring ?? person.tagline ?? `A long-form study of ${person.name}.`
+  ).slice(0, 300);
   return {
     title: `${person.name} — ${wing ? "Hall of Fame wing" : "Inspiration of the Day"} — Navigators Insights`,
-    description: wing?.induction.citation ?? person.dossier?.whyInspiring ?? person.tagline ?? `A long-form study of ${person.name}.`,
+    description,
+    alternates: { canonical: `/inspiration/${slug}` },
+    openGraph: {
+      title: person.name,
+      description,
+      type: "profile",
+      url: `/inspiration/${slug}`,
+      siteName: "Navigators Insights",
+      images: [{ url: `/api/inspiration/portrait/${slug}` }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: person.name,
+      description,
+      images: [`/api/inspiration/portrait/${slug}`],
+    },
   };
 }
 

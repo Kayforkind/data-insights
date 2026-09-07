@@ -34,9 +34,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const story = await readStory(id);
   if (!story) return { title: "Story not found — Navigators Insights" };
+  const description = (story.summary || story.what || story.title).slice(0, 300);
   return {
     title: `${story.title} — Navigators Insights`,
-    description: story.summary,
+    description,
+    alternates: { canonical: `/story/${story.id}` },
+    openGraph: {
+      title: story.title,
+      description,
+      type: "article",
+      url: `/story/${story.id}`,
+      publishedTime: new Date(story.publishedAt).toISOString(),
+      siteName: "Navigators Insights",
+      ...(story.imageUrl ? { images: [{ url: `/api/img?url=${encodeURIComponent(story.imageUrl)}` }] } : {}),
+    },
+    twitter: {
+      card: story.imageUrl ? "summary_large_image" : "summary",
+      title: story.title,
+      description,
+      ...(story.imageUrl ? { images: [`/api/img?url=${encodeURIComponent(story.imageUrl)}`] } : {}),
+    },
   };
 }
 
