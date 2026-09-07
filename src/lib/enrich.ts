@@ -131,10 +131,21 @@ async function groqModels(apiKey: string): Promise<string[]> {
       });
       if (!res.ok) return [];
       const data = (await res.json()) as { data?: { id: string }[] };
-      return (data.data ?? [])
+      const candidates = (data.data ?? [])
         .map((m) => m.id)
-        .filter((id) => /llama|qwen|gpt-oss|kimi|glm/i.test(id))
-        .sort((a, b) => b.localeCompare(a));
+        .filter((id) => /llama|qwen|gpt-oss|kimi|glm/i.test(id));
+      // Quality-ordered, not alphabetical: the chain tries the strongest
+      // reasoning models first and only falls downward.
+      const prefer = [
+        /kimi-k2/i, /gpt-oss-120b/i, /qwen.*32b|qwen3$/i, /maverick/i,
+        /scout/i, /gpt-oss/i, /qwen/i, /glm/i,
+      ];
+      const picked: string[] = [];
+      for (const re of prefer) {
+        const hit = candidates.find((id) => re.test(id) && !picked.includes(id));
+        if (hit) picked.push(hit);
+      }
+      return [...picked, ...candidates.filter((id) => !picked.includes(id))];
     } catch {
       return [];
     }
@@ -146,12 +157,18 @@ function freellmapiKey(): string | undefined {
 }
 
 /**
- * Provider circuit breaker: after 5 consecutive transport failures a provider
- * is skipped for 5 minutes, so a dead provider doesn't burn the chain's time
- * budget on every request. Only transport-level failures count — weak model
- * output moves to the next model without penalizing the provider.
+ * Provider circuit breaker: after repeated consecutive transport failures a
+ * provider is skipped for 5 minutes, so a dead provider doesn't burn the
+ * chain's time budget on every request. Only transport-level failures count —
+ * weak model output moves to the next model without penalizing the provider.
+ *
+ * Threshold is deliberately high (8): tunnel-routed and free-pool providers
+ * regularly see slow responses, and a slow-but-working provider must NOT be
+ * taken offline — that starved synthesis (themes/perspectives = 0) while the
+ * provider was actually fine. Success resets the counter; cooldown expiry
+ * lets the provider back in for a half-open trial.
  */
-const BREAKER_THRESHOLD = 5;
+const BREAKER_THRESHOLD = 8;
 const BREAKER_COOLDOWN_MS = 5 * 60_000;
 const providerBreaker = new Map<string, { count: number; blockedUntil: number }>();
 
@@ -212,21 +229,25 @@ function providers(): Provider[] {
       models: () => Promise.resolve(["auto:fast", "auto"]),
     },
     {
-      name: "openrouter",
-      base: "https://openrouter.ai/api/v1/chat/completions",
-      key: process.env.OPENROUTER_API_KEY,
-      models: () =>
-        process.env.OPENROUTER_API_KEY
-          ? openRouterModels(process.env.OPENROUTER_API_KEY)
-          : Promise.resolve([]),
-    },
-    {
+      // Groq before OpenRouter: hosted inference is fast and rarely
+      // rate-limited, while the free pools 429 constantly — a flaky provider
+      // early in the chain burns the call budget before the reliable one
+      // gets its turn.
       name: "groq",
       base: "https://api.groq.com/openai/v1/chat/completions",
       key: process.env.GROQ_API_KEY,
       models: () =>
         process.env.GROQ_API_KEY
           ? groqModels(process.env.GROQ_API_KEY)
+          : Promise.resolve([]),
+    },
+    {
+      name: "openrouter",
+      base: "https://openrouter.ai/api/v1/chat/completions",
+      key: process.env.OPENROUTER_API_KEY,
+      models: () =>
+        process.env.OPENROUTER_API_KEY
+          ? openRouterModels(process.env.OPENROUTER_API_KEY)
           : Promise.resolve([]),
     },
     {
@@ -306,20 +327,36 @@ function clampEnrichment(a: Partial<StoryEnrichment>): Partial<StoryEnrichment> 
 }
 
 /**
- * Generic JSON chat over the free-provider chain (FreeLLMAPI → OpenRouter →
- * Groq → Kilo Code). Tries every discovered model until one returns JSON that
- * passes the caller's `validate` gate; returns null if the whole chain fails.
+ * Per-attempt cap and whole-call budget. The 35s attempt timeout was tripping
+ * the breaker against slow-but-alive providers (tunnel-routed reasoning
+ * models routinely take 40-60s), and an unbounded chain of retries could eat
+ * an entire tick. Attempts now stop at the budget: quality first, but the
+ * tick always gets its time back.
+ */
+const ATTEMPT_TIMEOUT_MS = Number(process.env.LLM_ATTEMPT_TIMEOUT_MS) || 55_000;
+const CALL_BUDGET_MS = Number(process.env.LLM_CALL_BUDGET_MS) || 150_000;
+
+/**
+ * Generic JSON chat over the free-provider chain (FreeLLMAPI → Groq →
+ * OpenRouter → Kilo Code). Tries every discovered model until one returns
+ * JSON that passes the caller's `validate` gate or the call budget runs out;
+ * returns null if the whole chain fails.
  */
 export async function chatJSON<T>(
   system: string,
   user: string,
   opts: { maxTokens?: number; temperature?: number; validate: (parsed: Partial<T>) => boolean },
 ): Promise<{ data: Partial<T>; model: string } | null> {
+  const deadline = Date.now() + CALL_BUDGET_MS;
   for (const provider of providers()) {
     if (!provider.key && !provider.keyOptional) continue;
     if (providerBlocked(provider.name)) continue; // circuit open — skip
     const models = await provider.models();
     for (const model of models.slice(0, 8)) {
+      if (Date.now() > deadline) {
+        console.warn(`[enrich] call budget (${Math.round(CALL_BUDGET_MS / 1000)}s) exhausted — returning without synthesis`);
+        return null;
+      }
       try {
         const res = await fetch(provider.base, {
           method: "POST",
@@ -338,7 +375,7 @@ export async function chatJSON<T>(
               { role: "user", content: user },
             ],
           }),
-          signal: AbortSignal.timeout(35_000),
+          signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
         });
         if (!res.ok) {
           noteProviderFailure(provider.name);

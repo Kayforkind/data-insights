@@ -33,6 +33,34 @@ export async function POST(req: Request) {
   // One tick's worth of pipeline, in the same order as the local loop.
   const startedAt = Date.now();
   const steps: Record<string, string | number> = {};
+  // Heartbeat + watchdog (opsWatchdog): every tick records what it did, then
+  // the watchdog checks the recorded truth and pages ntfy if something is
+  // wrong. Runs on BOTH paths — a failed tick is exactly when alerting matters.
+  const recordOps = async (ok: boolean, error?: string) => {
+    try {
+      const [{ recordHeartbeat, runWatchdog, deliverAlerts }, { providerMetrics }] = await Promise.all([
+        import("@/lib/opsWatchdog"),
+        import("@/lib/enrich"),
+      ]);
+      const raw = providerMetrics();
+      await recordHeartbeat({
+        ok,
+        error,
+        durationMs: Date.now() - startedAt,
+        steps,
+        providers: Object.fromEntries(
+          Object.entries(raw).map(([name, m]) => [name, { success: m.success, failure: m.failure, breakerTrips: m.breakerTrips }]),
+        ),
+      });
+      const wd = await runWatchdog();
+      if (!wd.ok) await deliverAlerts(wd.alerts);
+      return wd.alerts;
+    } catch (opsErr) {
+      console.warn("[scheduler] ops watchdog pass failed:", opsErr instanceof Error ? opsErr.message : String(opsErr));
+      return [];
+    }
+  };
+
   try {
     const { loadDailyReport } = await import("@/lib/report-server");
     const report = await loadDailyReport({ force: true });
@@ -75,18 +103,23 @@ export async function POST(req: Request) {
       }
     }
 
+    const alerts = await recordOps(true);
     return NextResponse.json({
       ok: true,
       durationMs: Date.now() - startedAt,
       steps,
+      alerts: alerts.length > 0 ? alerts : undefined,
     });
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const alerts = await recordOps(false, message);
     return NextResponse.json(
       {
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: message,
         durationMs: Date.now() - startedAt,
         steps,
+        alerts: alerts.length > 0 ? alerts : undefined,
       },
       { status: 500 },
     );

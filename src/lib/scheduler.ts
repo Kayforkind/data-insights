@@ -169,6 +169,27 @@ async function tick(): Promise<void> {
     hb.lastTickOk = true;
     hb.lastTickMs = Date.now() - startedAt;
     hb.lastError = null;
+
+    // Persist the ops heartbeat (opsWatchdog) so /api/health's watchdog
+    // section reports local truth, not just edge truth. No steps map here —
+    // the local loop logs instead, and the watchdog only evaluates steps
+    // it actually received.
+    try {
+      const { recordHeartbeat } = await import("./opsWatchdog");
+      const { providerMetrics } = await import("./enrich");
+      await recordHeartbeat({
+        ok: true,
+        durationMs: Date.now() - startedAt,
+        providers: Object.fromEntries(
+          Object.entries(providerMetrics()).map(([name, m]) => [
+            name,
+            { success: m.success, failure: m.failure, breakerTrips: m.breakerTrips },
+          ]),
+        ),
+      });
+    } catch {
+      // Watchdog persistence must never break the loop.
+    }
   } catch (err) {
     const hb = heartbeat();
     hb.lastTickAt = startedAt;
@@ -176,6 +197,12 @@ async function tick(): Promise<void> {
     hb.lastTickMs = Date.now() - startedAt;
     hb.lastError = err instanceof Error ? err.message : String(err);
     console.error("[scheduler] tick failed:", hb.lastError);
+    try {
+      const { recordHeartbeat } = await import("./opsWatchdog");
+      await recordHeartbeat({ ok: false, error: hb.lastError ?? "unknown", durationMs: Date.now() - startedAt });
+    } catch {
+      // Watchdog persistence must never break the loop.
+    }
   } finally {
     console.log(`[scheduler] tick done in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
   }
