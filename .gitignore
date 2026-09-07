@@ -55,3 +55,4 @@ avatar-gen.log
 
 # editor/agent-local config
 .cursor/
+scripts/oracle-vm-retry.log
