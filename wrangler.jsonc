@@ -1,0 +1,35 @@
+// Wrangler configuration for the Cloudflare deploy (docs/CLOUDFLARE-DEPLOYMENT.md).
+//
+// Deploy:  npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy
+// Secrets: npx wrangler secret put ADMIN_TOKEN
+//          npx wrangler secret put FREELLMAPI_API_KEY
+//          npx wrangler secret put SCHEDULER_SECRET
+//          (plus YOUTUBE_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY as needed)
+// KV:      npx wrangler kv namespace create STORE_KV  → paste the id below
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "navigators-insights",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      // Placeholder id — replace with the real namespace id from
+      // `npx wrangler kv namespace create STORE_KV` before the first deploy.
+      "binding": "STORE_KV",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "triggers": {
+    // Ingest/trends/perspectives cadence: every 30 minutes. The tick route
+    // self-guards with nextRunAt-style cursors, so extra fires are no-ops.
+    "crons": ["*/30 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}
