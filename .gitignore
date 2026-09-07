@@ -51,6 +51,7 @@ dev-server.log
 avatar-gen.log
 .next/
 .open-next/
+.wrangler/
 
 # editor/agent-local config
 .cursor/
