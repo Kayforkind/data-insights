@@ -54,6 +54,27 @@ export async function POST(req: Request) {
     const { runEdgeConfirmPass } = await import("@/lib/edgeConfirm");
     steps.edgeConfirm = (await runEdgeConfirmPass()).reviewed;
 
+    // TrendPulse: run LAST so a slow cycle can't starve the core pipeline.
+    // Boards persist per-edition inside the loop, so even if the tick hits its
+    // duration cap, every completed edition is saved and the next tick
+    // continues where this one left off (dueGeos drives the cadence).
+    if (process.env.TRENDS_ENABLED !== "0") {
+      try {
+        const { dueGeos, runTrendPulseCycle } = await import("@/lib/trendPulse");
+        const due = await dueGeos();
+        if (due.length > 0) {
+          const result = await runTrendPulseCycle();
+          const okBoards = result.boards.filter((b) => b.ok);
+          steps.trends = okBoards.length;
+          if (okBoards.length === 0) {
+            console.warn(`[scheduler] trends cycle failed: ${result.error ?? result.boards.map((b) => b.error).join("; ")}`);
+          }
+        }
+      } catch (err) {
+        console.warn("[scheduler] trends pass failed:", err instanceof Error ? err.message : String(err));
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       durationMs: Date.now() - startedAt,
