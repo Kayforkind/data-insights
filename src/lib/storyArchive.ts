@@ -228,6 +228,23 @@ export async function updateStoryEnrichment(
   return run;
 }
 
+/** Store the story-image studio's art-direction brief on the archive row. */
+export async function patchStoryImagePrompt(id: string, prompt: string): Promise<void> {
+  if (!/^[a-z0-9-]+$/i.test(id)) return;
+  const run = queue.then(async () => {
+    const archive = await readArchive();
+    const story = archive.stories[id];
+    if (!story) return;
+    archive.stories[id] = { ...story, storyImagePrompt: prompt };
+    await writeArchive(archive);
+  });
+  queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 export async function updateStorySocialPulse(
   id: string,
   socialPulse: SocialPulse,

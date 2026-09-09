@@ -19,12 +19,14 @@ import { ensurePortrait } from "@/lib/inspiration/portraits";
 
 export interface BackfillProgress {
   running: boolean;
-  phase: "idle" | "assessments" | "dossiers" | "portraits" | "done";
+  phase: "idle" | "assessments" | "dossiers" | "portraits" | "images" | "done";
   assessmentsTotal: number;
   assessmentsDone: number;
   dossiersTotal: number;
   dossiersDone: number;
   portraitsDone: number;
+  imagesTotal: number;
+  imagesDone: number;
   failures: number;
   startedAt?: number;
   finishedAt?: number;
@@ -42,6 +44,8 @@ function state(): NonNullable<typeof g.__diBackfill> {
     dossiersTotal: 0,
     dossiersDone: 0,
     portraitsDone: 0,
+    imagesTotal: 0,
+    imagesDone: 0,
     failures: 0,
   };
   return g.__diBackfill;
@@ -57,6 +61,8 @@ export function backfillStatus(): BackfillProgress {
     dossiersTotal: s.dossiersTotal,
     dossiersDone: s.dossiersDone,
     portraitsDone: s.portraitsDone,
+    imagesTotal: s.imagesTotal,
+    imagesDone: s.imagesDone,
     failures: s.failures,
     startedAt: s.startedAt,
     finishedAt: s.finishedAt,
@@ -77,7 +83,9 @@ function sleep(ms: number): Promise<void> {
  * Assessment cadence: ~50ms gap between stories so the provider pool
  * breathes; dossier synthesis is one call per person.
  */
-export function startBackfill(options: { dossiers?: boolean; portraits?: boolean } = {}): boolean {
+export function startBackfill(
+  options: { dossiers?: boolean; portraits?: boolean; images?: boolean } = {},
+): boolean {
   const s = state();
   if (s.running) return false;
 
@@ -91,6 +99,7 @@ export function startBackfill(options: { dossiers?: boolean; portraits?: boolean
 
   const wantDossiers = options.dossiers ?? true;
   const wantPortraits = options.portraits ?? true;
+  const wantImages = options.images ?? true;
 
   void (async () => {
     try {
@@ -145,6 +154,26 @@ export function startBackfill(options: { dossiers?: boolean; portraits?: boolean
           } catch {
             s.failures += 1;
           }
+        }
+      }
+
+      // ---- Phase 4: story images (brief + paint the imageless) -------
+      if (wantImages && !s.stop) {
+        s.phase = "images";
+        const { runStoryImagePass } = await import("@/lib/storyImages");
+        // Paint until the archive has no imageless stories left (or the job
+        // is stopped). Each iteration re-derives the candidate list, so
+        // progress is honest even when some paints fail.
+        for (;;) {
+          if (s.stop) break;
+          const remaining = (await readArchiveStories()).filter(
+            (story) => !story.imageUrl && !story.storyImagePrompt,
+          );
+          s.imagesTotal = s.imagesDone + remaining.length;
+          if (remaining.length === 0) break;
+          const result = await runStoryImagePass(4);
+          if (result.briefed === 0 && result.painted === 0) break; // stalled
+          s.imagesDone += result.painted;
         }
       }
 

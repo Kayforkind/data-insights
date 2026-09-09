@@ -82,6 +82,22 @@ export async function POST(req: Request) {
     const { runEdgeConfirmPass } = await import("@/lib/edgeConfirm");
     steps.edgeConfirm = (await runEdgeConfirmPass()).reviewed;
 
+    // Story art pass: brief + paint illustrations for imageless recent
+    // stories (lib/storyImages.ts). Bounded, best-effort — a gateway failure
+    // leaves feed images / typographic plates in place.
+    if (process.env.STORY_IMAGES_ENABLED !== "0") {
+      try {
+        const { runStoryImagePass } = await import("@/lib/storyImages");
+        const art = await runStoryImagePass(Number(process.env.STORY_IMAGES_PER_TICK) || 3);
+        steps.storyImages = art.painted;
+      } catch (err) {
+        console.warn(
+          "[scheduler] story-images pass failed:",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    }
+
     // TrendPulse: run LAST so a slow cycle can't starve the core pipeline.
     // Boards persist per-edition inside the loop, so even if the tick hits its
     // duration cap, every completed edition is saved and the next tick

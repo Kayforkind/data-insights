@@ -24,6 +24,7 @@ export async function POST(req: Request) {
     action?: string;
     dossiers?: boolean;
     portraits?: boolean;
+    images?: boolean;
   };
 
   if (body.action === "stop") {
@@ -31,7 +32,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ...backfillStatus() });
   }
   if (body.action === "start") {
-    const started = startBackfill({ dossiers: body.dossiers, portraits: body.portraits });
+    const started = startBackfill({
+      dossiers: body.dossiers,
+      portraits: body.portraits,
+      images: body.images,
+    });
     return NextResponse.json(
       { ok: started, ...(started ? backfillStatus() : { error: "A backfill is already running." }) },
       { status: started ? 200 : 409 },

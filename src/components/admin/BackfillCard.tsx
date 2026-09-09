@@ -35,7 +35,7 @@ export function BackfillCard() {
         const res = await fetch("/api/admin/backfill", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, dossiers: true, portraits: true }),
+          body: JSON.stringify({ action, dossiers: true, portraits: true, images: true }),
         });
         const data = (await res.json()) as { ok?: boolean; error?: string };
         setMessage(data.ok ? (action === "start" ? "Backfill started." : "Stopping after the current story.") : data.error ?? "Failed.");
@@ -61,8 +61,8 @@ export function BackfillCard() {
         <div>
           <h2 className="font-serif-display text-xl font-semibold text-ink">Voice rewrite</h2>
           <p className="mt-1 text-[12.5px] leading-5 text-muted">
-            Regenerate every assessment and dossier in the house voice, and paint any missing
-            leader portraits. Safe to leave running; safe to stop.
+            Regenerate every assessment and dossier in the house voice, paint any missing leader
+            portraits, and illustrate every imageless story. Safe to leave running; safe to stop.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -98,6 +98,11 @@ export function BackfillCard() {
             ) : null}
             {status.portraitsDone > 0 ? (
               <span className="tnum">portraits {status.portraitsDone}</span>
+            ) : null}
+            {status.imagesTotal > 0 ? (
+              <span className="tnum">
+                images {status.imagesDone}/{status.imagesTotal}
+              </span>
             ) : null}
             {status.failures > 0 ? (
               <span className="tnum text-red-700">{status.failures} failed (retried next run)</span>

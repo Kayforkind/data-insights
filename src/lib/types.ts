@@ -198,6 +198,10 @@ export interface ReportEvent {
   updatedAt?: number;
   /* * Cached editorial assessment; filled lazily by lib/enrich.ts. */
   enrichment?: StoryEnrichment;
+  /** Art-direction "hard instructions" written by the story-image studio
+   * (lib/storyImages.ts) — copied to the database so the illustration can be
+   * regenerated from these exact instructions at any time. */
+  storyImagePrompt?: string;
   /** Why this is winning on the source site — idea-engine context, not a comment dump. */
   socialPulse?: SocialPulse;
 }

@@ -127,6 +127,21 @@ async function tick(): Promise<void> {
       }
     }
 
+    // Story art pass: brief + paint illustrations for imageless recent
+    // stories (lib/storyImages.ts). Bounded, best-effort — the same pass the
+    // edge tick runs.
+    if (process.env.STORY_IMAGES_ENABLED !== "0") {
+      try {
+        const { runStoryImagePass } = await import("./storyImages");
+        const art = await runStoryImagePass(Number(process.env.STORY_IMAGES_PER_TICK) || 3);
+        if (art.painted > 0 || art.briefed > 0) {
+          console.log(`[scheduler] story images: ${art.painted} painted, ${art.briefed} briefed`);
+        }
+      } catch (err) {
+        console.warn("[scheduler] story-images pass failed:", err instanceof Error ? err.message : err);
+      }
+    }
+
     // TrendPulse: the client-facing trending board runs on its own cadence
     // (default 4h, TRENDS_INTERVAL_HOURS). The 5-min tick only checks whether
     // the stored nextRunAt has passed, so the cadence is honest and restart-
