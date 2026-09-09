@@ -181,6 +181,8 @@ async function paint(prompt: string): Promise<Buffer | null> {
 export interface ImagePassResult {
   briefed: number;
   painted: number;
+  /** Images found free (Wikipedia/Openverse) — zero credits spent. */
+  found: number;
 }
 
 /**
@@ -228,17 +230,29 @@ async function persistImage(
  * with NO imageUrl are considered.
  */
 export async function runStoryImagePass(limit = IMAGES_PER_PASS): Promise<ImagePassResult> {
-  const { readArchiveStories, patchStoryImages } = await import("./storyArchive");
+  const { readArchiveStories, patchStoryImages, patchStoryFoundImage } = await import("./storyArchive");
   const stories = (await readArchiveStories())
     .filter((s) => !s.imageUrl && !s.storyImagePrompt)
     .slice(0, limit);
 
   let briefed = 0;
   let painted = 0;
+  let found = 0;
   const patches: { id: string; imageUrl: string }[] = [];
+  const foundPatches: { id: string; imageUrl: string; credit: string }[] = [];
 
   for (const story of stories) {
     try {
+      // Tier 0 — FIND before we paint: Wikipedia/Openverse are free and
+      // instant. A hit costs zero credits and keeps rights-clean provenance.
+      const { resolveStoryImage } = await import("./storyImageResolve");
+      const foundImage = await resolveStoryImage(story);
+      if (foundImage) {
+        foundPatches.push({ id: story.id, imageUrl: foundImage.imageUrl, credit: foundImage.credit });
+        found += 1;
+        continue;
+      }
+
       // Stage 1 — the brief is the durable artifact; store it on the row.
       const brief = await writeImageBrief(story);
       await patchStoryImagePrompt(story.id, brief.imagePrompt);
@@ -256,7 +270,8 @@ export async function runStoryImagePass(limit = IMAGES_PER_PASS): Promise<ImageP
   }
 
   if (patches.length > 0) await patchStoryImages(patches);
-  return { briefed, painted };
+  if (foundPatches.length > 0) await patchStoryFoundImage(foundPatches);
+  return { briefed, painted, found };
 }
 
 /* ---------------------------------------------------------------------------

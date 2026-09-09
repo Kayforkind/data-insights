@@ -245,6 +245,30 @@ export async function patchStoryImagePrompt(id: string, prompt: string): Promise
   return run;
 }
 
+/** Record a FOUND image (Wikipedia/Openverse) + its museum-label credit. */
+export async function patchStoryFoundImage(
+  updates: { id: string; imageUrl: string; credit: string }[],
+): Promise<number> {
+  if (updates.length === 0) return 0;
+  const run = queue.then(async () => {
+    const archive = await readArchive();
+    let n = 0;
+    for (const { id, imageUrl, credit } of updates) {
+      const story = archive.stories[id];
+      if (!story || story.imageUrl === imageUrl) continue;
+      archive.stories[id] = { ...story, imageUrl, imageCredit: credit };
+      n += 1;
+    }
+    if (n > 0) await writeArchive(archive);
+    return n;
+  });
+  queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 export async function updateStorySocialPulse(
   id: string,
   socialPulse: SocialPulse,

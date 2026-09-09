@@ -202,6 +202,10 @@ export interface ReportEvent {
    * (lib/storyImages.ts) — copied to the database so the illustration can be
    * regenerated from these exact instructions at any time. */
   storyImagePrompt?: string;
+  /** Museum-label credit when the card image was FOUND (Wikipedia/Openverse)
+   * rather than source-supplied or painted. Kept so the honesty labels stay
+   * intact about where each image came from. */
+  imageCredit?: string;
   /** Why this is winning on the source site — idea-engine context, not a comment dump. */
   socialPulse?: SocialPulse;
 }
