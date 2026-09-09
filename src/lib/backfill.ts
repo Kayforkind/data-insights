@@ -172,8 +172,8 @@ export function startBackfill(
           s.imagesTotal = s.imagesDone + remaining.length;
           if (remaining.length === 0) break;
           const result = await runStoryImagePass(4);
-          if (result.briefed === 0 && result.painted === 0) break; // stalled
-          s.imagesDone += result.painted;
+          if (result.briefed === 0 && result.painted === 0 && result.found === 0) break; // stalled
+          s.imagesDone += result.painted + result.found;
         }
       }
 
