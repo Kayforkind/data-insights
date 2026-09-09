@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PostedDate } from "@/components/PostedDate";
-import { categoryColor, primaryCategory } from "@/lib/layoutExamples";
+import { categoryColor, primaryCategory } from "@/lib/categories";
 import type { PortalCardData } from "@/lib/rights";
 
 /** Category dot + label, as a small museum-style chip. */

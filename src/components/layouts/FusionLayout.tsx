@@ -3,6 +3,7 @@ import { SiteNav } from "@/components/SiteNav";
 import { CategoryChip } from "@/components/layouts/LayoutBits";
 import { SmartImage } from "@/components/SmartImage";
 import { PostedDate } from "@/components/PostedDate";
+import { StorySlider } from "@/components/layouts/StorySlider";
 import type { LayoutExampleData } from "@/lib/layoutExamples";
 import type { PortalCardData } from "@/lib/rights";
 
@@ -17,7 +18,8 @@ import type { PortalCardData } from "@/lib/rights";
  */
 export function FusionLayout({ data }: { data: LayoutExampleData }) {
   const { lead, secondary, top, sections, briefing, totals } = data;
-  const briefItems = top.slice(4, 12);
+  const sliderStories = top.slice(0, 6);
+  const briefItems = top.slice(6, 12);
   const wall = top.slice(12, 20);
 
   return (
@@ -55,26 +57,22 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         </div>
       </header>
 
+      {/* The story slider — modern hero over the day's top stories */}
+      <StorySlider stories={sliderStories} />
+
       {/* Lead package with the brief — print rules + one photo */}
       <section id="fs-lead" className="mx-auto grid max-w-7xl gap-0 px-5 sm:px-8 lg:grid-cols-[2fr_1fr] lg:divide-x lg:divide-rule">
         <article className="border-b border-rule py-6 lg:border-b-0 lg:pr-8">
-          <CategoryChip card={lead} />
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">The Lead</p>
           <Link href={`/story/${lead.id}`} className="group mt-2 block">
-            <h2 className="font-serif-display text-3xl font-semibold leading-tight text-ink transition group-hover:text-gold-ink sm:text-4xl">
+            <h2 className="font-serif-display text-2xl font-semibold leading-tight text-ink transition group-hover:text-gold-ink sm:text-3xl">
               {lead.title}
             </h2>
-            <p className="mt-3 text-[15px] leading-7 text-ink-soft first-letter:float-left first-letter:mr-2 first-letter:font-serif-display first-letter:text-5xl first-letter:leading-[0.85] first-letter:text-gold">
-              {lead.dek}
-            </p>
-            <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+            <p className="mt-2 line-clamp-3 text-[14px] leading-6 text-ink-soft">{lead.dek}</p>
+            <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-muted">
               {lead.source} · <PostedDate at={lead.publishedAt} />
             </p>
           </Link>
-          {lead.imageUrl ? (
-            <div className="mt-4 aspect-[21/9] overflow-hidden border border-rule">
-              <SmartImage src={lead.imageUrl} alt={lead.title} className="h-full w-full object-cover" fallbackLabel={lead.source} />
-            </div>
-          ) : null}
           <div className="mt-5 grid gap-x-6 gap-y-4 border-t border-rule pt-4 sm:grid-cols-2">
             {secondary.map((card) => (
               <Link key={card.id} href={`/story/${card.id}`} className="group">
@@ -180,37 +178,39 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
 function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
   return (
     <article className="group border border-rule bg-surface transition hover:border-gold/60 hover:shadow-md">
-      {card.imageUrl ? (
-        <div className="aspect-[4/3] overflow-hidden">
+      {/* The whole visual area is one link — image or typographic plate. */}
+      <Link href={`/story/${card.id}`} className="block aspect-[4/3] overflow-hidden">
+        {card.imageUrl ? (
           <SmartImage
             src={card.imageUrl}
             alt={card.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
             fallbackLabel={card.source}
           />
-        </div>
-      ) : (
-        <Link href={`/story/${card.id}`} className="block aspect-[4/3] p-4" style={{ background: `linear-gradient(150deg, ${color}2e, #131f3a)` }}>
-          <span className="flex h-full flex-col justify-between">
+        ) : (
+          <span
+            className="flex h-full w-full flex-col justify-between p-4"
+            style={{ background: `linear-gradient(150deg, ${color}2e, #131f3a)` }}
+          >
             <span className="text-[9px] font-semibold uppercase tracking-[0.2em]" style={{ color }}>
               {card.source}
             </span>
-            <span className="font-serif-display text-[15px] font-semibold leading-snug text-white/90 line-clamp-4">{card.title}</span>
-          </span>
-        </Link>
-      )}
-      {card.imageUrl ? (
-        <div className="p-3">
-          <Link href={`/story/${card.id}`}>
-            <h3 className="line-clamp-3 font-serif-display text-[13.5px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
+            <span className="font-serif-display text-[14px] font-semibold leading-snug text-white/90 line-clamp-4">
               {card.title}
-            </h3>
-          </Link>
-          <p className="mt-1 text-[9px] uppercase tracking-wider text-muted">
-            {card.source} · <PostedDate at={card.publishedAt} />
-          </p>
-        </div>
-      ) : null}
+            </span>
+          </span>
+        )}
+      </Link>
+      <div className="p-3">
+        <Link href={`/story/${card.id}`}>
+          <h3 className="line-clamp-3 font-serif-display text-[13.5px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
+            {card.title}
+          </h3>
+        </Link>
+        <p className="mt-1 text-[9px] uppercase tracking-wider text-muted">
+          {card.source} · <PostedDate at={card.publishedAt} />
+        </p>
+      </div>
     </article>
   );
 }
@@ -226,41 +226,40 @@ function WallTile({
   const accent = sections.find((s) => s.id === cat)?.color ?? "#b88b3d";
   return (
     <article className="group break-inside-avoid border border-rule bg-surface transition hover:border-gold/60 hover:shadow-lg">
-      {card.imageUrl ? (
-        <div className="aspect-[4/3] overflow-hidden">
+      <Link href={`/story/${card.id}`} className="block aspect-[4/3] overflow-hidden">
+        {card.imageUrl ? (
           <SmartImage
             src={card.imageUrl}
             alt={card.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
             fallbackLabel={card.source}
           />
-          <div className="p-3.5">
-            <CategoryChip card={card} />
-            <Link href={`/story/${card.id}`}>
-              <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
-                {card.title}
-              </h3>
-            </Link>
-            <p className="mt-1 text-[10px] uppercase tracking-wider text-muted">
-              {card.source} · <PostedDate at={card.publishedAt} />
-            </p>
-          </div>
-        </div>
-      ) : (
-        <Link
-          href={`/story/${card.id}`}
-          className="block aspect-[4/3] p-5"
-          style={{ background: `linear-gradient(150deg, ${accent}2e, #131f3a)` }}
-        >
-          <span className="flex h-full flex-col justify-between">
+        ) : (
+          <span
+            className="flex h-full w-full flex-col justify-between p-5"
+            style={{ background: `linear-gradient(150deg, ${accent}2e, #131f3a)` }}
+          >
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: accent }}>
               {card.categories?.[0] ?? "News"}
             </span>
-            <span className="font-serif-display text-xl font-semibold leading-snug text-white/90">{card.title}</span>
+            <span className="font-serif-display text-lg font-semibold leading-snug text-white/90 line-clamp-4">
+              {card.title}
+            </span>
             <span className="text-[10px] uppercase tracking-wider text-white/40">{card.source}</span>
           </span>
+        )}
+      </Link>
+      <div className="p-3.5">
+        <CategoryChip card={card} />
+        <Link href={`/story/${card.id}`}>
+          <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
+            {card.title}
+          </h3>
         </Link>
-      )}
+        <p className="mt-1 text-[10px] uppercase tracking-wider text-muted">
+          {card.source} · <PostedDate at={card.publishedAt} />
+        </p>
+      </div>
     </article>
   );
 }
