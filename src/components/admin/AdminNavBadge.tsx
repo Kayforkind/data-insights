@@ -27,7 +27,12 @@ export function AdminNavBadge() {
     fetch("/api/admin/session", { cache: "no-store" })
       .then((r) => r.json() as Promise<{ authenticated: boolean }>)
       .then((d) => {
-        if (alive) setState(d.authenticated ? "open" : "locked");
+        if (alive) {
+          setState(d.authenticated ? "open" : "locked");
+          if (d.authenticated) {
+            window.dispatchEvent(new CustomEvent("ni:admin-open"));
+          }
+        }
       })
       .catch(() => {
         if (alive) setState("locked");
@@ -55,36 +60,22 @@ export function AdminNavBadge() {
   }
 
   return (
-    <span className="inline-flex items-center gap-0.5">
-      {/* Staff-only rooms, visible only while the session is live. */}
+    <span className="inline-flex shrink-0 items-center gap-1">
       <Link
-        href="/agents"
-        title="The Engine Room — agent roster (staff only)"
-        className="hidden rounded-sm px-3 py-2 text-[13px] text-gold transition hover:text-gold-soft sm:inline-block"
-      >
-        Agents
-      </Link>
-      <Link
-        href="/admin/subscribers"
-        title="Registered readers & CSV export (staff only)"
-        className="hidden rounded-sm px-3 py-2 text-[13px] text-gold transition hover:text-gold-soft sm:inline-block"
-      >
-        Subscribers
-      </Link>
-      <Link
-        href="/admin/trends"
-        title="Admin desk — session active"
-        aria-label="Admin desk (signed in)"
-        className="relative rounded-sm px-2 py-2 text-gold transition hover:text-gold-soft"
+        href="/admin"
+        title="Operator Desk Hub — Subscribers, Trends Admin, Inbox & Controls"
+        aria-label="Admin hub (signed in)"
+        className="inline-flex items-center gap-1.5 rounded-sm border border-gold/45 bg-gold/10 px-2.5 py-1 text-xs font-semibold text-gold transition hover:bg-gold/20"
       >
         <KeyGlyph />
+        <span className="hidden sm:inline">Admin</span>
       </Link>
       <RefreshButton compact />
       <button
         onClick={signOut}
         title="Sign out of admin"
         aria-label="Sign out of admin"
-        className="rounded-sm px-1.5 py-2 text-[11px] font-medium text-white/40 transition hover:text-white"
+        className="rounded-sm px-1.5 py-1.5 text-[11px] font-medium text-white/45 transition hover:text-white"
       >
         ⏻
       </button>

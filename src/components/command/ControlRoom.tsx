@@ -31,10 +31,27 @@ function Lamp({ state, label }: { state: "green" | "amber" | "red" | "off"; labe
   );
 }
 
+export interface ArchiveSourceStat {
+  weekCount: number;
+  lastPublishedAt: number | null;
+}
+
+function relativeAge(publishedAt: number | null, refMs: number): string {
+  if (!publishedAt || !refMs) return "no record";
+  const diffMin = Math.max(0, Math.round((refMs - publishedAt) / 60_000));
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.round(diffMin / 60);
+  if (diffHours < 48) return `${diffHours}h ago`;
+  return `${Math.round(diffHours / 24)}d ago`;
+}
+
 export function ControlRoom({
   initialReport,
   initialAnalyst,
   sourceHealth,
+  archiveSourceStats = {},
+  archiveTopicWeekCounts = {},
+  renderedAt,
   nav,
 }: {
   initialReport: DailyReport | null;
@@ -59,6 +76,12 @@ export function ControlRoom({
    * dressed up as a status.
    */
   sourceHealth: SourceHealthBoard;
+  /** 7-day persisted archive counts & latest timestamps per source (KV-backed). */
+  archiveSourceStats?: Record<string, ArchiveSourceStat>;
+  /** 7-day persisted archive counts per topic (KV-backed). */
+  archiveTopicWeekCounts?: Record<string, number>;
+  /** Server render timestamp so relative ages hydrate deterministically. */
+  renderedAt?: number;
 }) {
   const [report, setReport] = useState<DailyReport | null>(initialReport);
   const health = sourceHealth;
@@ -107,24 +130,63 @@ export function ControlRoom({
     });
   }, [report, query, source, topic]);
 
-  // Status board: lamp state = real data presence per source in today's report.
+  // Status board: lamp state reflects today + persisted 7-day KV activity so
+  // weekly/quiet feeds show amber/off rather than alarming red 0s.
   const sourceLamps = useMemo(() => {
     if (!report) return [];
-    return Object.values(SOURCES).map((s) => {
-      const count = report.events.filter((e) => e.source === s.id).length;
-      const state: "green" | "amber" | "red" = count > 2 ? "green" : count > 0 ? "amber" : "red";
-      return { id: s.id, label: s.label, count, state };
-    });
-  }, [report]);
+    const order = { green: 0, amber: 1, off: 2 };
+    return Object.values(SOURCES)
+      .map((s) => {
+        const count = report.events.filter((e) => e.source === s.id).length;
+        const stat = archiveSourceStats[s.id];
+        const weekCount = stat?.weekCount ?? count;
+        const state: "green" | "amber" | "off" =
+          count > 0 ? "green" : weekCount > 0 ? "amber" : "off";
+        return {
+          id: s.id,
+          label: s.label,
+          count,
+          weekCount,
+          lastPublishedAt: stat?.lastPublishedAt ?? null,
+          state,
+        };
+      })
+      .sort(
+        (a, b) =>
+          order[a.state] - order[b.state] ||
+          b.count - a.count ||
+          b.weekCount - a.weekCount,
+      );
+  }, [report, archiveSourceStats]);
+
+  const archiveFreshness = useMemo(() => {
+    return Object.values(SOURCES)
+      .map((s) => {
+        const stat = archiveSourceStats[s.id];
+        return {
+          id: s.id,
+          label: s.label,
+          accent: s.accent,
+          weekCount: stat?.weekCount ?? 0,
+          lastPublishedAt: stat?.lastPublishedAt ?? null,
+        };
+      })
+      .filter((r) => r.weekCount > 0 || r.lastPublishedAt !== null)
+      .sort((a, b) => (b.lastPublishedAt ?? 0) - (a.lastPublishedAt ?? 0));
+  }, [archiveSourceStats]);
+
+  const refTime = renderedAt ?? initialReport?.generatedAt ?? 0;
 
   const topicLamps = useMemo(() => {
     if (!report) return [];
     return TOPICS.map((t) => {
       const count = report.events.filter((e) => e.topics.includes(t)).length;
-      const state: "green" | "amber" | "red" = count > 2 ? "green" : count > 0 ? "amber" : "red";
-      return { topic: t, count, state };
+      const weekCount = archiveTopicWeekCounts[t] ?? count;
+      const state: "green" | "amber" | "off" =
+        count > 0 ? "green" : weekCount > 0 ? "amber" : "off";
+      return { topic: t, count, weekCount, state };
     });
-  }, [report]);
+  }, [report, archiveTopicWeekCounts]);
 
   return (
     <main className="min-h-full bg-background">
@@ -150,7 +212,7 @@ export function ControlRoom({
             <h2 className="museum-label">Status board · source & topic health</h2>
             <div className="flex items-center gap-3">
               {lastPoll && (
-                <span className="text-[10px] uppercase tracking-[0.12em] text-muted tnum">
+                <span suppressHydrationWarning className="text-[10px] uppercase tracking-[0.12em] text-muted tnum">
                   {lastPoll.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
               )}
@@ -179,67 +241,108 @@ export function ControlRoom({
                 {sourceLamps.map((lamp) => (
                   <div key={lamp.id} className="flex items-center justify-between gap-2 border-b border-rule/60 py-1.5">
                     <Lamp state={lamp.state} label={lamp.label} />
-                    <span className="tnum text-xs text-ink-soft">{lamp.count}</span>
+                    <span className="tnum text-xs text-ink-soft">
+                      {lamp.count > 0 ? (
+                        <>
+                          {lamp.count}
+                          <span className="ml-1.5 text-[10px] text-muted">· {lamp.weekCount}/7d</span>
+                        </>
+                      ) : lamp.weekCount > 0 ? (
+                        <span className="text-[11px] text-muted">{lamp.weekCount}/7d</span>
+                      ) : (
+                        <span className="text-[10px] text-muted/70">quiet</span>
+                      )}
+                    </span>
                   </div>
                 ))}
               </div>
-              {/* ---- Real fetch health, not a proxy for it ---- */}
+              {/* ---- Real fetch health + persisted KV freshness ---- */}
               <div className="mt-5 border-t border-rule pt-4">
-                <div className="museum-label mb-2">
-                  Fetch health · {health.summary.ok} responding · {health.summary.failing} failing ·{" "}
-                  {health.summary.untried} not yet tried
-                </div>
-                {health.summary.attempts === 0 ? (
-                  <p className="text-[12px] leading-5 text-muted">
-                    No fetch attempts recorded on this instance yet, so there is nothing honest to
-                    show here. The counters are per-instance and reset when it recycles; a quiet
-                    source below is not reported as a broken one.
-                  </p>
-                ) : (
-                  <ul className="mt-2 space-y-1">
-                    {health.records
-                      .filter((r) => r.attempts > 0)
-                      .sort((a, b) => b.consecutiveFailures - a.consecutiveFailures)
-                      .map((r) => (
-                        <li
-                          key={r.id}
-                          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-rule/50 py-1 text-[11.5px] text-ink-soft"
-                        >
-                          <span className="min-w-[130px] font-medium">{r.label}</span>
-                          <span className="tnum text-muted">
-                            {r.attempts} tries · {r.failures} failed
-                          </span>
-                          {r.avgLatencyMs != null ? (
-                            <span className="tnum text-muted">~{r.avgLatencyMs}ms</span>
-                          ) : null}
-                          {r.lastSuccessAgeMs != null ? (
+                {health.summary.attempts > 0 ? (
+                  <>
+                    <div className="museum-label mb-2">
+                      Fetch health · {health.summary.ok} responding · {health.summary.failing} failing ·{" "}
+                      {health.summary.untried} not yet tried
+                    </div>
+                    <ul className="mt-2 space-y-1">
+                      {health.records
+                        .filter((r) => r.attempts > 0)
+                        .sort((a, b) => b.consecutiveFailures - a.consecutiveFailures)
+                        .map((r) => (
+                          <li
+                            key={r.id}
+                            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-rule/50 py-1 text-[11.5px] text-ink-soft"
+                          >
+                            <span className="min-w-[130px] font-medium">{r.label}</span>
                             <span className="tnum text-muted">
-                              last ok {Math.round(r.lastSuccessAgeMs / 60000)}m ago
+                              {r.attempts} tries · {r.failures} failed
                             </span>
-                          ) : null}
-                          {r.consecutiveFailures >= 2 ? (
-                            <span className="text-ink">
-                              {r.consecutiveFailures} in a row{r.lastError ? ` — ${r.lastError}` : ""}
-                            </span>
-                          ) : null}
-                        </li>
+                            {r.avgLatencyMs != null ? (
+                              <span className="tnum text-muted">~{r.avgLatencyMs}ms</span>
+                            ) : null}
+                            {r.lastSuccessAgeMs != null ? (
+                              <span className="tnum text-muted">
+                                last ok {Math.round(r.lastSuccessAgeMs / 60000)}m ago
+                              </span>
+                            ) : null}
+                            {r.consecutiveFailures >= 2 ? (
+                              <span className="text-ink">
+                                {r.consecutiveFailures} in a row{r.lastError ? ` — ${r.lastError}` : ""}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                    </ul>
+                  </>
+                ) : archiveFreshness.length > 0 ? (
+                  <>
+                    <div className="museum-label mb-2">
+                      Persisted archive freshness · {archiveFreshness.filter((r) => r.weekCount > 0).length} sources active in 7d
+                    </div>
+                    <div className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {archiveFreshness.slice(0, 12).map((r) => (
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between gap-2 border-b border-rule/50 py-1 text-[11.5px]"
+                        >
+                          <span className="truncate font-medium text-ink-soft">{r.label}</span>
+                          <span className="shrink-0 tnum text-[11px] text-muted">
+                            {r.weekCount}/7d · {relativeAge(r.lastPublishedAt, refTime)}
+                          </span>
+                        </div>
                       ))}
-                  </ul>
+                    </div>
+                    <p className="mt-2.5 text-[11px] text-muted">
+                      Worker-local fetch latency counters reset when an edge isolate recycles; freshness above is read directly from the persisted KV archive.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="museum-label mb-2">
+                      Fetch health · {health.summary.ok} responding · {health.summary.failing} failing ·{" "}
+                      {health.summary.untried} not yet tried
+                    </div>
+                    <p className="text-[12px] leading-5 text-muted">
+                      No fetch attempts recorded on this instance yet. Hit RE-POLL above to run a live sweep.
+                    </p>
+                  </>
                 )}
               </div>
 
               <div className="mt-5 border-t border-rule pt-4">
-                <div className="museum-label mb-2">Topic coverage</div>
+                <div className="museum-label mb-2">Topic coverage (today · 7d)</div>
                 <div className="flex flex-wrap gap-2">
                   {topicLamps.map((tl) => (
                     <span
                       key={tl.topic}
                       className="inline-flex items-center gap-1.5 rounded-sm border border-rule px-2 py-1"
-                      title={`${tl.topic}: ${tl.count} signals today`}
+                      title={`${tl.topic}: ${tl.count} today, ${tl.weekCount} in 7 days`}
                     >
                       <span className={`status-lamp status-lamp-${tl.state}`} aria-hidden />
                       <span className="text-[11px] text-ink-soft">{tl.topic}</span>
-                      <span className="tnum text-[10px] text-muted">{tl.count}</span>
+                      <span className="tnum text-[10px] text-muted">
+                        {tl.count > 0 ? tl.count : tl.weekCount > 0 ? `${tl.weekCount}/7d` : "0"}
+                      </span>
                     </span>
                   ))}
                 </div>
@@ -272,7 +375,7 @@ export function ControlRoom({
                 <article key={event.id} className="paper-card paper-card-hover p-5">
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SOURCES[event.source].accent }}>{SOURCES[event.source].label}</span>
-                    <span className="text-xs text-muted">{new Date(event.publishedAt).toLocaleDateString()}</span>
+                    <span suppressHydrationWarning className="text-xs text-muted">{new Date(event.publishedAt).toLocaleDateString()}</span>
                   </div>
                   <h2 className="mt-2 font-serif-display text-xl font-semibold text-ink">{event.title}</h2>
                   <p className="mt-2 text-sm leading-6 text-ink-soft">{event.summary}</p>

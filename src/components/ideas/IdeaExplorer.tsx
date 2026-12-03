@@ -17,13 +17,17 @@ const SORTS: { key: SortKey; label: string }[] = [
 export function IdeaExplorer({
   ideas,
   total,
+  categoryCounts,
 }: {
   ideas: GeneratedIdea[];
   /** Every idea in the archive — `ideas` is only the first page. */
   total: number;
+  /** Full-archive category counts so filter pills match `total`. */
+  categoryCounts?: readonly [NewsCategory, number][];
 }) {
   const router = useRouter();
   const [board, setBoard] = useState<GeneratedIdea[]>(ideas);
+  const [filteredTotal, setFilteredTotal] = useState<number>(total);
   const [loadingMore, setLoadingMore] = useState(false);
   const [active, setActive] = useState<string>("All");
   const [sort, setSort] = useState<SortKey>("newest");
@@ -31,24 +35,46 @@ export function IdeaExplorer({
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
-  /**
-   * The board used to server-render every idea the archive held — 13.5 MB of
-   * HTML on the real data set, for a page most people read the top of. It now
-   * ships one page and fetches the next on request; the filter counts come from
-   * the same page, and the header says exactly how many are not loaded yet.
-   */
+  async function selectCategory(nextCat: string) {
+    if (nextCat === active) return;
+    setActive(nextCat);
+    setMessage(null);
+    if (nextCat === "All") {
+      setBoard(ideas);
+      setFilteredTotal(total);
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/ideas?category=${encodeURIComponent(nextCat)}&limit=24`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as { ideas?: GeneratedIdea[]; total?: number };
+      setBoard(data.ideas ?? []);
+      setFilteredTotal(typeof data.total === "number" ? data.total : (data.ideas?.length ?? 0));
+    } catch {
+      setMessage("Could not filter ideas just now — showing loaded items.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function loadMore() {
     if (loadingMore) return;
     setLoadingMore(true);
     try {
-      const res = await fetch(`/api/ideas?offset=${board.length}&limit=24`, { cache: "no-store" });
-      const data = (await res.json()) as { ideas?: GeneratedIdea[] };
+      const catParam = active === "All" ? "" : `&category=${encodeURIComponent(active)}`;
+      const res = await fetch(`/api/ideas?offset=${board.length}&limit=24${catParam}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as { ideas?: GeneratedIdea[]; total?: number };
       const next = data.ideas ?? [];
+      if (typeof data.total === "number") setFilteredTotal(data.total);
       setBoard((prev) => {
         const seen = new Set(prev.map((i) => i.id));
         return [...prev, ...next.filter((i) => !seen.has(i.id))];
       });
-      if (next.length === 0) setMessage("That is every idea in the archive.");
+      if (next.length === 0) setMessage("That is every matching idea in the archive.");
     } catch {
       setMessage("Could not load more ideas — try again.");
     } finally {
@@ -57,13 +83,14 @@ export function IdeaExplorer({
   }
 
   const categories = useMemo(() => {
+    if (categoryCounts && categoryCounts.length > 0) return categoryCounts;
     const counts = new Map<NewsCategory, number>();
     for (const idea of board) {
       const c = idea.categories[0];
       if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [board]);
+  }, [board, categoryCounts]);
 
   const visible = useMemo(() => {
     const filtered = active === "All" ? board : board.filter((i) => i.categories[0] === active);
@@ -104,7 +131,7 @@ export function IdeaExplorer({
       <div className="flex flex-col gap-3 border-b border-rule pb-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
-            onClick={() => setActive("All")}
+            onClick={() => void selectCategory("All")}
             className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
               active === "All"
                 ? "bg-navy text-white"
@@ -116,7 +143,7 @@ export function IdeaExplorer({
           {categories.map(([cat, count]) => (
             <button
               key={cat}
-              onClick={() => setActive(cat)}
+              onClick={() => void selectCategory(cat)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
                 active === cat
                   ? "text-white"
@@ -190,17 +217,18 @@ export function IdeaExplorer({
         </div>
       )}
 
-      {board.length > 0 && board.length < total ? (
+      {board.length > 0 && board.length < filteredTotal ? (
         <div className="mt-8 flex flex-col items-center gap-2">
           <button
             onClick={loadMore}
             disabled={loadingMore}
             className="rounded-sm border border-rule bg-surface px-5 py-2.5 text-[13px] font-semibold text-ink transition hover:border-gold hover:text-gold disabled:opacity-60"
           >
-            {loadingMore ? "Loading…" : `Load more ideas (${total - board.length} not shown)`}
+            {loadingMore ? "Loading…" : `Load more ideas (${filteredTotal - board.length} remaining)`}
           </button>
           <p className="text-[11.5px] text-muted">
-            Showing {board.length} of {total} — filters and sorting apply to the ideas loaded so far.
+            Showing {board.length} of {filteredTotal}
+            {active === "All" ? "" : ` in ${active}`}
           </p>
         </div>
       ) : null}

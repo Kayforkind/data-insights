@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { retrospectivesFromHistory, movementLabel, type EditionRetrospective } from "@/lib/trendRetrospective";
+import { retrospectivesFromHistory, movementLabel } from "@/lib/trendRetrospective";
 import type { TrendBoard } from "@/lib/trendPulseStore";
+import { isOffTopicTrend } from "@/lib/trendHygiene";
+import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 
 /**
  * "The Wire, over the week" (weekly review section).
@@ -42,7 +44,7 @@ export async function TrendRetrospective() {
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
           <div className="max-w-2xl">
-            <div className="text-[11px] uppercase tracking-[0.24em] text-gold">05.5 / The Wire over the week</div>
+            <div className="text-[11px] uppercase tracking-[0.24em] text-gold">04 / The Wire over the week</div>
             <p className="mt-3 text-[14px] leading-6 text-ink-soft">
               No trend boards were compiled during this review window yet — the retrospective
               appears once the Wire has a few cycles behind it.
@@ -57,7 +59,7 @@ export async function TrendRetrospective() {
     <section className="border-b border-rule bg-surface">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="max-w-2xl">
-          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">05.5 / The Wire over the week</div>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">04 / The Wire over the week</div>
           <h2 className="mt-3 font-serif-display text-4xl font-semibold leading-tight text-ink md:text-5xl">
             What the boards said
           </h2>
@@ -68,11 +70,15 @@ export async function TrendRetrospective() {
         </div>
 
         <div className="mt-7 grid gap-5 lg:grid-cols-3">
-          {retros.map((retro) => (
+          {retros.map((retro) => {
+            const safeEntries = retro.entries.filter((e) => !isDisallowedTrend(e.title));
+            const cleanEntries = safeEntries.filter((e) => !isOffTopicTrend(e.title));
+            const shown = (cleanEntries.length > 0 ? cleanEntries : safeEntries).slice(0, 4);
+            return (
             <article key={retro.geo} className="paper-card flex flex-col p-5">
               <div className="flex items-center justify-between">
                 <h3 className="font-serif-display text-xl font-semibold text-ink">
-                  {retro.geo === "global" ? "Global Wire" : `${retro.geo} Wire`}
+                  {retro.geo === "global" ? "Global Wire" : `${retro.geo.toUpperCase()} Wire`}
                 </h3>
                 <Link
                   href={`/trends?geo=${retro.geo}`}
@@ -83,7 +89,7 @@ export async function TrendRetrospective() {
               </div>
               <p className="mt-3 text-[13px] leading-6 text-ink-soft">{retro.narrative}</p>
               <ul className="mt-4 space-y-2 border-t border-rule pt-4">
-                {retro.entries.slice(0, 4).map((e) => (
+                {shown.map((e) => (
                   <li key={e.key}>
                     <Link
                       href={`/trends/${encodeURIComponent(e.key)}?geo=${e.geo}`}
@@ -106,7 +112,8 @@ export async function TrendRetrospective() {
                 ))}
               </ul>
             </article>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

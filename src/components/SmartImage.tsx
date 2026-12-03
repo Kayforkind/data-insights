@@ -35,7 +35,8 @@ export function SmartImage({
   fallbackLabel: string;
   fallbackAccent?: string;
 }) {
-  const display = proxiedSrc(src);
+  const rawDisplay = proxiedSrc(src);
+  const display = rawDisplay && rawDisplay.trim().length > 0 ? rawDisplay : undefined;
   const [status, setStatus] = useState<{ src?: string; loaded: boolean; failed: boolean }>({
     loaded: false,
     failed: false,
@@ -43,6 +44,7 @@ export function SmartImage({
   const loaded = Boolean(display) && status.src === display && status.loaded;
   const failed = Boolean(display) && status.src === display && status.failed;
   const showFallback = !display || failed || !loaded;
+  const plateHeadline = alt.trim().length > 8 ? alt.trim() : null;
 
   const syncFromImg = (el: HTMLImageElement | null) => {
     if (!el || !display) return;
@@ -68,41 +70,58 @@ export function SmartImage({
       {showFallback ? (
         <div
           role="img"
-          aria-label={alt}
-          className="absolute inset-0 flex items-center justify-center"
+          aria-label={alt || fallbackLabel}
+          className="absolute inset-0 flex flex-col justify-between p-4"
           style={{
-            background: `linear-gradient(135deg, ${fallbackAccent}2e 0%, ${fallbackAccent}14 55%, #0c172b0d 100%)`,
+            background: `linear-gradient(145deg, #121f38 0%, #0b1426 68%, #080f1d 100%)`,
+            borderTop: `3px solid ${fallbackAccent}`,
           }}
         >
           <div
             aria-hidden
-            className="absolute inset-0 opacity-40"
+            className="pointer-events-none absolute inset-0"
             style={{
-              backgroundImage:
-                "radial-gradient(circle at 85% 15%, rgba(255,255,255,0.20), transparent 34%), radial-gradient(circle at 12% 88%, rgba(12,23,43,0.16), transparent 40%)",
+              backgroundImage: `radial-gradient(circle at 86% 14%, ${fallbackAccent}33, transparent 48%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)`,
+              backgroundSize: "100% 100%, 24px 24px, 24px 24px",
             }}
           />
-          {/* w-full matters: without it this column is shrink-to-fit, so the
-              label's max-width resolves against its own text and a short
-              word truncates to "ENGAD…" even with the room to show it. */}
-          <div className="relative flex w-full flex-col items-center gap-2 px-4 text-center">
+          <div className="relative flex items-center justify-between gap-2">
             <span
-              className="flex h-12 w-12 items-center justify-center rounded-sm border font-serif-display text-lg font-semibold"
+              className="inline-flex max-w-[75%] items-center gap-1.5 truncate rounded-sm border px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.16em]"
               style={{
                 color: fallbackAccent,
-                borderColor: `${fallbackAccent}66`,
+                borderColor: `${fallbackAccent}55`,
+                background: `${fallbackAccent}18`,
+              }}
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: fallbackAccent }} />
+              <span className="truncate">{fallbackLabel}</span>
+            </span>
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border font-serif-display text-xs font-semibold"
+              style={{
+                color: fallbackAccent,
+                borderColor: `${fallbackAccent}55`,
                 background: `${fallbackAccent}14`,
               }}
             >
               {monogramOf(fallbackLabel)}
             </span>
-            <span
-              className="max-w-full truncate text-[10px] font-semibold uppercase tracking-[0.18em]"
-              style={{ color: fallbackAccent }}
-            >
-              {fallbackLabel}
-            </span>
           </div>
+          {plateHeadline ? (
+            <p className="relative line-clamp-3 font-serif-display text-[13.5px] font-medium leading-snug text-white/85">
+              {plateHeadline}
+            </p>
+          ) : (
+            <div className="relative flex flex-1 items-center justify-center">
+              <span
+                className="text-[10px] font-semibold uppercase tracking-[0.22em] opacity-70"
+                style={{ color: fallbackAccent }}
+              >
+                {fallbackLabel}
+              </span>
+            </div>
+          )}
         </div>
       ) : null}
       {display && !failed ? (

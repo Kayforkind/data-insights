@@ -49,7 +49,7 @@ export function WeeklyVoices({ quotes, trendQuotes = [] }: { quotes: ElevatedQuo
     <section className="section-wash border-b border-rule">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="max-w-2xl">
-          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">05 / Voices</div>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">03 / Voices</div>
           <h2 className="mt-3 font-serif-display text-4xl font-semibold leading-tight text-ink md:text-5xl">
             What the world said this week
           </h2>

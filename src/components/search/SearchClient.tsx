@@ -25,11 +25,33 @@ interface SearchResponse {
   }[];
 }
 
+export interface RecentSearchStory {
+  id: string;
+  title: string;
+  source: keyof typeof SOURCES;
+  publishedAt: number;
+  category: string;
+  dek: string;
+}
+
+const QUICK_CHIPS = [
+  "Post-Quantum",
+  "Open Source AI",
+  "Rust",
+  "Robotics",
+  "Cybersecurity",
+  "Biotech",
+];
+
 /**
  * Live archive search: debounced calls to /api/search with optional
  * category/topic filters, plus per-browser saved searches (localStorage).
  */
-export function SearchClient() {
+export function SearchClient({
+  recentStories = [],
+}: {
+  recentStories?: RecentSearchStory[];
+}) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [topic, setTopic] = useState("");
@@ -77,7 +99,13 @@ export function SearchClient() {
   return (
     <div>
       {/* Search bar */}
-      <div className="paper-card p-5">
+      <form
+        className="paper-card p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(query, category, topic);
+        }}
+      >
         <div className="flex flex-col gap-3 sm:flex-row">
           <input
             type="search"
@@ -87,6 +115,13 @@ export function SearchClient() {
             aria-label="Search stories"
             className="min-w-0 flex-1 rounded-sm border border-rule bg-background px-4 py-3 text-[15px] text-ink outline-none transition placeholder:text-muted/70 focus:border-gold"
           />
+          <button
+            type="submit"
+            disabled={loading}
+            className="shrink-0 rounded-sm bg-gold px-5 py-3 text-sm font-semibold text-navy transition hover:bg-gold-soft disabled:opacity-60"
+          >
+            {loading ? "Searching…" : "Search"}
+          </button>
           {hasQuery ? (
             <button
               type="button"
@@ -106,7 +141,7 @@ export function SearchClient() {
               }`}
               title="Saved searches are remembered in this browser"
             >
-              {isSaved ? "★ Saved" : "☆ Save search"}
+              {isSaved ? "★ Saved" : "☆ Save"}
             </button>
           ) : null}
         </div>
@@ -151,9 +186,25 @@ export function SearchClient() {
             <option>Quantum Computing</option>
             <option>Web3 & Crypto</option>
           </select>
-          {loading ? <span className="text-xs text-muted">Searching…</span> : null}
         </div>
-      </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-rule/60 pt-3">
+          <span className="mr-1 text-[10px] uppercase tracking-[0.16em] text-muted">Try</span>
+          {QUICK_CHIPS.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => {
+                setQuery(chip);
+                void run(chip, category, topic);
+              }}
+              className="rounded-full border border-rule bg-surface px-2.5 py-1 text-[11px] text-ink-soft transition hover:border-gold hover:text-gold"
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      </form>
 
       {/* Saved searches */}
       {saved.length > 0 ? (
@@ -243,12 +294,44 @@ export function SearchClient() {
           ) : null}
         </div>
       ) : (
-        <div className="mt-6 border border-dashed border-rule bg-surface p-10 text-center">
-          <p className="font-serif-display text-xl text-ink">Search the whole archive.</p>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
-            Every story ever pulled stays in the archive. Titles, classifications, assessments,
-            entities and topics are all searchable — every term you type must match somewhere.
-          </p>
+        <div className="mt-8">
+          {recentStories.length > 0 ? (
+            <>
+              <div className="mb-3 flex items-baseline justify-between">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                  Recent signals in the archive
+                </h2>
+                <span className="text-xs text-muted">Pick a quick chip above or type any term</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {recentStories.map((s) => (
+                  <article key={s.id} className="paper-card paper-card-hover p-4">
+                    <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em]">
+                      <span className="font-semibold text-gold">{s.category}</span>
+                      <PostedDate at={s.publishedAt} className="text-muted normal-case tracking-normal" />
+                    </div>
+                    <h3 className="mt-1.5 font-serif-display text-base font-semibold leading-snug text-ink">
+                      <Link href={`/story/${s.id}`} className="hover:text-indigo">
+                        {s.title}
+                      </Link>
+                    </h3>
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-ink-soft">{s.dek}</p>
+                    <div className="mt-2 text-[11px] text-muted">
+                      {SOURCES[s.source]?.label ?? s.source}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="border border-dashed border-rule bg-surface p-10 text-center">
+              <p className="font-serif-display text-xl text-ink">Search the whole archive.</p>
+              <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
+                Every story ever pulled stays in the archive. Titles, classifications, assessments,
+                entities and topics are all searchable — every term you type must match somewhere.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

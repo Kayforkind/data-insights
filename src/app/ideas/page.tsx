@@ -3,6 +3,7 @@ import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
 import { readIdeas } from "@/lib/ideaStore";
+import type { NewsCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -49,6 +50,12 @@ export default async function IdeasPage() {
     ? Math.round(ideas.reduce((n, i) => n + i.novelty, 0) / ideas.length)
     : 0;
   const byEngine = ideas.filter((i) => i.model !== "deterministic").length;
+  const catMap = new Map<NewsCategory, number>();
+  for (const idea of ideas) {
+    const c = idea.categories[0];
+    if (c) catMap.set(c, (catMap.get(c) ?? 0) + 1);
+  }
+  const categoryCounts = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
 
   return (
     <main className="min-h-full bg-background">
@@ -112,7 +119,11 @@ export default async function IdeasPage() {
           <span className="h-px w-8 bg-gold" />
           The idea board — {ideas.length} sparked
         </div>
-        <IdeaExplorer ideas={ideas.slice(0, FIRST_PAGE)} total={ideas.length} />
+        <IdeaExplorer
+          ideas={ideas.slice(0, FIRST_PAGE)}
+          total={ideas.length}
+          categoryCounts={categoryCounts}
+        />
       </section>
     </main>
   );

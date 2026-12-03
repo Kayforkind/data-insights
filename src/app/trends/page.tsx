@@ -103,9 +103,13 @@ export default async function TrendsPage({ searchParams }: Props) {
   const snapshot = board ? [board, ...history] : history;
   const timeline = rankTimeline(snapshot, board?.items ?? []);
   const activeTimelineSeries = timeline.series.filter((line) => line.ranks.some((r) => r !== null));
-  const hasMultiPointRank = activeTimelineSeries.some(
-    (line) => line.ranks.filter((r) => r !== null).length >= 2,
-  );
+  const populatedCols = Array.from({ length: timeline.boards }).filter(
+    (_, colIdx) => activeTimelineSeries.filter((line) => line.ranks[colIdx] !== null).length >= 2,
+  ).length;
+  const hasDenseRankTimeline =
+    timeline.boards > 1 &&
+    populatedCols >= Math.max(3, Math.ceil(timeline.boards * 0.5)) &&
+    activeTimelineSeries.filter((line) => line.ranks.filter((r) => r !== null).length >= 2).length >= 2;
   const storyCount = stories.length;
   const now = deskClock();
   const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
@@ -402,21 +406,21 @@ export default async function TrendsPage({ searchParams }: Props) {
               )}
             </section>
 
-            {/* 6 — the history: how the board itself has moved (or 7d topic trajectories). */}
-            {(hasMultiPointRank && timeline.boards > 1) || topicVolumeSeries.length > 0 ? (
+            {/* 6 — the history: dense board movement, or full 7d topic volume trajectories. */}
+            {hasDenseRankTimeline || topicVolumeSeries.length > 0 ? (
               <section id="history" className="scroll-mt-24">
                 <SectionHead
                   index="06"
                   kicker={SECTIONS[5].kicker}
                   title={SECTIONS[5].title}
                   note={
-                    hasMultiPointRank
+                    hasDenseRankTimeline
                       ? "One line per current entry, drawn from the stored board snapshots."
                       : "Daily volume trajectories for the top accelerating topics across the last 7 days."
                   }
                 />
                 <div className="mt-5 space-y-5">
-                  {hasMultiPointRank && timeline.boards > 1 ? (
+                  {hasDenseRankTimeline ? (
                     <InstrumentFrame
                       caption={`Rank across the last ${timeline.boards} boards`}
                       className="p-5"

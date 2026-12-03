@@ -104,8 +104,16 @@ export default async function StoryPage({ params }: Props) {
   const related = relatedStories(story, all, 4);
   const others = related.length > 0 ? related.map((r) => r.story) : all.filter((s) => s.id !== story.id).slice(0, 4);
   const perspective = await readPerspective(story.id);
-  const edges = await reviewedEdgesForStory(story, all, 5);
-  const wire = await trendsForStory(story, "global");
+  const rawEdges = await reviewedEdgesForStory(story, all, 5);
+  const edges = rawEdges.filter((e) => e.to !== story.id);
+  const rawWire = await trendsForStory(story, "global");
+  const seenWire = new Set<string>();
+  const wire = rawWire.filter((t) => {
+    const k = `${t.rank}|${t.title.toLowerCase()}`;
+    if (seenWire.has(k)) return false;
+    seenWire.add(k);
+    return true;
+  });
 
   return (
     <main className="min-h-full bg-background">
@@ -466,10 +474,10 @@ async function AssessmentPanel({ storyId, contributor }: { storyId: string; cont
         </h2>
         <span
           className={`rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.1em] ${
-            isAI ? "bg-emerald-600/10 text-emerald-700" : "bg-surface-3 text-muted"
+            isAI ? "bg-emerald-600/15 text-emerald-400" : "bg-surface-3 text-muted"
           }`}
         >
-          {isAI ? enrichment.model : "offline fallback"}
+          {isAI ? "AI editorial synthesis" : "desk summary"}
         </span>
       </div>
 
@@ -498,7 +506,7 @@ async function AssessmentPanel({ storyId, contributor }: { storyId: string; cont
           <ul className="mt-2 space-y-2">
             {enrichment.keyPoints.map((point, i) => (
               <li key={i} className="flex gap-2.5 text-[13.5px] leading-6 text-ink">
-                <span className="mt-0.5 text-gold tnum text-xs">{String(i + 1).padStart(2, "0")}</span>
+                <span className="mt-0.5 shrink-0 whitespace-nowrap text-xs text-gold tnum">{String(i + 1).padStart(2, "0")}</span>
                 <span>{point}</span>
               </li>
             ))}

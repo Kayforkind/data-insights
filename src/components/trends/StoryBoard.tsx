@@ -85,44 +85,46 @@ export function StoryBoard({
  */
 function LeadStory({ row }: { row: BoardStory }) {
   return (
-    <article className="paper-card grid overflow-hidden lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-      <StoryPhoto
-        story={row.story}
-        className="aspect-[16/10] w-full lg:col-start-1 lg:row-start-1"
-        accent={row.section.color}
-      />
+    <article className="paper-card overflow-hidden">
+      <div className="grid lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
+        <StoryPhoto
+          story={row.story}
+          className="aspect-[16/10] w-full lg:aspect-auto lg:h-full lg:min-h-[260px]"
+          accent={row.section.color}
+        />
 
-      <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-rule">
-        <CardKicker row={row} />
+        <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:border-l lg:border-rule">
+          <CardKicker row={row} />
 
-        <h3 className="font-serif-display text-2xl font-semibold leading-snug text-ink sm:text-[28px]">
-          <Link href={`/story/${row.story.id}`} prefetch={false} className="transition hover:text-indigo">
-            {row.story.title}
-          </Link>
-        </h3>
+          <h3 className="font-serif-display text-2xl font-semibold leading-snug text-ink sm:text-[28px]">
+            <Link href={`/story/${row.story.id}`} prefetch={false} className="transition hover:text-indigo">
+              {row.story.title}
+            </Link>
+          </h3>
 
-        {row.assessment ? (
-          <>
-            <FactGroup
-              label="What happened"
-              fact={row.what}
-              className="text-[14.5px] leading-6 text-ink"
-            />
-            {row.facts.length > 0 ? <FactList facts={row.facts.slice(0, 5)} tone="lead" /> : null}
-            {row.why ? (
-              <div className="mt-auto rounded-sm border-l-4 border-indigo bg-indigo/[0.06] p-4">
-                <div className={FACT_LABEL}>Why it matters</div>
-                <p className="mt-1.5 text-[13.5px] leading-6 text-ink">{row.why.text}</p>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <Unevaluated row={row} tone="lead" />
-        )}
+          {row.assessment ? (
+            <>
+              <FactGroup
+                label="What happened"
+                fact={row.what}
+                className="text-[14.5px] leading-6 text-ink"
+              />
+              {row.facts.length > 0 ? <FactList facts={row.facts.slice(0, 5)} tone="lead" /> : null}
+              {row.why ? (
+                <div className="mt-auto rounded-sm border-l-4 border-indigo bg-indigo/[0.06] p-4">
+                  <div className={FACT_LABEL}>Why it matters</div>
+                  <p className="mt-1.5 text-[13.5px] leading-6 text-ink">{row.why.text}</p>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <Unevaluated row={row} tone="lead" />
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-rule p-5 lg:col-start-1 lg:row-start-2 lg:self-stretch lg:justify-end">
-        <ProvenanceRail row={row} stacked />
+      <div className="flex flex-col gap-3 border-t border-rule bg-surface-2/40 p-5 sm:px-6">
+        <ProvenanceRail row={row} />
         <StoryActions row={row} />
       </div>
     </article>
@@ -447,8 +449,7 @@ function ProvenanceRail({
             <span className="font-medium text-ink">{topic.name}</span>
           </span>
           <span className="tnum mt-0.5 block text-muted">
-            {topic.momentum.toFixed(1)}× its usual day · {topic.recent} stor
-            {topic.recent === 1 ? "y" : "ies"} / 24h against {topic.baseline.toFixed(1)}
+            {`${topic.momentum.toFixed(1)}× its usual day · ${topic.recent} ${topic.recent === 1 ? "story" : "stories"} / 24h against ${topic.baseline.toFixed(1)}`}
           </span>
         </RailCell>
       ) : null}
@@ -464,7 +465,9 @@ function ProvenanceRail({
       <RailCell label="Facts from">
         {row.assessment ? (
           <>
-            <span className="font-medium text-ink">{row.assessment.model}</span>
+            <span className="font-medium text-ink">
+              {row.assessment.model === "deterministic" ? "Desk rules" : "AI editorial synthesis"}
+            </span>
             <span className="tnum mt-0.5 block text-muted">
               {row.assessment.confidence} confidence · impact {row.assessment.impactScore}/100
             </span>

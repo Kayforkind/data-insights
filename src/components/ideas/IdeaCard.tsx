@@ -126,7 +126,9 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
         {idea.approach ? (
           <p>
             <span className="font-semibold text-ink-soft">MVP: </span>
-            {idea.approach}
+            {idea.approach.replace(/^(?:mvp\s*:\s*|mvp\s+is\s+)/i, (m) =>
+              m.toLowerCase().includes("is") ? "A " : "",
+            ).replace(/^A a\s+/i, "A ").replace(/^A an\s+/i, "An ")}
           </p>
         ) : null}
       </div>

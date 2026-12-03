@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ideaCount, readIdeaPage } from "@/lib/ideaStore";
+import { ideaCount, readIdeaPage, readIdeas } from "@/lib/ideaStore";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +11,24 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const rawLimit = Number(url.searchParams.get("limit"));
   const rawOffset = Number(url.searchParams.get("offset"));
+  const category = url.searchParams.get("category")?.trim() || "";
   const limit = Number.isFinite(rawLimit)
     ? Math.max(1, Math.min(MAX_LIMIT, Math.round(rawLimit)))
     : DEFAULT_LIMIT;
   const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.round(rawOffset)) : 0;
+
+  if (category) {
+    const all = await readIdeas();
+    const filtered = all.filter((i) => i.categories[0] === category);
+    return NextResponse.json({
+      ideas: filtered.slice(offset, offset + limit),
+      count: all.length,
+      total: filtered.length,
+      limit,
+      offset,
+      category,
+    });
+  }
 
   const { ideas, total } = await readIdeaPage(limit, offset);
   return NextResponse.json({ ideas, count: await ideaCount(), total, limit, offset });

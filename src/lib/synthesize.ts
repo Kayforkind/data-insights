@@ -44,11 +44,11 @@ const LEX: Record<ImpactDimension, string[]> = {
     "crispr", "biotech", "robot", "autonomous", "ev", "battery",
   ],
   "Lifestyle & Hacks": [
-    "productivity", "workflow", "tip", "trick", "hack", "diy", "life hack",
+    "productivity", "workflow", "tip", "trick", "life hack", "productivity hack", "diy",
     "habit", "wellness", "mental health", "sleep", "fitness", "diet",
     "remote work", "freelance", "side project", "side hustle", "travel",
     "social media", "tiktok", "instagram", "youtube", "creator", "monetiz",
-    "minimal", "frugal", "automation", "shortcut", "tool", "gadget",
+    "minimal", "frugal", "automation", "shortcut", "gadget",
   ],
 };
 
@@ -113,8 +113,8 @@ const TOPIC_LEX: Record<Topic, string[]> = {
   ],
   "Web3 & Crypto": [
     "blockchain", "crypto", "web3", "defi", "nft", "ethereum", "bitcoin",
-    "solana", "stablecoin", "dao", "smart contract", "token", "layer 2",
-    "layer 1", "wallet", "on-chain", "staking",
+    "solana", "stablecoin", "dao", "smart contract", "crypto token", "tokenomics",
+    "layer 2", "layer 1", "wallet", "on-chain", "staking",
   ],
   "Space Tech": [
     "spacex", "starlink", "rocket", "satellite", "orbit", "nasa",
@@ -142,7 +142,38 @@ const STOP = new Set([
   "has", "have", "had", "do", "does", "did", "new", "how", "what", "why",
   "who", "where", "when", "which", "via", "after", "before", "into",
   "over", "up", "down", "out", "about", "more", "most", "some", "any",
+  "says", "said", "say", "million", "billion", "raises", "raised",
+  "collects", "scores", "makes", "made", "shows", "takes", "wants",
+  "gets", "uses", "used", "year", "years", "week", "today", "first",
+  "just", "still", "even", "amid", "back", "next", "here", "last",
+  "like", "only", "also", "very", "much", "many", "every", "other",
+  "their", "there", "while", "under", "between", "against", "through",
+  "around", "within", "without", "report", "reports", "update", "updates",
+  "plans", "plan", "needs", "need", "helps", "help", "calls", "wins",
 ]);
+
+const BOUNDARY_CACHE = new Map<string, RegExp>();
+
+/**
+ * Short tokens (<= 4 chars like "ai", "ev", "arm", "soc", "ids", "cli") must
+ * match on word boundaries so "reversal" never triggers "ev" and "said" never
+ * triggers "ai". Longer stem prefixes ("vulnerab", "acqui", "exfiltrat") keep
+ * substring matching.
+ */
+function matchesKeyword(haystack: string, rawKw: string): boolean {
+  const kw = rawKw.trim().toLowerCase();
+  if (!kw) return false;
+  if (kw.length <= 4) {
+    let re = BOUNDARY_CACHE.get(kw);
+    if (!re) {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`);
+      BOUNDARY_CACHE.set(kw, re);
+    }
+    return re.test(haystack);
+  }
+  return haystack.includes(kw);
+}
 
 function classify(title: string, excerpt?: string): { impacts: ImpactDimension[]; signals: string[] } {
   const t = `${title} ${excerpt ?? ""}`.toLowerCase();
@@ -150,7 +181,7 @@ function classify(title: string, excerpt?: string): { impacts: ImpactDimension[]
   const signals: string[] = [];
   for (const dim of IMPACT_DIMENSIONS) {
     for (const kw of LEX[dim]) {
-      if (t.includes(kw)) {
+      if (matchesKeyword(t, kw)) {
         if (!impacts.includes(dim)) impacts.push(dim);
         if (!signals.includes(kw)) signals.push(kw);
       }
@@ -173,7 +204,7 @@ function classifyTopics(
   const topics: Topic[] = [];
   for (const topic of TOPICS) {
     for (const kw of TOPIC_LEX[topic]) {
-      if (t.includes(kw)) {
+      if (matchesKeyword(t, kw)) {
         if (!topics.includes(topic)) topics.push(topic);
         break; // one match per topic is enough
       }
@@ -195,6 +226,22 @@ function classifyTopics(
   if (source === "thehackernews" && !topics.includes("Cybersecurity"))
     topics.push("Cybersecurity");
   if (
+    (source === "stat-news" || source === "endpoints" || source === "fiercebiotech") &&
+    !topics.includes("Biotech & Health")
+  )
+    topics.push("Biotech & Health");
+  if (
+    (source === "canary-media" || source === "carbon-brief") &&
+    !topics.includes("Climate Tech")
+  )
+    topics.push("Climate Tech");
+  if (source === "defiant" && !topics.includes("Web3 & Crypto"))
+    topics.push("Web3 & Crypto");
+  if (source === "spacenews" && !topics.includes("Space Tech"))
+    topics.push("Space Tech");
+  if (source === "ieee-spectrum" && !topics.includes("Hardware & Chips"))
+    topics.push("Hardware & Chips");
+  if (
     (source === "verge" || source === "engadget" || source === "youtube" || source === "instagram") &&
     !topics.includes("Consumer Tech")
   )
@@ -203,12 +250,12 @@ function classifyTopics(
   if (tags) {
     const joined = tags.join(" ").toLowerCase();
     if (
-      joined.includes("ai") &&
+      matchesKeyword(joined, "ai") &&
       !topics.includes("Artificial Intelligence")
     )
       topics.push("Artificial Intelligence");
     if (
-      joined.includes("robotics") &&
+      matchesKeyword(joined, "robotics") &&
       !topics.includes("Robotics")
     )
       topics.push("Robotics");

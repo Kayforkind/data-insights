@@ -4,6 +4,9 @@ import { readTrendBoard, readTrendHistory, trendPerspectiveId, type TrendBoard }
 import type { TrendGeo } from "@/lib/trendGeos";
 import { readPerspectivesFor } from "@/lib/perspectives";
 import { trendPerspectiveState } from "@/lib/trendPerspectives";
+import { readArchiveStories } from "@/lib/storyArchive";
+import { isOffTopicTrend } from "@/lib/trendHygiene";
+import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 
 /**
  * "Trending now" — the wire, front page (Obsidian: Trends/00 plan §6).
@@ -39,8 +42,12 @@ export async function TrendingNow({
   geo?: string;
   geoMeta?: TrendGeo;
 }) {
-  const board = await readTrendBoard(geo);
-  const history = await readTrendHistory(geo, 6);
+  const [board, history, stories] = await Promise.all([
+    readTrendBoard(geo),
+    readTrendHistory(geo, 6),
+    readArchiveStories(),
+  ]);
+  const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
 
   // Deep-read states for the whole board in one store read (plan §10).
   const recordIds = board ? board.items.map((i) => trendPerspectiveId(i.key, geo)) : [];
@@ -104,6 +111,7 @@ export async function TrendingNow({
           items={board.items}
           stateOf={(key) => stateByKey.get(key)}
           geo={geo}
+          storyTitleById={storyTitleById}
         />
       </div>
 
@@ -134,13 +142,15 @@ export async function TrendingNow({
  */
 function HistoryCard({ board }: { board: TrendBoard }) {
   const d = new Date(board.generatedAt);
-  const top = board.items.slice(0, 3);
+  const safeItems = board.items.filter((i) => !isDisallowedTrend(i.title));
+  const cleanItems = safeItems.filter((i) => !isOffTopicTrend(i.title));
+  const top = (cleanItems.length > 0 ? cleanItems : safeItems).slice(0, 3);
   return (
     <li className="paper-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="tnum text-[11px] uppercase tracking-[0.12em] text-muted">
-          board #{board.boardNumber} · {d.toLocaleDateString()}{" "}
-          {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        <span className="tnum text-[11px] uppercase tracking-[0.12em] text-muted" suppressHydrationWarning>
+          board #{board.boardNumber} · {d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}{" "}
+          {d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
         </span>
         {board.model ? null : (
           <span className="whitespace-nowrap rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.08em] text-muted">

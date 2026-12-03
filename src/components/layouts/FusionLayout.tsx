@@ -21,6 +21,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
   const sliderStories = top.slice(0, 6);
   const briefItems = top.slice(6, 12);
   const wall = top.slice(12, 20);
+  const visibleSections = sections.filter((s) => s.stories.length > 0).slice(0, 6);
 
   return (
     <main className="min-h-full bg-background">
@@ -43,7 +44,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
             <a href="#fs-lead" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               The Lead
             </a>
-            {sections.slice(0, 8).map((s) => (
+            {visibleSections.map((s) => (
               <a
                 key={s.id}
                 href={`#fs-${s.id}`}
@@ -120,8 +121,8 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
             {briefItems.map((card, i) => (
               <li key={card.id} className="border-b border-rule/70 pb-3">
                 <Link href={`/story/${card.id}`} className="group flex gap-2.5">
-                  <span className="font-serif-display text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span>
-                  <span>
+                  <span className="shrink-0 whitespace-nowrap font-serif-display text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0">
                     <span className="block font-serif-display text-[14px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
                       {card.title}
                     </span>
@@ -145,7 +146,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
       {/* Desk rooms: print headings, gallery tiles — the fusion heart */}
       <section className="border-t-2 border-ink/80 bg-surface/30">
         <div className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-8">
-          {sections.slice(0, 4).map((section) => (
+          {visibleSections.map((section) => (
             <section key={section.id} id={`fs-${section.id}`}>
               <div className="flex items-baseline justify-between border-b border-rule pb-1.5">
                 <h2 className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: section.color }}>

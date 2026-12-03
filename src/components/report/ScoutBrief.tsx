@@ -114,7 +114,7 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
                 <p className="mt-2 text-[13px] leading-6 text-ink-soft">
                   {signal.why ?? (
                     <span className="text-muted">
-                      Our assessment is queued — we hold only the publisher&apos;s{" "}
+                      Our assessment is queued — so far we hold only the{" "}
                       {basisLabel(signal.basis).toLowerCase()}, so there is nothing of ours to print
                       yet.
                     </span>
@@ -140,61 +140,70 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
           ) : null}
         </div>
 
-        {/* The ignore list */}
-        <div className="mt-12 grid gap-6 md:grid-cols-[1fr_1fr]">
-          <div className="paper-card p-5">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
-              Noise we skipped
-            </h3>
-            {brief.skipped.length > 0 ? (
-              <ul className="mt-3 space-y-2.5">
-                {brief.skipped.map((item, i) => (
-                  <li key={`${item.title}-${i}`} className="text-[13px] leading-5 text-ink-soft">
-                    <span className="text-ink">{item.title}</span>
-                    <span className="text-muted"> · {item.sourceLabel}</span>
-                    <span className="block text-[11.5px] text-muted">{item.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[13px] leading-6 text-ink-soft">
-                Nothing was filtered this cycle beyond the relevance floor.
-              </p>
-            )}
-          </div>
-
-          <div className="paper-card p-5">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
-              Same story, several desks
-            </h3>
-            {brief.clusters.length > 0 ? (
-              <ul className="mt-3 space-y-2.5">
-                {brief.clusters.slice(0, 5).map((cluster, i) => (
-                  <li key={`${cluster.title}-${i}`} className="text-[13px] leading-5 text-ink-soft">
-                    <span className="text-ink">{cluster.title}</span>
-                    <span className="block text-[11.5px] text-muted">
-                      {cluster.sources.join(" · ")} — counted once
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[13px] leading-6 text-ink-soft">
-                No event today was carried by more than one source.
-              </p>
-            )}
-            <p className="mt-4 border-t border-rule pt-3 text-[11.5px] leading-5 text-muted">
-              How the ranking, the basis labels and the model disclosure work:{" "}
+        {/* The ignore list & cross-source clusters — collapse cleanly when empty */}
+        {brief.skipped.length === 0 && brief.clusters.length === 0 ? (
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-rule bg-surface px-5 py-3.5 text-[12.5px] text-muted">
+            <span>
+              No consumer noise required suppression and no duplicate cross-source clusters appeared in this cycle.
+            </span>
+            <span className="shrink-0">
               <Link href="/methodology" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                methodology
+                Methodology
               </Link>{" "}
               ·{" "}
               <Link href="/sources" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                the source registry
+                Source registry
               </Link>
-            </p>
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className={`mt-10 grid gap-6 ${brief.skipped.length > 0 && brief.clusters.length > 0 ? "md:grid-cols-2" : ""}`}>
+            {brief.skipped.length > 0 ? (
+              <div className="paper-card p-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+                  Noise we skipped ({brief.skipped.length})
+                </h3>
+                <ul className="mt-3 space-y-2.5">
+                  {brief.skipped.map((item, i) => (
+                    <li key={`${item.title}-${i}`} className="text-[13px] leading-5 text-ink-soft">
+                      <span className="text-ink">{item.title}</span>
+                      <span className="text-muted"> · {item.sourceLabel}</span>
+                      <span className="block text-[11.5px] text-muted">{item.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {brief.clusters.length > 0 ? (
+              <div className="paper-card p-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+                  Same story, several desks ({brief.clusters.length})
+                </h3>
+                <ul className="mt-3 space-y-2.5">
+                  {brief.clusters.slice(0, 5).map((cluster, i) => (
+                    <li key={`${cluster.title}-${i}`} className="text-[13px] leading-5 text-ink-soft">
+                      <span className="text-ink">{cluster.title}</span>
+                      <span className="block text-[11.5px] text-muted">
+                        {cluster.sources.join(" · ")} — counted once
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 border-t border-rule pt-3 text-[11.5px] leading-5 text-muted">
+                  How the ranking, the basis labels and the model disclosure work:{" "}
+                  <Link href="/methodology" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
+                    methodology
+                  </Link>{" "}
+                  ·{" "}
+                  <Link href="/sources" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
+                    the source registry
+                  </Link>
+                </p>
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
     </section>
   );

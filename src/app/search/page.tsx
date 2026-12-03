@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SearchClient } from "@/components/search/SearchClient";
+import { readArchiveStories } from "@/lib/storyArchive";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Search the archive — Navigators Insights",
@@ -11,7 +14,21 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function SearchPage() {
+export default async function SearchPage() {
+  const allStories = await readArchiveStories();
+  const recentStories = allStories
+    .slice()
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, 6)
+    .map((s) => ({
+      id: s.id,
+      title: s.title,
+      source: s.source,
+      publishedAt: s.publishedAt,
+      category: s.categories?.[0] ?? s.topics?.[0] ?? "Signal",
+      dek: s.enrichment?.summary ?? s.summary,
+    }));
+
   return (
     <main className="min-h-full bg-background">
       <SiteNav />
@@ -24,11 +41,11 @@ export default function SearchPage() {
           Find anything the engine has seen
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
-          Weighted full-text search over the append-only archive — titles count most, then topics,
+          Weighted full-text search over {allStories.length.toLocaleString("en-US")} archived stories — titles count most, then topics,
           sections and assessment entities. Nothing is deleted, so old stories stay findable.
         </p>
         <div className="mt-6">
-          <SearchClient />
+          <SearchClient recentStories={recentStories} />
         </div>
       </div>
     </main>

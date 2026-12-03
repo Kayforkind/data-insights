@@ -204,10 +204,12 @@ export function WireFront({
   items,
   stateOf,
   geo,
+  storyTitleById,
 }: {
   items: readonly TrendItem[];
   stateOf: (key: string) => WireReadState | undefined;
   geo: string;
+  storyTitleById?: ReadonlyMap<string, string>;
 }) {
   const lead = items[0];
   if (!lead) return null;
@@ -264,6 +266,39 @@ export function WireFront({
               </p>
             ) : null}
 
+            {lead.storyIds.length > 0 ? (
+              <div className="mt-4 rounded-sm border border-rule bg-surface-2/50 p-3.5">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
+                  Related desk coverage
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {lead.storyIds.slice(0, 4).map((id) => {
+                    const rawTitle = storyTitleById?.get(id);
+                    const label = rawTitle
+                      ? rawTitle.length > 74
+                        ? `${rawTitle.slice(0, 73)}…`
+                        : rawTitle
+                      : "Read linked desk story";
+                    return (
+                      <li key={id} className="min-w-0">
+                        <Link
+                          href={`/story/${id}`}
+                          prefetch={false}
+                          title={rawTitle ?? id}
+                          className="inline-flex max-w-full items-baseline gap-1.5 text-[12.5px] leading-5 text-ink-soft transition hover:text-gold"
+                        >
+                          <span className="shrink-0 text-gold">▸</span>
+                          <span className="truncate underline decoration-gold/35 underline-offset-4">
+                            {label}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
             {/* The evidence block sits at the foot of the lead, whatever height
                 the rail beside it runs to. */}
             <div className="mt-auto pt-5">
@@ -271,8 +306,7 @@ export function WireFront({
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="museum-label-gold">Where it came from</span>
                   <span className="text-[10.5px] uppercase tracking-[0.12em] text-muted">
-                    {mentionTotal.toLocaleString()} mentions across {evidence.length} channel
-                    {evidence.length === 1 ? "" : "s"}
+                    {`${mentionTotal.toLocaleString()} mentions across ${evidence.length} ${evidence.length === 1 ? "channel" : "channels"}`}
                   </span>
                 </div>
                 <div className="mt-2.5">
@@ -280,16 +314,6 @@ export function WireFront({
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                {lead.storyIds.map((id) => (
-                  <Link
-                    key={id}
-                    href={`/story/${id}`}
-                    prefetch={false}
-                    className="text-[12px] text-indigo underline decoration-gold/40 underline-offset-4 transition hover:text-gold"
-                  >
-                    our coverage →
-                  </Link>
-                ))}
                 <DeepReadLink item={lead} state={stateOf(lead.key)} geo={geo} />
               </div>
             </div>

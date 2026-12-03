@@ -66,7 +66,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <AdminNavBadge />
           <JoinFreeButton compactMobile />
           <ThemeToggle />
-          <ReloadRoomButton compactMobile />
+          <ReloadRoomButton />
         </div>
       </div>
     </nav>
@@ -87,10 +87,15 @@ function JoinFreeButton({ compactMobile = false }: { compactMobile?: boolean }) 
       }
       return false;
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setVisible(!checkUnlocked());
     const onUnlocked = () => setVisible(false);
     window.addEventListener("ni:unlocked", onUnlocked);
-    return () => window.removeEventListener("ni:unlocked", onUnlocked);
+    window.addEventListener("ni:admin-open", onUnlocked);
+    return () => {
+      window.removeEventListener("ni:unlocked", onUnlocked);
+      window.removeEventListener("ni:admin-open", onUnlocked);
+    };
   }, []);
 
   if (!visible) return null;
@@ -107,7 +112,7 @@ function JoinFreeButton({ compactMobile = false }: { compactMobile?: boolean }) 
 }
 
 /** Public view refresh: reloads server components cleanly without hitting admin POST /api/refresh. */
-function ReloadRoomButton({ compactMobile = false }: { compactMobile?: boolean }) {
+function ReloadRoomButton() {
   const router = useRouter();
   const [spinning, setSpinning] = useState(false);
 
@@ -123,7 +128,7 @@ function ReloadRoomButton({ compactMobile = false }: { compactMobile?: boolean }
       onClick={onReload}
       title="Reload latest published data"
       aria-label="Reload latest published data"
-      className="inline-flex items-center gap-1.5 rounded-sm border border-gold/50 px-2.5 py-1.5 text-xs font-medium text-gold transition hover:bg-gold hover:text-navy-deep"
+      className="inline-flex items-center justify-center rounded-sm border border-gold/40 p-1.5 text-xs font-medium text-gold transition hover:bg-gold hover:text-navy-deep"
     >
       <svg
         width="13"
@@ -141,7 +146,6 @@ function ReloadRoomButton({ compactMobile = false }: { compactMobile?: boolean }
           strokeLinejoin="round"
         />
       </svg>
-      {compactMobile ? null : <span>Reload</span>}
     </button>
   );
 }
@@ -168,7 +172,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       style={{ transitionDuration: "var(--dur-control)" }}
       className={[
-        "relative rounded-sm px-3 py-2 transition",
+        "relative whitespace-nowrap rounded-sm px-2.5 py-2 transition",
         active
           ? "bg-white/5 text-gold"
           : "text-white/65 hover:bg-white/10 hover:text-gold",

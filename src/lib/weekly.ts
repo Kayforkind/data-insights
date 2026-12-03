@@ -49,6 +49,21 @@ function dateRange() {
 
 function themeWhy(name: string): string {
   const map: Record<string, string> = {
+    "artificial intelligence": "Foundation-model releases, pricing moves, and agent frameworks are compounding into rapid product and workflow shifts.",
+    robotics: "Embodied systems and autonomous fleets are crossing from lab demos into constrained commercial deployments.",
+    "open source": "Open-weight models and permissive developer ecosystems are compressing build costs while reshaping vendor lock-in.",
+    "developer tools": "Tooling, runtime, and IDE improvements are directly changing shipping velocity and team leverage.",
+    cybersecurity: "Exploit disclosures, identity flaws, and post-quantum shifts alter risk posture well before financial impact appears.",
+    "hardware & chips": "Compute economics, packaging bottlenecks, and silicon supply chains dictate which AI and edge products are viable.",
+    "startups & funding": "Capital concentration and M&A rounds signal where enterprise buyers and investors expect durable moats.",
+    research: "Preprints and peer-reviewed breakthroughs preview capability leaps 6–18 months before commercial launch.",
+    "consumer tech": "Device ecosystems, media platforms, and distribution rules shift where user attention and acquisition flow.",
+    "climate tech": "Grid modernization, storage economics, and energy policy are directly tied to compute power availability.",
+    "biotech & health": "Clinical milestones, regulatory rulings, and AI-assisted discovery are accelerating therapeutic pipelines.",
+    "web3 & crypto": "Protocol governance, custody security, and regulatory clarity drive institutional and developer adoption.",
+    "space tech": "Launch cadence and orbital communications infrastructure continue expanding global connectivity and sensing.",
+    "quantum computing": "Error-correction progress and post-quantum migration mandates require multi-year cryptographic planning.",
+    edtech: "AI tutors and credential platforms are reshaping technical training and workforce upskilling.",
     ai: "Capability, cost, and workflow shifts here can compound quickly into product and operating-model change.",
     model: "Model progress is a leading indicator for what software teams can automate next.",
     robot: "Embodied systems are moving from research demos toward constrained commercial environments.",
@@ -57,48 +72,53 @@ function themeWhy(name: string): string {
     chip: "Compute economics and supply-chain choices determine which AI and edge products are viable.",
     github: "Developer adoption is an early indicator of platform and ecosystem momentum.",
   };
-  return map[name.toLowerCase()] ?? "A recurring signal across the review set that deserves a deliberate point of view.";
+  return map[name.toLowerCase()] ?? `Sustained multi-source activity in ${name} merits a deliberate build, buy, or monitor posture this week.`;
 }
 
-export function buildWeeklyReport(report: DailyReport): WeeklyReport {
+export function buildWeeklyReport(report: DailyReport, weekEvents?: ReportEvent[]): WeeklyReport {
   const { start, end } = dateRange();
-  const total = report.events.length;
-  const themes = report.topThemes.map((t, i) => {
-    const normalized = t.theme.toLowerCase();
-    const matchingTopics = TOPICS.filter((topic) =>
-      report.events.some((e) => e.topics.includes(topic) && e.title.toLowerCase().includes(normalized))
-    ).slice(0, 3);
-    return {
-      name: t.theme,
-      count: t.count,
-      share: total ? Math.round((t.count / total) * 100) : 0,
-      momentum: i < 2 ? "rising" as const : i < 5 ? "steady" as const : "watch" as const,
-      topics: matchingTopics,
-      whyItMatters: themeWhy(t.theme),
-    };
-  });
+  const events = weekEvents && weekEvents.length > 0 ? weekEvents : report.events;
+  const total = events.length;
 
-  const sourceCoverage = report.bySource.map((s) => ({
-    source: s.source,
-    count: s.count,
-    share: total ? Math.round((s.count / total) * 100) : 0,
-  }));
+  const sourceCounts = new Map<SourceId, number>();
+  for (const e of events) {
+    sourceCounts.set(e.source, (sourceCounts.get(e.source) ?? 0) + 1);
+  }
+  const sourceCoverage = [...sourceCounts.entries()]
+    .map(([source, count]) => ({
+      source,
+      count,
+      share: total ? Math.round((count / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
   const topicCoverage = TOPICS.map((topic) => ({
     topic,
-    count: report.events.filter((e) => e.topics.includes(topic)).length,
+    count: events.filter((e) => e.topics.includes(topic)).length,
   })).filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
+
   const impactCoverage = IMPACT_DIMENSIONS.map((dimension) => ({
     dimension,
-    count: report.events.filter((e) => e.impacts.includes(dimension)).length,
+    count: events.filter((e) => e.impacts.includes(dimension)).length,
+  }));
+
+  // Derive weekly themes from real domain topics instead of noisy headline stopwords.
+  const themes: WeeklyTheme[] = topicCoverage.slice(0, 8).map((tc, i) => ({
+    name: tc.topic,
+    count: tc.count,
+    share: total ? Math.round((tc.count / total) * 100) : 0,
+    momentum: i < 2 ? "rising" as const : i < 5 ? "steady" as const : "watch" as const,
+    topics: [tc.topic],
+    whyItMatters: themeWhy(tc.topic),
   }));
 
   const topTopic = topicCoverage[0]?.topic ?? "Technology";
   const topSource = sourceCoverage[0] ? SOURCES[sourceCoverage[0].source].label : "the source set";
   const executiveThesis = total
-    ? `This week's signal surface is led by ${topTopic}, with ${topSource} contributing the largest share of reviewed evidence. The pattern to watch is not any single headline, but the convergence of capability, adoption, and risk signals across the ecosystem.`
+    ? `This week's signal surface spans ${total.toLocaleString()} signals across ${sourceCoverage.length} sources, led by ${topTopic} with ${topSource} contributing the largest share of reviewed evidence. The pattern to watch is the convergence of capability, adoption, and risk signals across the ecosystem.`
     : "The weekly signal surface is still forming; keep the review set active and treat early patterns as exploratory rather than predictive.";
 
-  const evidence = report.events.slice(0, 3).map((e) => e.title);
+  const evidence = events.slice(0, 3).map((e) => e.title);
   const recommendations: WeeklyRecommendation[] = [
     {
       type: "opportunity",
@@ -114,7 +134,7 @@ export function buildWeeklyReport(report: DailyReport): WeeklyReport {
       rationale: "Fast-moving technology adoption often changes identity, supply-chain, data, and vendor concentration assumptions before controls catch up.",
       nextStep: "Review the threat model, critical vendors, and data flows touched by the most relevant signal this week.",
       confidence: impactCoverage.find((x) => x.dimension === "Information Security")?.count ? "high" : "medium",
-      evidence: report.events.filter((e) => e.impacts.includes("Information Security")).slice(0, 3).map((e) => e.title),
+      evidence: events.filter((e) => e.impacts.includes("Information Security")).slice(0, 3).map((e) => e.title),
     },
     {
       type: "experiment",
@@ -122,7 +142,7 @@ export function buildWeeklyReport(report: DailyReport): WeeklyReport {
       rationale: "A small, time-boxed test is the fastest way to separate an interesting signal from a strategically useful one.",
       nextStep: "Write the falsifiable question, assign an owner, and review the result in seven days with a go/no-go decision.",
       confidence: "medium",
-      evidence: report.events.slice(0, 3).map((e) => e.title),
+      evidence: events.slice(0, 3).map((e) => e.title),
     },
   ];
 
@@ -131,9 +151,9 @@ export function buildWeeklyReport(report: DailyReport): WeeklyReport {
     weekEnd: end,
     generatedAt: Date.now(),
     totalSignals: total,
-    sourceCount: report.sourcesUsed.length,
+    sourceCount: sourceCoverage.length,
     activeTopics: topicCoverage.length,
-    events: report.events,
+    events,
     themes,
     sourceCoverage,
     topicCoverage,

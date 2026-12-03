@@ -49,11 +49,24 @@ async function findItemOnBoards(key: string, geo: string): Promise<{ item: Trend
   return null;
 }
 
+function titleCaseSlug(raw: string): string {
+  return raw
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b([a-z])/g, (m) => m.toUpperCase());
+}
+
+const EDGE_STOP = new Set([
+  "with", "from", "that", "this", "into", "over", "after", "about", "more", "what", "when", "where", "will", "have", "been", "their", "your", "says", "said",
+]);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { key: raw } = await params;
   const key = decodeKey(raw);
+  const label = titleCaseSlug(key);
   return {
-    title: `${key.replace(/-/g, " ")} — what the world is saying — Navigators Insights`,
+    title: `${label} — What the World Is Saying — Navigators Insights`,
     description: "The trending topic's deep read: witness videos, public commentary by stance, and our coverage.",
     // Indexable: these are real deep-reads, and the junk that used to fill the
     // board is filtered at the collector now (see `trendHygiene`), which is a
@@ -98,9 +111,22 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
         .slice(0, 4)
     : [];
 
-  // Story-graph edges: reuse the reviewed-edge renderer against the top linked story.
+  // Story-graph edges: reuse the reviewed-edge renderer against the top linked story,
+  // filtered strictly to edges whose target shares a meaningful token with this trend.
   const anchor = linkedStories[0] ?? null;
-  const edges = anchor ? await reviewedEdgesForStory(anchor, stories, 5) : [];
+  const rawEdges = anchor ? await reviewedEdgesForStory(anchor, stories, 5) : [];
+  const storyById = new Map(stories.map((s) => [s.id, s]));
+  const trendTokens = (item?.title ?? key)
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 3 && !EDGE_STOP.has(t));
+  const edges = rawEdges.filter((e) => {
+    if (anchor && e.to === anchor.id) return false;
+    const target = storyById.get(e.to);
+    if (!target || trendTokens.length === 0) return false;
+    const hay = `${target.title} ${(target.enrichment?.entities ?? []).join(" ")}`.toLowerCase();
+    return trendTokens.some((tok) => hay.includes(tok));
+  });
   const edgeStories = new Map(
     stories
       .filter((s) => edges.some((e) => e.to === s.id))
@@ -136,7 +162,7 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
             <span>Deep read · {geoMeta ? `${geoMeta.flag} ${geoMeta.label}` : geo.toUpperCase()}</span>
           </div>
           <h1 className="mt-3 font-serif-display text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
-            {item?.title ?? key.replace(/-/g, " ")}
+            {item?.title ?? titleCaseSlug(key)}
           </h1>
           {item ? (
             <p className="mt-3 max-w-3xl text-[15px] leading-7 text-white/80">{item.summary}</p>

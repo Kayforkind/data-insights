@@ -36,19 +36,14 @@ const typeStyles = {
 };
 
 export default async function WeeklyPage() {
-  const daily = await loadDailyReport();
-  const weekly = buildWeeklyReport(daily);
-  const analyst = buildAnalystBrief(daily, weekly);
-  // Weekly voices: strongest public commentary lifted from the week's archive
-  // window (the weekly report reviews seven days, so elevation draws from the
-  // same window — top stories by impact), not just today's briefing.
   const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-  // One clock read for the whole render, so the window cannot shift between
-  // the filter and the sort beneath it.
   const now = nowMs();
-  const allStories = await readArchiveStories();
-  const weekStories = allStories
-    .filter((s) => now - s.publishedAt < WEEK_MS)
+  const [daily, allStories] = await Promise.all([loadDailyReport(), readArchiveStories()]);
+  const weekEvents = allStories.filter((s) => now - s.publishedAt < WEEK_MS);
+  const weekly = buildWeeklyReport(daily, weekEvents);
+  const analyst = buildAnalystBrief(daily, weekly);
+  const weekStories = weekEvents
+    .slice()
     .sort((a, b) => (b.enrichment?.impactScore ?? 0) - (a.enrichment?.impactScore ?? 0) || b.publishedAt - a.publishedAt)
     .slice(0, 20)
     .map((e) => ({ id: e.id, title: e.title }));
@@ -107,9 +102,9 @@ export default async function WeeklyPage() {
 
       <section className="section-wash border-b border-rule">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
-          <SectionTitle eyebrow="02 / Pattern review" title="Themes with momentum" description="Recurring words and topics are treated as pattern candidates. Momentum is a review priority, not a prediction." />
+          <SectionTitle eyebrow="02 / Pattern review" title="Domains with momentum" description="Seven-day topic volume across the archive — momentum is a review priority, not a prediction." />
           <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {weekly.themes.map((theme, i) => <article key={theme.name} className="paper-card p-5"><div className="flex items-start justify-between"><span className="font-serif-display text-3xl text-gold-soft">{String(i + 1).padStart(2, "0")}</span><span className={`rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.12em] ${theme.momentum === "rising" ? "bg-emerald-50 text-emerald-700" : theme.momentum === "steady" ? "bg-amber-50 text-amber-700" : "bg-surface-2 text-muted"}`}>{theme.momentum}</span></div><h3 className="mt-5 text-xl font-semibold capitalize text-ink">{theme.name}</h3><div className="mt-2 text-[12px] text-ink-soft">{theme.count} mentions · {theme.share}% of signals</div><p className="mt-4 border-t border-rule pt-3 text-[12px] leading-5 text-ink-soft">{theme.whyItMatters}</p></article>)}
+            {weekly.themes.map((theme, i) => <article key={theme.name} className="paper-card p-5"><div className="flex items-start justify-between"><span className="font-serif-display text-3xl text-gold-soft">{String(i + 1).padStart(2, "0")}</span><span className={`rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.12em] ${theme.momentum === "rising" ? "bg-emerald-500/15 text-emerald-400" : theme.momentum === "steady" ? "bg-amber-500/15 text-amber-400" : "bg-surface-2 text-muted"}`}>{theme.momentum}</span></div><h3 className="mt-5 text-xl font-semibold text-ink">{theme.name}</h3><div className="mt-2 text-[12px] text-ink-soft">{theme.count} signals · {theme.share}% of 7d volume</div><p className="mt-4 border-t border-rule pt-3 text-[12px] leading-5 text-ink-soft">{theme.whyItMatters}</p></article>)}
           </div>
         </div>
       </section>
@@ -121,12 +116,12 @@ export default async function WeeklyPage() {
 
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 lg:grid-cols-2">
-          <div><SectionTitle eyebrow="06 / Coverage" title="Where evidence came from" description="A source-weighted view of this week's signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-9 text-right text-xs text-muted">{s.count}</span></div>)}</div></div>
-          <div><SectionTitle eyebrow="07 / Focus" title="Topic distribution" description="The domains where the most activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-9 text-right text-xs text-muted">{t.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow="05 / Coverage" title="Where evidence came from" description="A source-weighted view of this week's 7-day signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-10 text-right text-xs text-muted tnum">{s.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow="06 / Focus" title="Topic distribution" description="The domains where the most 7-day activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-10 text-right text-xs text-muted tnum">{t.count}</span></div>)}</div></div>
         </div>
       </section>
 
-      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow="08 / Carry forward" title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
+      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow="07 / Carry forward" title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="shrink-0 text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
     </main>
   );
 }
