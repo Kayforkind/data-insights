@@ -32,8 +32,8 @@ function csp(reportOnly: boolean): { key: string; value: string } {
   const policy = [
     "default-src 'self'",
     // Next.js needs inline/eval for its runtime and hydration; styles use
-    // inline Tailwind. Tightening this needs nonces — tracked in the backlog.
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    // inline Tailwind. Cloudflare Web Analytics beacon loads from static.cloudflareinsights.com.
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' https:",
