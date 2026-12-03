@@ -60,7 +60,7 @@ const SYSTEM_PROMPT = [
   "You are a veteran beat reporter and technical strategy editor writing a crisp 25-second brief for busy founders and engineers — precise, skeptical, concrete, zero fluff.",
   HOUSE_VOICE,
   "Given a headline, optional publisher feed teaser, and article text, respond with ONLY compact JSON (no markdown fences):",
-  '{"summary": "2-4 crisp sentences giving the complete factual story (who did what, concrete numbers, specs, funding, or versions, and immediate context)", "keyPoints": ["3-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "2 sharp sentences on why this matters over the next 90 days - name who specifically is affected and what build/buy/defend decision shifts", "builderMove": "1 concrete, practical action a technical founder or engineering lead should consider right now (what to test, benchmark, patch, audit, or build)", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2 specific verifiable follow-up milestones, releases, benchmarks, or filings to monitor"]}',
+  '{"summary": "2-4 crisp sentences giving the complete factual story (who did what, concrete numbers, specs, funding, or versions, and immediate context)", "keyPoints": ["3-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "2 sharp sentences on why this matters over the next 90 days - name who specifically is affected and what build/buy/defend decision shifts", "riskAngle": "1 crisp sentence naming the concrete 90-day operational, security, dependency, or competitive risk", "opportunityAngle": "1 crisp sentence naming the concrete product wedge, cost/speed gain, or architecture opportunity for builders", "builderMove": "1 concrete, practical action a technical founder or engineering lead should consider right now (what to test, benchmark, patch, audit, or build)", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2 specific verifiable follow-up milestones, releases, benchmarks, or filings to monitor"]}',
   "Never reproduce long verbatim passages from the article — synthesize in your own words.",
 ].join(" ");
 
@@ -694,6 +694,12 @@ export function qualityGateReason(a: Partial<StoryEnrichment>): string | null {
   if (a.builderMove != null && typeof a.builderMove !== "string") {
     return "builderMove not a string";
   }
+  if (a.riskAngle != null && typeof a.riskAngle !== "string") {
+    return "riskAngle not a string";
+  }
+  if (a.opportunityAngle != null && typeof a.opportunityAngle !== "string") {
+    return "opportunityAngle not a string";
+  }
   if (isBoilerplateAssessment(a)) {
     return "boilerplate or unavailable-text meta-refusal";
   }
@@ -1073,11 +1079,15 @@ export async function analyzeStory(story: ReportEvent, budgetMs?: number): Promi
   if (llm) {
     const a = llm.analysis;
     const rawMove = typeof a.builderMove === "string" ? a.builderMove.trim().slice(0, 260) : "";
+    const rawRisk = typeof a.riskAngle === "string" ? a.riskAngle.trim().slice(0, 280) : "";
+    const rawOpp = typeof a.opportunityAngle === "string" ? a.opportunityAngle.trim().slice(0, 280) : "";
     return {
       summary: String(a.summary ?? story.summary).slice(0, 900),
       keyPoints: (a.keyPoints ?? []).slice(0, 5).map((k) => String(k).slice(0, 220)),
       significance: String(a.significance ?? story.why).slice(0, 500),
       ...(rawMove ? { builderMove: rawMove } : {}),
+      ...(rawRisk ? { riskAngle: rawRisk } : {}),
+      ...(rawOpp ? { opportunityAngle: rawOpp } : {}),
       entities: (a.entities ?? []).slice(0, 8).map((e) => String(e).slice(0, 80)),
       sentiment: a.sentiment ?? "neutral",
       impactScore: a.impactScore ?? 50,

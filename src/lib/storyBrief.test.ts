@@ -104,3 +104,34 @@ test("distillStoryBrief never leaks classifier boilerplate on un-assessed storie
   assert.notEqual(aiBrief.whyItMatters, secBrief.whyItMatters);
   assert.notEqual(aiBrief.builderMove, secBrief.builderMove);
 });
+
+test("distillStoryBrief produces 3 distinct headlineMetrics and non-overlapping risk vs opportunity branches", () => {
+  const brief = distillStoryBrief(
+    baseStory({
+      title: "AI startup raises $250M at $7B valuation to automate cloud security",
+      enrichment: {
+        summary: "CloudSec raised $250M led by Tier-1 funds to expand autonomous cloud posture remediation.",
+        keyPoints: ["$250M Series D values company at $7B.", "ARR tripled YoY across Fortune 500 buyers."],
+        significance: "Enterprise CISOs are reallocating headcount budgets into autonomous remediation platforms.",
+        entities: ["CloudSec"],
+        sentiment: "positive",
+        impactScore: 85,
+        confidence: "high",
+        whatToWatch: ["Competitor M&A responses over the next 60 days"],
+        model: "groq/llama-3.3-70b-versatile",
+        assessmentVersion: 4,
+        generatedAt: Date.now(),
+      },
+    }),
+  );
+
+  assert.equal(brief.headlineMetrics.length, 3);
+  assert.equal(brief.headlineMetrics[0].value, "$250M");
+  assert.ok(brief.riskSummary.length > 30);
+  assert.ok(brief.opportunitySummary.length > 30);
+  assert.ok(
+    textOverlapRatio(brief.riskSummary, brief.opportunitySummary) < 0.55,
+    "02A risk and 02B opportunity must never duplicate each other",
+  );
+  assert.equal(brief.riskLevel, "HIGH");
+});

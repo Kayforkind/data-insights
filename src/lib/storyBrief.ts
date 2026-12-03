@@ -5,16 +5,20 @@ import type { NewsCategory, ReportEvent } from "./types";
 
 /**
  * Single source of truth for fast (~25-second) full-story comprehension +
- * high-leverage founder/engineer insights across /story/[id], /report,
- * /trends, /feed.xml, and story cards.
+ * high-leverage founder/engineer insights across /story/[id] (6D Causal Flow &
+ * 6F Paper Dossier), /report, /trends, /feed.xml, and story cards.
  *
  * Design guarantees:
  *  - Zero classifier stub leakage ("ai signal(s) detected...", "becomes a commodity...")
- *  - Zero summary-vs-excerpt duplication (publisher excerpt is omitted when
- *    substantially identical to the story summary)
- *  - Honest labeling (`hasAI`: AI editorial synthesis vs deterministic desk
- *    signal framework while full AI synthesis is queued)
+ *  - Zero summary-vs-excerpt duplication
+ *  - Non-duplicating causal Risk (02A) vs Builder Opportunity (02B) branches
+ *  - Honest labeling (`hasAI`: AI editorial synthesis vs deterministic desk framework)
  */
+
+export interface StoryMetricCallout {
+  value: string;
+  label: string;
+}
 
 export interface DistilledStoryBrief {
   hasAI: boolean;
@@ -25,8 +29,18 @@ export interface DistilledStoryBrief {
   publisherExcerpt: string | null;
   /** 2-5 concise, non-redundant factual points. */
   keyFacts: string[];
+  /** 3 crisp top-level telemetry callouts for 6D Node 01. */
+  headlineMetrics: StoryMetricCallout[];
   /** Sharp 90-day strategic takeaway for founders/engineers. */
   whyItMatters: string;
+  /** 6D Node 02A — 90-day risk & exposure branch (never duplicates opportunitySummary). */
+  riskHeadline: string;
+  riskSummary: string;
+  riskLevel: "HIGH" | "ELEVATED" | "WATCH";
+  /** 6D Node 02B — Builder upside & opportunity branch (never duplicates riskSummary). */
+  opportunityHeadline: string;
+  opportunitySummary: string;
+  opportunityTag: "BUILD WEDGE" | "COST / SPEED" | "HARDEN STACK" | "EARLY SIGNAL";
   /** Concrete 1-line action builders/operators can take now. */
   builderMove: string;
   /** 2-3 verifiable follow-up milestones or falsifiers. */
@@ -74,6 +88,11 @@ export function textOverlapRatio(a: string, b: string): number {
 interface ArchetypeInsight {
   pattern: RegExp;
   why: string;
+  riskHeadline: string;
+  risk: string;
+  opportunityHeadline: string;
+  opportunity: string;
+  opportunityTag: DistilledStoryBrief["opportunityTag"];
   move: string;
   watch: string[];
 }
@@ -82,6 +101,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(cve-\d{4}-\d+|zero[- ]day|ransomware|breach|exploit|vulnerabilit|rce|backdoor|supply[- ]chain|malware|phishing|leaked|auth bypass|credential|patch)\b/i,
     why: "Active vulnerabilities and compromises change operational risk immediately: any shared dependency, identity provider, or exposed endpoint in your stack becomes a near-term attack surface.",
+    riskHeadline: "Security & Blast-Radius Exposure",
+    risk: "Unpatched transitive dependencies, leaked tokens, or exposed edge gateways can turn a disclosed flaw into active exploitation within 24–72 hours.",
+    opportunityHeadline: "Defensive Automation & Trust Wedge",
+    opportunity: "Teams that ship automated SBOM auditing, secret rotation, and zero-trust posture checks win immediate urgency with security-conscious enterprise buyers.",
+    opportunityTag: "HARDEN STACK",
     move: "Audit lockfiles, cloud IAM roles, and vendor security advisories within 48 hours to confirm whether affected versions run in production.",
     watch: [
       "Vendor patch notes, CVE severity scoring, and confirmed in-the-wild exploitation indicators",
@@ -91,6 +115,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(llm|model|weights|inference|reasoning|benchmark|tokens|context window|multimodal|gpt|claude|gemini|llama|qwen|deepseek|mistral|agent|fine[- ]tun|diffusion|video model)\b/i,
     why: "Frontier and open-weights releases reset the quality-per-dollar curve, quickly turning paid API workflows into commodity features or newly viable local/edge capabilities.",
+    riskHeadline: "Wrapper Commoditization & API Lock-In",
+    risk: "Thin prompt wrappers and single-vendor inference pipelines risk rapid margin erosion as newer open-weights or cheaper frontier tiers absorb standalone features.",
+    opportunityHeadline: "Cost/Latency Unlock & Vertical Agents",
+    opportunity: "Lower inference cost and stronger tool-use open newly profitable local-first, high-volume, and domain-grounded workflows that were too expensive last quarter.",
+    opportunityTag: "COST / SPEED",
     move: "Run a quick side-by-side eval on your real production prompts (latency, accuracy, and token cost) before locking into a single provider.",
     watch: [
       "Independent third-party benchmarks, real-world latency numbers, and API pricing tiers",
@@ -100,6 +129,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(open[- ]source|github|sdk|cli|framework|compiler|runtime|database|postgres|sqlite|kubernetes|docker|rust|typescript|python|library|release v?\d|self[- ]host)\b/i,
     why: "Developer infrastructure shifts compound fast: an ergonomic tool or faster runtime can erase weeks of glue code, while immature dependencies introduce long-term maintenance drag.",
+    riskHeadline: "Dependency Churn & Maintenance Drag",
+    risk: "Adopting fast-moving OSS tooling before API stability or clear license governance risks breaking upgrades and mid-sprint migration overhead.",
+    opportunityHeadline: "Shipping Velocity & Infra Consolidation",
+    opportunity: "Replacing brittle homegrown glue with proven developer primitives cuts CI latency, shrinks bundle complexity, and frees engineering cycles for core differentiation.",
+    opportunityTag: "COST / SPEED",
     move: "Inspect the repository license, commit cadence, and migration path on a small non-critical slice before standardizing across the team.",
     watch: [
       "Changelog stability, issue triage responsiveness, and production adoption reports",
@@ -109,6 +143,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(raises|funding|series [a-e]|seed round|valuation|acquir|acquisition|merger|ipo|billion|million|launches|launched|startup|unicorn)\b/i,
     why: "Fresh capital and M&A show where enterprise buyers are actively signing checks—and where incumbents leave high-margin workflow wedges open for focused challengers.",
+    riskHeadline: "Competitive Crowding & Pricing Pressure",
+    risk: "Well-capitalized entrants and incumbent roll-ups quickly raise customer acquisition costs and bundle adjacent point solutions into existing contracts.",
+    opportunityHeadline: "Validated Budget & Unbundled Wedge",
+    opportunity: "Confirmed enterprise spend in this segment opens immediate room for lighter, faster self-serve alternatives or picks-and-shovels integrations incumbents neglect.",
+    opportunityTag: "BUILD WEDGE",
     move: "Map the buyer persona and pricing gap around this category to spot unbundled integrations or complementary tooling opportunities.",
     watch: [
       "Customer case studies, pricing pages, and hiring velocity across engineering and GTM",
@@ -116,9 +155,14 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
-    pattern: /\b(sec|ftc|doj|antitrust|regulat|export control|tariff|lawsuit|court|ban|legislation|eu ai act|gdpr|compliance|fda|fcc|senate|congress|policy)\b/i,
+    pattern: /\b(sec|ftc|doj|antitrust|regulat|export control|tariff|lawsuit|court|ban|legislation|eu ai act|gdpr|compliance|fda|fcc|senate|congress|policy|pricing|mfn)\b/i,
     why: "Regulatory and enforcement shifts redraw distribution and compliance boundaries within 1–2 quarters, penalizing brittle business models while rewarding compliant-by-default tools.",
-    move: "Check effective dates, jurisdictional thresholds, and data-residency or disclosure requirements that touch your customer base.",
+    riskHeadline: "Compliance & Deal-Structure Exposure",
+    risk: "New rules, tariffs, or enforcement mandates can invalidate legacy pricing clauses, data transfers, or distribution agreements faster than enterprise legal reviews adapt.",
+    opportunityHeadline: "Compliant-By-Default Product Wedge",
+    opportunity: "Every regulatory tightening creates urgent demand for transparent auditing, regionalized infrastructure, and compliant workflow automation buyers will pay a premium for.",
+    opportunityTag: "BUILD WEDGE",
+    move: "Check effective dates, jurisdictional thresholds, and contract or data-residency requirements that touch your customer base.",
     watch: [
       "Published statutory text, agency enforcement timelines, and formal appeal filings",
       "How major cloud and enterprise vendors update their standard terms or default controls",
@@ -127,6 +171,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(chip|gpu|npu|tpu|silicon|semiconductor|tsmc|nvidia|amd|intel|robot|humanoid|drone|battery|solar|nuclear|grid|data center|power|energy|satellite|rocket|orbit|launch vehicle)\b/i,
     why: "Hardware, compute, and energy constraints set the real physical ceiling on software margins—changes in unit cost, power envelope, or supply lead times cascade straight into cloud pricing.",
+    riskHeadline: "Supply-Chain & Compute Cost Bottlenecks",
+    risk: "Concentrated silicon supply, power-grid queues, and long hardware lead times can trigger sudden cloud capacity limits or steep unit-cost jumps.",
+    opportunityHeadline: "Efficiency Software & Edge Enablement",
+    opportunity: "Hardware efficiency gains and localized capacity open profitable niches in workload optimization, telemetry, and edge-native software that bypasses peak cloud bills.",
+    opportunityTag: "COST / SPEED",
     move: "Factor compute capacity, BOM trends, and vendor supply concentration into your 12-month infrastructure and unit-economics plan.",
     watch: [
       "Volume shipment dates, independent power/performance measurements, and cloud availability",
@@ -134,9 +183,14 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
-    pattern: /\b(clinical trial|biotech|fda|drug|therap|gene|crispr|protein|paper|arxiv|study|researchers|breakthrough|quantum|qubit|fusion)\b/i,
+    pattern: /\b(clinical trial|biotech|fda|drug|therap|gene|crispr|protein|paper|arxiv|study|researchers|breakthrough|quantum|qubit|fusion|pharma|licensing)\b/i,
     why: "Early scientific and clinical milestones rarely ship next week, but they signal which datasets, simulation pipelines, and specialized workflows will command budgets over the next 12–24 months.",
-    move: "Separate reproducible methods and public datasets you can leverage today from speculative claims still awaiting peer review or clinical replication.",
+    riskHeadline: "Replication & Commercialization Lag",
+    risk: "Over-indexing on unverified preprints or shifting clinical/licensing terms can stall roadmaps when regulatory review or real-world replication falls short.",
+    opportunityHeadline: "Data Pipelines & Applied Tooling",
+    opportunity: "Translating newly published datasets, evaluation methods, or contract-analysis workflows into vertical software builds defensible moats ahead of mainstream adoption.",
+    opportunityTag: "EARLY SIGNAL",
+    move: "Separate reproducible methods and public datasets you can leverage today from speculative claims still awaiting peer review or regulatory sign-off.",
     watch: [
       "Code/dataset release, independent replication, or regulatory milestone progression",
       "Spinout formation or commercial licensing partnerships moving the work out of the lab",
@@ -145,6 +199,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(outage|downtime|postmortem|incident|degraded|offline|failure|corrupt|memory leak|latency spike)\b/i,
     why: "Major production outages expose hidden single points of failure shared across modern cloud stacks—and create immediate urgency for failover and observability improvements.",
+    riskHeadline: "Single-Point-Of-Failure Blast Radius",
+    risk: "Shared upstream DNS, auth, or control-plane dependencies can take down customer-facing apps simultaneously if graceful degradation is untested.",
+    opportunityHeadline: "Resilience & Multi-Region Architecture",
+    opportunity: "Hardening failover paths, local caching, and clear status transparency turns industry outages into trust-building moments and enterprise retention wins.",
+    opportunityTag: "HARDEN STACK",
     move: "Review whether your critical path shares this upstream dependency and verify degraded-mode fallbacks and alerting thresholds.",
     watch: [
       "The formal engineering postmortem detailing root cause and blast radius",
@@ -152,8 +211,13 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
-    pattern: /\b(pricing|price hike|quota|rate limit|api change|deprecat|sunset|paywall|subscription|monetiz|terms of service|app store)\b/i,
+    pattern: /\b(price hike|quota|rate limit|api change|deprecat|sunset|paywall|subscription|monetiz|terms of service|app store)\b/i,
     why: "Upstream pricing and API policy shifts directly compress gross margins and can break core distribution loops overnight if you lack an abstraction layer.",
+    riskHeadline: "Platform Dependency & Margin Squeeze",
+    risk: "Unilateral quota cuts, fee increases, or API deprecations can wipe out thin SaaS margins or break acquisition channels with minimal notice.",
+    opportunityHeadline: "Migration Tooling & Owned Distribution",
+    opportunity: "Displaced users actively search for predictable-pricing alternatives and clean data-portability tools whenever a major platform tightens terms.",
+    opportunityTag: "BUILD WEDGE",
     move: "Stress-test your unit economics under the new terms and keep an exit path or multi-provider fallback for critical APIs.",
     watch: [
       "Effective billing cutover dates, grandfathering rules, and developer migration guides",
@@ -163,6 +227,11 @@ const ARCHETYPES: ArchetypeInsight[] = [
   {
     pattern: /\b(layoff|cuts jobs|restructur|hiring|workforce|enterprise|earnings|revenue|guidance|margin)\b/i,
     why: "Headcount and earnings shifts signal where enterprise IT budgets are tightening or reallocating—affecting both sales cycle length and senior engineering hiring availability.",
+    riskHeadline: "Longer Procurement & Budget Scrutiny",
+    risk: "Tighter enterprise spending extends deal cycles and puts discretionary tools without measurable ROI first on the renewal chopping block.",
+    opportunityHeadline: "ROI-First Automation & Senior Talent",
+    opportunity: "Lean products that replace expensive seat-based legacy tools close faster during budget resets—and senior engineering talent becomes more reachable.",
+    opportunityTag: "BUILD WEDGE",
     move: "Anchor product pitches on measurable cost reduction or fast ROI when selling into budget-constrained verticals.",
     watch: [
       "Quarterly guidance from peers in the same sector to distinguish isolated vs systemic shifts",
@@ -185,14 +254,24 @@ const DESK_FALLBACK_WATCH: Partial<Record<NewsCategory, string>> = {
   Research: "Published paper artifacts, open benchmarks, or independent replication",
 };
 
+const FIGURE_RE =
+  /(?:CVE-\d{4}-\d+|\$\d+(?:\.\d+)?\s?(?:[BMK]|billion|million|thousand)?|\b\d+(?:\.\d+)?%|\bv\d+\.\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\s?(?:B|M|K|GB|TB|ms|fps|GW|MW)\b)/gi;
+
+function extractPrimaryFigure(text: string): string | null {
+  const matches = text.match(FIGURE_RE);
+  if (!matches || matches.length === 0) return null;
+  const first = matches[0].trim();
+  return first
+    .replace(/\s+billion/i, "B")
+    .replace(/\s+million/i, "M")
+    .replace(/\s+thousand/i, "K");
+}
+
 function extractConcreteSignals(story: ReportEvent, sourceLabel: string, primaryDesk: NewsCategory): string[] {
   const facts: string[] = [];
   const combined = `${story.title} ${story.excerpt ?? ""}`;
 
-  // Extract concrete figures ($ amounts, percentages, CVEs, version numbers, scale units)
-  const figures = combined.match(
-    /(?:CVE-\d{4}-\d+|\$\d+(?:\.\d+)?\s?(?:[BMK]|billion|million|thousand)?|\b\d+(?:\.\d+)?%|\bv\d+\.\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\s?(?:B|M|K|GB|TB|ms|fps|GW|MW)\b)/gi,
-  );
+  const figures = combined.match(FIGURE_RE);
   if (figures && figures.length > 0) {
     const uniq = [...new Set(figures.map((f) => f.trim()))].slice(0, 4);
     facts.push(`Key figures referenced in reporting: ${uniq.join(", ")}.`);
@@ -224,6 +303,11 @@ function matchArchetype(story: ReportEvent): Omit<ArchetypeInsight, "pattern"> {
   const desk = primaryCategory(story.categories);
   return {
     why: `Signals on the ${desk} desk often surface early shifts in tooling, distribution, or buyer behavior before they appear in lagging industry reports.`,
+    riskHeadline: "Strategic & Positioning Exposure",
+    risk: `Waiting for lagging industry reports on the ${desk} desk risks reacting late after distribution defaults or buyer expectations have already reset.`,
+    opportunityHeadline: "Early-Mover Product Signal",
+    opportunity: `Validating the concrete customer workflow behind this ${desk} shift early gives lean teams a clean head start before incumbents mobilize.`,
+    opportunityTag: "EARLY SIGNAL",
     move: "Read the primary source for concrete technical constraints, pricing, or timeline specifics before deciding whether to act.",
     watch: [
       DESK_FALLBACK_WATCH[desk] ?? "Follow-up reporting from a second independent outlet confirming concrete details",
@@ -263,10 +347,44 @@ function dedupeStrings(items: readonly string[], againstText?: string): string[]
   return out;
 }
 
+function buildHeadlineMetrics(
+  story: ReportEvent,
+  sourceLabel: string,
+  impactScore: number | null,
+  keyFacts: string[],
+  storySummary: string,
+): StoryMetricCallout[] {
+  const metrics: StoryMetricCallout[] = [];
+  const figure = extractPrimaryFigure(`${story.title} ${storySummary} ${story.excerpt ?? ""}`);
+  if (figure) {
+    metrics.push({ value: figure, label: "Key Figure" });
+  } else if (impactScore != null) {
+    metrics.push({ value: `${impactScore}/100`, label: "Impact Score" });
+  } else {
+    metrics.push({ value: "~25s", label: "Brief Read" });
+  }
+
+  const totalDesks = 1 + (story.alsoOn?.length ?? 0);
+  metrics.push({
+    value: totalDesks > 1 ? `${totalDesks} Desks` : "1 Desk",
+    label: totalDesks > 1 ? "Corroborated" : sourceLabel,
+  });
+
+  if (impactScore != null && metrics[0].label !== "Impact Score") {
+    metrics.push({ value: `${impactScore}/100`, label: "Impact Score" });
+  } else if (story.score != null && story.score >= 10) {
+    metrics.push({ value: `▲ ${story.score.toLocaleString("en-US")}`, label: "Community Signal" });
+  } else {
+    metrics.push({ value: `${Math.max(keyFacts.length, 1)} Facts`, label: "Verified Points" });
+  }
+
+  return metrics.slice(0, 3);
+}
+
 /**
  * Distill any archived story into a concise, conflict-free Story + Insights
- * brief suitable for 25-second scanning on `/story/[id]`, `/report`, `/trends`,
- * `/feed.xml`, and story cards.
+ * brief suitable for 25-second scanning across 6D Causal Flow, 6F Paper
+ * Dossier, /report, /trends, /feed.xml, and story cards.
  */
 export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
   const hasAI = isRealAssessment(story.enrichment);
@@ -290,8 +408,6 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     storySummary = `${sourceLabel} reports on ${story.title.replace(/\.$/, "")}${corroboration}. Open the original source for the full technical write-up while our AI assessment desk finishes its deeper read.`;
   }
 
-  // Only surface the publisher excerpt separately when AI wrote its own summary
-  // AND the publisher teaser adds genuinely non-duplicate context.
   const publisherExcerpt =
     hasAI && decodedExcerpt && textOverlapRatio(storySummary, decodedExcerpt) < 0.65
       ? decodedExcerpt
@@ -314,18 +430,76 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     e && e.whatToWatch.length > 0 ? e.whatToWatch : arch.watch;
   const watchSignals = dedupeStrings(rawWatch).slice(0, 3);
 
+  const impactScore = e ? e.impactScore : null;
+  const sentiment = e ? e.sentiment : null;
+
+  // Build non-duplicating 02A (Risk) vs 02B (Opportunity) branches:
+  // Use dedicated AI fields when present; for v4 assessments without them,
+  // place `significance` into the branch matching its tone/keywords and pair
+  // the opposite branch with the domain archetype so 02A and 02B stay distinct.
+  const aiSig = e?.significance?.trim() || "";
+  const sigSoundsRisk =
+    sentiment === "negative" ||
+    /\b(risk|vulnerab|breach|threat|lawsuit|fine|ban|outage|exposure|scrutin|restrict|cost|delay|decline|bankrupt)\b/i.test(
+      aiSig,
+    );
+
+  let riskSummary = e?.riskAngle?.trim() || "";
+  let opportunitySummary = e?.opportunityAngle?.trim() || "";
+
+  if (!riskSummary && !opportunitySummary) {
+    if (aiSig) {
+      if (sigSoundsRisk) {
+        riskSummary = aiSig;
+        opportunitySummary = arch.opportunity;
+      } else {
+        riskSummary = arch.risk;
+        opportunitySummary = aiSig;
+      }
+    } else {
+      riskSummary = arch.risk;
+      opportunitySummary = arch.opportunity;
+    }
+  } else {
+    if (!riskSummary) riskSummary = arch.risk;
+    if (!opportunitySummary) opportunitySummary = arch.opportunity;
+  }
+
+  // Final anti-duplication guard so 02A and 02B never echo each other.
+  if (textOverlapRatio(riskSummary, opportunitySummary) >= 0.55) {
+    opportunitySummary = arch.opportunity;
+    if (textOverlapRatio(riskSummary, opportunitySummary) >= 0.55) {
+      riskSummary = arch.risk;
+    }
+  }
+
+  const riskLevel: DistilledStoryBrief["riskLevel"] =
+    (impactScore != null && impactScore >= 75 && sigSoundsRisk) ||
+    (impactScore != null && impactScore >= 85)
+      ? "HIGH"
+      : (impactScore != null && impactScore >= 60) || sigSoundsRisk
+        ? "ELEVATED"
+        : "WATCH";
+
   return {
     hasAI,
     scanTimeLabel: "~25 sec read",
     storySummary,
     publisherExcerpt,
     keyFacts,
+    headlineMetrics: buildHeadlineMetrics(story, sourceLabel, impactScore, keyFacts, storySummary),
     whyItMatters,
+    riskHeadline: arch.riskHeadline,
+    riskSummary,
+    riskLevel,
+    opportunityHeadline: arch.opportunityHeadline,
+    opportunitySummary,
+    opportunityTag: arch.opportunityTag,
     builderMove,
     watchSignals,
     entities: cleanEntities(story, hasAI),
-    impactScore: e ? e.impactScore : null,
-    sentiment: e ? e.sentiment : null,
+    impactScore,
+    sentiment,
     confidence: e ? e.confidence : null,
     generatedAt: e ? e.generatedAt : null,
   };

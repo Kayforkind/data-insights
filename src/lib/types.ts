@@ -232,6 +232,10 @@ export interface StoryEnrichment {
   significance: string;
   /** Optional 1-line concrete action a technical founder/engineer should consider. */
   builderMove?: string;
+  /** Optional 1-sentence 90-day operational, security, dependency, or competitive risk. */
+  riskAngle?: string;
+  /** Optional 1-sentence product wedge, cost/speed gain, or architecture upside. */
+  opportunityAngle?: string;
   /** Companies/people/orgs mentioned. */
   entities: string[];
   /** Tone of the event for operators. */
