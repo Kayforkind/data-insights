@@ -622,6 +622,23 @@ function CausalFlow6D({
    VIEW 2 — 6F WARM IVORY BROADSHEET PAPER DOSSIER
    ============================================================================ */
 
+function isNearDuplicateCopy(a: string, b: string): boolean {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+  const wa = norm(a);
+  const wb = new Set(norm(b));
+  if (!wa.length || !wb.size) return false;
+  let hits = 0;
+  for (const w of wa) {
+    if (wb.has(w)) hits += 1;
+  }
+  return hits / Math.min(wa.length, wb.size) >= 0.6;
+}
+
 function PaperDossier6F({
   story,
   brief,
@@ -637,6 +654,11 @@ function PaperDossier6F({
   provenanceNotice,
   onSelectMode,
 }: Omit<StoryPostViewProps, "initialMode"> & { onSelectMode: (m: StoryViewMode) => void }) {
+  const showRiskSub = !isNearDuplicateCopy(brief.riskSummary, brief.whyItMatters);
+  const showOpportunitySub =
+    !isNearDuplicateCopy(brief.opportunitySummary, brief.whyItMatters) &&
+    !isNearDuplicateCopy(brief.opportunitySummary, brief.riskSummary);
+
   return (
     <div data-story-layout="6f" className="min-h-screen bg-[#FAF7F2] text-[#142033]">
       <div className="mx-auto max-w-6xl px-5 pb-14 pt-6 sm:px-8">
@@ -821,20 +843,26 @@ function PaperDossier6F({
                 <p className="mt-2.5 text-[14.5px] leading-6 text-[#F5F2EA]">
                   {brief.whyItMatters}
                 </p>
-                <div className="mt-4 space-y-2.5 border-t border-white/15 pt-4 text-[13px] leading-5">
-                  <p className="text-[#E9E4D8]">
-                    <strong className="font-semibold uppercase tracking-[0.08em] text-amber-300">
-                      Risk Exposure:{" "}
-                    </strong>
-                    {brief.riskSummary}
-                  </p>
-                  <p className="text-[#E9E4D8]">
-                    <strong className="font-semibold uppercase tracking-[0.08em] text-emerald-300">
-                      Builder Upside:{" "}
-                    </strong>
-                    {brief.opportunitySummary}
-                  </p>
-                </div>
+                {showRiskSub || showOpportunitySub ? (
+                  <div className="mt-4 space-y-2.5 border-t border-white/15 pt-4 text-[13px] leading-5">
+                    {showRiskSub ? (
+                      <p className="text-[#E9E4D8]">
+                        <strong className="font-semibold uppercase tracking-[0.08em] text-amber-300">
+                          Risk Exposure:{" "}
+                        </strong>
+                        {brief.riskSummary}
+                      </p>
+                    ) : null}
+                    {showOpportunitySub ? (
+                      <p className="text-[#E9E4D8]">
+                        <strong className="font-semibold uppercase tracking-[0.08em] text-emerald-300">
+                          Builder Upside:{" "}
+                        </strong>
+                        {brief.opportunitySummary}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             </section>
 
