@@ -157,3 +157,54 @@ test("pingWebSubHub posts form-encoded publish notification and records status",
   const summary = await readIndexLedger();
   assert.equal(summary.lastWebSubStatus, 204);
 });
+
+test("pushIndexNow backs off for 6h after HTTP 429 unless force is set", async () => {
+  setDocStore(memoryKvDocStore());
+
+  let callCount = 0;
+  let nextStatus = 429;
+  const mockFetch: FetchLike = async () => {
+    callCount += 1;
+    return new Response("", { status: nextStatus });
+  };
+
+  const t0 = 1_750_000_000_000;
+  const first = await pushIndexNow(["https://insights.navigatorslab.com/story/rl-1"], {
+    host: "insights.navigatorslab.com",
+    now: t0,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(first.ok, false);
+  assert.equal(first.status, 429);
+  assert.equal(callCount, 1);
+
+  const ledgerAfter429 = await readIndexLedger();
+  assert.equal(ledgerAfter429.rateLimitedUntil, t0 + 6 * 3_600_000);
+
+  // Within cooldown, non-forced calls should skip hitting upstream IndexNow.
+  const skipped = await pushIndexNow(["https://insights.navigatorslab.com/story/rl-2"], {
+    host: "insights.navigatorslab.com",
+    now: t0 + 30 * 60_000,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(skipped.ok, false);
+  assert.equal(skipped.status, 429);
+  assert.equal(skipped.submitted, 0);
+  assert.equal(skipped.skipped, 1);
+  assert.equal(callCount, 1);
+
+  // Explicit force bypasses cooldown and clears rateLimitedUntil on HTTP 202.
+  nextStatus = 202;
+  const forced = await pushIndexNow(["https://insights.navigatorslab.com/story/rl-2"], {
+    host: "insights.navigatorslab.com",
+    now: t0 + 31 * 60_000,
+    force: true,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(forced.ok, true);
+  assert.equal(forced.status, 202);
+  assert.equal(callCount, 2);
+
+  const ledgerAfterSuccess = await readIndexLedger();
+  assert.equal(ledgerAfterSuccess.rateLimitedUntil, null);
+});

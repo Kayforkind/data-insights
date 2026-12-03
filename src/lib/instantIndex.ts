@@ -26,6 +26,7 @@ const LEDGER_DOC = "indexnow-ledger.json";
 const MAX_LEDGER_URLS = 3000;
 const MAX_BATCH_URLS = 500;
 const HUB_REFRESH_MS = 4 * 3_600_000; // Re-push core hub pages at most once every 4 hours
+const RATE_LIMIT_BACKOFF_MS = 6 * 3_600_000; // Cool down 6h after IndexNow HTTP 429
 
 const BLOCKED_PATH_PREFIXES = [
   "/admin",
@@ -64,6 +65,7 @@ export interface IndexNowLedger {
   totalSubmitted: number;
   lastWebSubAt: number | null;
   lastWebSubStatus: number | null;
+  rateLimitedUntil?: number | null;
   recentRuns: IndexRunRecord[];
 }
 
@@ -75,6 +77,7 @@ const EMPTY_LEDGER: IndexNowLedger = {
   totalSubmitted: 0,
   lastWebSubAt: null,
   lastWebSubStatus: null,
+  rateLimitedUntil: null,
   recentRuns: [],
 };
 
@@ -88,6 +91,7 @@ export interface IndexNowLedgerSummary {
   lastSubmittedCount: number;
   lastWebSubAt: number | null;
   lastWebSubStatus: number | null;
+  rateLimitedUntil: number | null;
   recentRuns: IndexRunRecord[];
 }
 
@@ -176,6 +180,7 @@ export async function readIndexLedger(): Promise<IndexNowLedgerSummary> {
     lastSubmittedCount: ledger.lastSubmittedCount ?? 0,
     lastWebSubAt: ledger.lastWebSubAt ?? null,
     lastWebSubStatus: ledger.lastWebSubStatus ?? null,
+    rateLimitedUntil: ledger.rateLimitedUntil ?? null,
     recentRuns: Array.isArray(ledger.recentRuns) ? ledger.recentRuns.slice(0, 10) : [],
   };
 }
@@ -213,6 +218,16 @@ export async function pushIndexNow(
   }
 
   const ledger = (await readDoc<IndexNowLedger>(LEDGER_DOC, { fresh: true })) ?? emptyLedgerCopy();
+  if (!opts.force && ledger.rateLimitedUntil && now < ledger.rateLimitedUntil) {
+    return {
+      ok: false,
+      host,
+      submitted: 0,
+      skipped: filtered.length,
+      status: 429,
+      error: "Cooldown active after HTTP 429",
+    };
+  }
   const pushedMap = ledger.pushed ?? {};
 
   const toPush: string[] = [];
@@ -290,6 +305,12 @@ export async function pushIndexNow(
         lastIndexNowStatus: status,
         lastSubmittedCount: accepted ? batch.length : 0,
         totalSubmitted: (doc.totalSubmitted ?? 0) + (accepted ? batch.length : 0),
+        rateLimitedUntil:
+          status === 429
+            ? now + RATE_LIMIT_BACKOFF_MS
+            : accepted
+              ? null
+              : (doc.rateLimitedUntil ?? null),
         recentRuns: nextRuns,
       };
     });

@@ -5,60 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const STORAGE_UNLOCK_KEY = "ni_reader_v1";
-const SESSION_PATHS_KEY = "ni_preview_paths_v1";
-const SESSION_DISMISSED_KEY = "ni_gate_dismissed_v1";
+const FIRST_SEEN_KEY = "ni_first_seen_v1";
+const DEFAULT_GATE_AFTER_MS = 60_000;
 
-/** Trust, legal, launch, contact, and operator routes are never gated. */
-const EXEMPT_PREFIXES = [
-  "/privacy",
-  "/terms",
-  "/about",
-  "/methodology",
-  "/sources",
-  "/contact",
-  "/launch",
-  "/admin",
-  "/agents",
-];
-
-const HN_SESSION_KEY = "ni_hn_session_v1";
-
-const ORGANIC_SEARCH_REF_RE =
-  /google\.|bing\.com|duckduckgo\.com|search\.yahoo\.com|perplexity\.ai|chatgpt\.com|claude\.ai|news\.ycombinator\.com/i;
-
-function isHnVisitor(): boolean {
-  try {
-    if (window.sessionStorage.getItem(HN_SESSION_KEY) === "1") return true;
-    const fromHnRef =
-      typeof document !== "undefined" &&
-      document.referrer.toLowerCase().includes("news.ycombinator.com");
-    const params = new URLSearchParams(window.location.search);
-    const fromHnQuery = params.get("ref") === "hn" || params.get("utm_source") === "hn";
-    if (fromHnRef || fromHnQuery) {
-      window.sessionStorage.setItem(HN_SESSION_KEY, "1");
-      return true;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return false;
-}
-
-function isDismissedThisSession(): boolean {
-  try {
-    return window.sessionStorage.getItem(SESSION_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function isOrganicSearchArrival(): boolean {
-  try {
-    return typeof document !== "undefined" && ORGANIC_SEARCH_REF_RE.test(document.referrer);
-  } catch {
-    return false;
-  }
-}
+/** Only essential legal, contact, and admin routes stay exempt so footer links work and admins can sign in. */
+const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin"];
 
 /** Known search engine, AI search, and social link-preview crawlers are never gated (preserves 100% SEO/GEO indexing). */
 const CRAWLER_UA_RE =
@@ -75,16 +26,24 @@ const DESK_TAGS = [
   "Bio & health",
 ] as const;
 
+let memoryFirstSeenAt: number | null = null;
+
 function isExemptPath(pathname: string): boolean {
   return EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 function hasLocalUnlock(): boolean {
   try {
-    if (typeof document !== "undefined" && document.cookie.split(";").some((c) => c.trim() === "ni_reader=1")) {
+    if (
+      typeof document !== "undefined" &&
+      document.cookie.split(";").some((c) => c.trim() === "ni_reader=1")
+    ) {
       return true;
     }
-    if (typeof window !== "undefined" && window.localStorage.getItem(STORAGE_UNLOCK_KEY) === "1") {
+    if (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(STORAGE_UNLOCK_KEY) === "1"
+    ) {
       return true;
     }
   } catch {
@@ -93,40 +52,64 @@ function hasLocalUnlock(): boolean {
   return false;
 }
 
-function readVisitedPaths(): string[] {
+function resolveGateAfterMs(): number {
   try {
-    const raw = window.sessionStorage.getItem(SESSION_PATHS_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    const raw = new URLSearchParams(window.location.search).get("gate_ms");
+    if (raw !== null && raw.trim() !== "") {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(1000, Math.min(DEFAULT_GATE_AFTER_MS, Math.round(parsed)));
+      }
+    }
   } catch {
-    return [];
+    // ignore URL parsing issues
   }
+  return DEFAULT_GATE_AFTER_MS;
 }
 
-function recordVisitedPath(pathname: string): string[] {
-  const existing = readVisitedPaths();
-  if (!existing.includes(pathname)) {
-    const next = [...existing, pathname].slice(-20);
-    try {
-      window.sessionStorage.setItem(SESSION_PATHS_KEY, JSON.stringify(next));
-    } catch {
-      // sessionStorage unavailable
+function isCrawlerClient(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("gate_ms") || params.get("signup") === "1") {
+      return false;
     }
-    return next;
+  } catch {
+    // ignore
   }
-  return existing;
+  return CRAWLER_UA_RE.test(navigator.userAgent || "");
+}
+
+function readOrInitFirstSeenAt(): number {
+  const now = Date.now();
+  try {
+    const raw = window.localStorage.getItem(FIRST_SEEN_KEY);
+    if (raw) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed > 1_700_000_000_000 && parsed <= now + 60_000) {
+        memoryFirstSeenAt = parsed;
+        return parsed;
+      }
+    }
+    window.localStorage.setItem(FIRST_SEEN_KEY, String(now));
+  } catch {
+    // fallback to module memory when localStorage is unavailable
+  }
+  if (memoryFirstSeenAt === null) {
+    memoryFirstSeenAt = now;
+  }
+  return memoryFirstSeenAt;
 }
 
 /**
- * SEO- and crawler-safe metered reader registration gate.
+ * Hardened, crawler-safe 60-second reader registration gate.
  *
  * - SSR renders null so the full real page HTML is always indexed.
- * - First non-exempt page lets the visitor preview the briefing freely, then opens
- *   the required registration pass after 20s + scroll (or 35s) — or immediately on
- *   their second distinct page view.
+ * - Visitors preview the site freely for 60 seconds (tracked persistently via
+ *   `ni_first_seen_v1` in localStorage across navigations and reloads).
+ * - Once 60 seconds have elapsed, the modal locks in `"required"` mode with zero
+ *   close/skip/Escape/backdrop bypass until POST /api/subscribe succeeds (200 OK).
  * - Prefills Location from Cloudflare's edge geo headers via GET /api/subscribe.
- * - Never gates logged-in admins, registered readers, crawlers, or trust/legal pages.
+ * - Never gates registered readers, logged-in admins, crawlers, or /privacy /terms /contact /admin.
  */
 export function ReaderGate() {
   const pathname = usePathname() || "/";
@@ -146,16 +129,30 @@ export function ReaderGate() {
 
   // Initial client-side check for unlock state, crawler guard, and Cloudflare geo prefill.
   useEffect(() => {
-    if (CRAWLER_UA_RE.test(navigator.userAgent) || isHnVisitor()) {
-      setUnlocked(true);
-      setMode("closed");
+    if (isCrawlerClient()) {
       return;
     }
 
-    const alreadyUnlocked = hasLocalUnlock();
-    setUnlocked(alreadyUnlocked);
-
     let alive = true;
+    const initTimer = window.setTimeout(() => {
+      if (!alive) return;
+      const alreadyUnlocked = hasLocalUnlock();
+      setUnlocked(alreadyUnlocked);
+
+      if (!alreadyUnlocked) {
+        const firstSeen = readOrInitFirstSeenAt();
+        const gateAfterMs = resolveGateAfterMs();
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("signup") === "1") {
+            setMode(Date.now() - firstSeen >= gateAfterMs ? "required" : "voluntary");
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }, 0);
+
     fetch("/api/subscribe", { cache: "no-store" })
       .then((res) =>
         res.ok
@@ -183,12 +180,15 @@ export function ReaderGate() {
         }
       })
       .catch(() => {
-        // fail open on network blip; gate still works with manual location input
+        // fail open on geo prefill blip; gate still works with manual location input
       });
 
     const onManualOpen = () => {
       if (hasLocalUnlock()) return;
-      setMode((cur) => (cur === "required" ? "required" : "voluntary"));
+      const firstSeen = readOrInitFirstSeenAt();
+      const gateAfterMs = resolveGateAfterMs();
+      const mustLock = Date.now() - firstSeen >= gateAfterMs;
+      setMode((cur) => (cur === "required" || mustLock ? "required" : "voluntary"));
     };
     const onUnlocked = () => {
       setUnlocked(true);
@@ -199,75 +199,64 @@ export function ReaderGate() {
     window.addEventListener("ni:unlocked", onUnlocked);
     return () => {
       alive = false;
+      window.clearTimeout(initTimer);
       window.removeEventListener("ni:open-gate", onManualOpen);
       window.removeEventListener("ni:unlocked", onUnlocked);
     };
   }, []);
 
-  // Metered preview logic across route changes.
+  // Persistent 60-second timer across route changes, reloads, and tab wakes.
   useEffect(() => {
-    if (unlocked || exempt) {
-      if (exempt && mode === "required") {
-        // Keep trust/legal links readable when clicked from inside the gate.
+    if (unlocked || exempt || isCrawlerClient()) {
+      return;
+    }
+
+    const firstSeen = readOrInitFirstSeenAt();
+    const gateAfterMs = resolveGateAfterMs();
+
+    const checkElapsed = () => {
+      if (hasLocalUnlock()) {
+        setUnlocked(true);
         setMode("closed");
+        return;
       }
-      return;
-    }
-    if (CRAWLER_UA_RE.test(navigator.userAgent) || isDismissedThisSession()) return;
-
-    const visited = recordVisitedPath(pathname);
-    // Let organic search arrivals read their first landing page freely without an
-    // intrusive full-screen interstitial; gently invite after a second page or deep scroll.
-    const thresholdPages = isOrganicSearchArrival() ? 3 : 2;
-    if (visited.length >= thresholdPages) {
-      setMode("required");
-      return;
-    }
-
-    // 1st page preview: let the visitor read for 25s + scroll (or 45s max) before inviting.
-    let elapsed20 = false;
-    let scrolled = window.scrollY > 380;
-
-    const maybeOpen = () => {
-      if (hasLocalUnlock() || isDismissedThisSession()) return;
-      if (elapsed20 && scrolled) {
+      if (Date.now() - firstSeen >= gateAfterMs) {
         setMode("required");
+        document.body.style.overflow = "hidden";
       }
     };
 
-    const onScroll = () => {
-      if (window.scrollY > 380) {
-        scrolled = true;
-        maybeOpen();
-      }
-    };
+    const remainingMs = Math.max(0, gateAfterMs - (Date.now() - firstSeen));
+    const timer = window.setTimeout(checkElapsed, remainingMs);
+    const interval = window.setInterval(checkElapsed, 1000);
 
-    const t20 = window.setTimeout(() => {
-      elapsed20 = true;
-      maybeOpen();
-    }, 25_000);
-
-    const t35 = window.setTimeout(() => {
-      if (!hasLocalUnlock() && !isDismissedThisSession() && !isOrganicSearchArrival()) {
-        setMode("required");
-      }
-    }, 45_000);
-
-    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      window.clearTimeout(t20);
-      window.clearTimeout(t35);
-      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
     };
-  }, [pathname, unlocked, exempt, mode]);
+  }, [pathname, unlocked, exempt]);
 
-  // Lock background scroll while modal is open.
+  // Lock background scroll and block Escape dismissal while modal is open/required.
   useEffect(() => {
     if (mode === "closed" || unlocked || exempt) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (mode === "required") {
+          e.preventDefault();
+          e.stopPropagation();
+        } else {
+          setMode("closed");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [mode, unlocked, exempt]);
 
@@ -316,44 +305,44 @@ export function ReaderGate() {
 
   if (unlocked || exempt || mode === "closed") return null;
 
-  const dismissGate = () => {
-    try {
-      window.sessionStorage.setItem(SESSION_DISMISSED_KEY, "1");
-    } catch {
-      // ignore
-    }
-    setMode("closed");
-  };
+  const isRequired = mode === "required";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="reader-gate-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#060d19]/80 p-4 backdrop-blur-md"
+      data-testid="reader-gate-modal"
+      data-gate-mode={mode}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#060d19]/88 p-4 backdrop-blur-md"
     >
-      <div className="relative w-full max-w-lg overflow-y-auto rounded-md border border-gold/40 bg-[#0c172b] p-6 text-white shadow-2xl sm:p-7 max-h-[92vh]">
-        <button
-          type="button"
-          onClick={dismissGate}
-          aria-label="Close registration modal"
-          className="absolute right-4 top-4 rounded-sm px-2 py-1 text-sm text-white/60 transition hover:bg-white/10 hover:text-white"
-        >
-          ✕
-        </button>
+      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-md border border-gold/45 bg-[#0c172b] p-6 text-white shadow-2xl sm:p-7">
+        {!isRequired ? (
+          <button
+            type="button"
+            onClick={() => setMode("closed")}
+            aria-label="Close registration modal"
+            className="absolute right-4 top-4 rounded-sm px-2 py-1 text-sm text-white/60 transition hover:bg-white/10 hover:text-white"
+          >
+            ✕
+          </button>
+        ) : null}
 
         <div className="text-[10.5px] font-medium uppercase tracking-[0.24em] text-gold">
-          Reader Pass · Free Access
+          {isRequired ? "Reader Pass Required · 100% Free" : "Reader Pass · Free Access"}
         </div>
         <h2
           id="reader-gate-title"
           className="mt-1.5 font-serif-display text-2xl font-semibold tracking-tight text-white sm:text-[26px]"
         >
-          Unlock full access to Navigators Insights
+          {isRequired
+            ? "Subscribe free to continue reading Navigators Insights"
+            : "Unlock full access to Navigators Insights"}
         </h2>
         <p className="mt-2 text-[13.5px] leading-6 text-white/75">
-          Register once (free) to keep reading every live trend board, story analysis, and weekly
-          briefing—and receive occasional NavigatorsLab product launches and founder digests.
+          {isRequired
+            ? "Your 1-minute preview has ended. Enter your name, email, and location once to unlock full, permanent access to all live briefings, trend boards, and startup ideas."
+            : "Register once (free) to keep reading every live trend board, story analysis, and weekly briefing—and receive occasional NavigatorsLab product launches and founder digests."}
           {subscriberTotal != null && subscriberTotal > 0
             ? ` Join ${subscriberTotal.toLocaleString()} registered readers.`
             : ""}
@@ -474,18 +463,11 @@ export function ReaderGate() {
 
           <button
             type="submit"
+            data-testid="gate-submit"
             disabled={submitting}
             className="gold-gradient w-full rounded-sm px-4 py-3 text-[14px] font-semibold text-navy-deep transition hover:brightness-105 disabled:opacity-60"
           >
-            {submitting ? "Unlocking access…" : "Continue reading for free →"}
-          </button>
-
-          <button
-            type="button"
-            onClick={dismissGate}
-            className="w-full py-1 text-center text-xs text-white/60 underline decoration-white/30 underline-offset-4 transition hover:text-white"
-          >
-            Not now — continue reading →
+            {submitting ? "Unlocking access…" : "Subscribe & unlock full access →"}
           </button>
 
           <p className="text-center text-[11px] leading-5 text-white/45">
@@ -502,6 +484,13 @@ export function ReaderGate() {
               className="underline decoration-gold/50 underline-offset-4 hover:text-gold"
             >
               Terms
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/contact"
+              className="underline decoration-gold/50 underline-offset-4 hover:text-gold"
+            >
+              Contact
             </Link>
           </p>
         </form>
