@@ -26,8 +26,9 @@ export default async function SubscribersAdminPage() {
   ]);
   const subscribers = [...all].sort((a, b) => b.addedAt - a.addedAt);
   const optedIn = subscribers.filter((s) => s.marketingConsent !== false).length;
+  const fromToolsHome = subscribers.filter((s) => s.source.startsWith("navigatorslab-")).length;
   const fromGate = subscribers.filter((s) => s.source === "gate").length;
-  const fromFooter = subscribers.length - fromGate;
+  const fromOther = subscribers.length - fromToolsHome - fromGate;
 
   return (
     <main className="min-h-full bg-background">
@@ -42,8 +43,9 @@ export default async function SubscribersAdminPage() {
               Registered Readers &amp; Leads
             </h1>
             <p className="mt-1.5 text-sm text-muted">
-              Captured from the metered reader pass and footer signup, stored in Cloudflare KV
-              (<code className="text-xs">subscribers.json</code>).
+              Captured from <code className="text-xs">navigatorslab.com</code> (home &amp; tools),
+              the metered Insights reader pass, and footer signup — stored in Cloudflare KV (
+              <code className="text-xs">subscribers.json</code>).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -83,8 +85,8 @@ export default async function SubscribersAdminPage() {
             <div className="text-[10.5px] uppercase tracking-[0.2em] text-muted">
               Source breakdown
             </div>
-            <div className="tnum mt-2 font-serif-display text-xl font-semibold text-ink">
-              {fromGate} gate · {fromFooter} footer
+            <div className="tnum mt-2 font-serif-display text-lg font-semibold text-ink">
+              {fromToolsHome} tools/home · {fromGate} insights gate · {fromOther} footer
             </div>
           </div>
         </div>
