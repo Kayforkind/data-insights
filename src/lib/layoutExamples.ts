@@ -73,16 +73,16 @@ export async function loadLayoutExampleData(): Promise<LayoutExampleData> {
     return picked;
   };
 
-  // 1. StorySlider: up to 5 visual leads (preferring photo-backed stories first).
+  // 1. StorySlider: up to 6 visual leads (covers the top-of-page brief; photo-backed first).
   const photoTop = top.filter((c) => Boolean(c.imageUrl));
-  const sliderStories = takeUnused([...photoTop, ...top], 5);
+  const sliderStories = takeUnused([...photoTop, ...top], 6);
 
-  // 2. The Lead + 4 Secondary cards: disjoint from StorySlider.
+  // 2. The Lead + 4 Secondary cards: strictly disjoint from StorySlider.
   const lead = takeUnused(ranked, 1)[0] ?? top[0] ?? raw[0];
   const secondary = takeUnused(ranked, 4);
 
-  // 3. The Brief aside: 6 distinct quick-scan signals.
-  const briefItems = takeUnused(ranked, 6);
+  // Brief aside removed on Fusion homepage (top brief lives in StorySlider); kept empty for type compatibility.
+  const briefItems: PortalCardData[] = [];
 
   // 4. Desk rooms: each desk draws strictly unused stories and reports its true totalCount.
   const sections = NEWS_CATEGORIES.filter((c) => c.id !== "Top News")

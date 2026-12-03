@@ -24,7 +24,6 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
     sliderStories,
     lead,
     secondary,
-    briefItems,
     wall,
     sections,
     briefing,
@@ -92,13 +91,16 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         </div>
       </section>
 
-      {/* The story slider — 5 distinct visual leads */}
+      {/* The story slider — 6 distinct top stories carrying the front-page brief */}
       {sliderStories.length > 0 ? <StorySlider stories={sliderStories} /> : null}
 
-      {/* Lead package with the brief — disjoint from StorySlider */}
+      {/* Editor's Lead & Top Signals — clean 2-column broadsheet band (no repeated Brief aside) */}
       {lead ? (
-        <section id="fs-lead" className="mx-auto grid max-w-7xl gap-0 px-5 sm:px-8 lg:grid-cols-[2fr_1fr] lg:divide-x lg:divide-rule">
-          <article className="border-b border-rule py-6 lg:border-b-0 lg:pr-8">
+        <section
+          id="fs-lead"
+          className="mx-auto grid max-w-7xl gap-0 px-5 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:divide-x lg:divide-rule"
+        >
+          <article className="border-b border-rule py-7 lg:border-b-0 lg:pr-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">The Lead</p>
               {lead.impactScore != null ? (
@@ -107,83 +109,55 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
                 </span>
               ) : null}
             </div>
-            <Link href={`/story/${lead.id}`} className="group mt-2 block">
+            <Link href={`/story/${lead.id}`} className="group mt-2.5 block">
               <h2 className="font-serif-display text-2xl font-semibold leading-tight text-ink transition group-hover:text-gold-ink sm:text-3xl">
                 {lead.title}
               </h2>
-              <p className="mt-2 line-clamp-3 text-[14px] leading-6 text-ink-soft">{lead.dek}</p>
+              <p className="mt-2.5 line-clamp-3 text-[14.5px] leading-6 text-ink-soft">{lead.dek}</p>
               {lead.insight ? (
-                <p className="mt-2.5 border-l-2 border-gold/70 pl-3 text-[13px] leading-5 text-ink">
-                  <span className="font-semibold uppercase tracking-[0.1em] text-gold text-[10px] mr-1.5">
+                <p className="mt-3 border-l-2 border-gold/70 pl-3 text-[13px] leading-5 text-ink">
+                  <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-gold">
                     ◆ Why it matters
                   </span>
                   {lead.insight}
                 </p>
               ) : null}
-              <p className="mt-2.5 text-[11px] uppercase tracking-[0.18em] text-muted">
+              <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-muted">
                 {sourceLabel(lead.source)} · <PostedDate at={lead.publishedAt} />
               </p>
               <AlsoOn card={lead} className="mt-1 block" />
             </Link>
-            {secondary.length > 0 ? (
-              <div className="mt-5 grid gap-x-6 gap-y-4 border-t border-rule pt-4 sm:grid-cols-2">
-                {secondary.map((card) => (
-                  <Link key={card.id} href={`/story/${card.id}`} className="group">
-                    <div className="flex items-center justify-between gap-2">
-                      <CategoryChip card={card} />
-                      {card.impactScore != null ? (
-                        <span className="text-[10px] font-semibold text-gold tnum">
-                          Impact {card.impactScore}
-                        </span>
-                      ) : null}
-                    </div>
-                    <h3 className="mt-1 font-serif-display text-[16px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
-                      {card.title}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-muted">{card.dek}</p>
-                    {card.insight ? (
-                      <p className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-soft">
-                        <span className="font-semibold text-gold">◆ </span>
-                        {card.insight}
-                      </p>
-                    ) : null}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
           </article>
 
-          <aside className="py-6 lg:pl-8">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">The Brief</p>
-            <ul className="mt-3 space-y-3">
-              {briefItems.map((card, i) => (
-                <li key={card.id} className="border-b border-rule/70 pb-3">
-                  <Link href={`/story/${card.id}`} className="group flex gap-2.5">
-                    <span className="shrink-0 whitespace-nowrap font-serif-display text-sm text-gold tnum">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-serif-display text-[14px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
-                        {card.title}
+          {secondary.length > 0 ? (
+            <div className="grid gap-x-6 gap-y-5 py-7 sm:grid-cols-2 lg:pl-8">
+              {secondary.map((card) => (
+                <Link key={card.id} href={`/story/${card.id}`} className="group flex flex-col">
+                  <div className="flex items-center justify-between gap-2">
+                    <CategoryChip card={card} />
+                    {card.impactScore != null ? (
+                      <span className="text-[10px] font-semibold text-gold tnum">
+                        Impact {card.impactScore}
                       </span>
-                      <span className="text-[10px] uppercase tracking-wider text-muted">
-                        {sourceLabel(card.source)}
-                        {card.impactScore != null ? ` · Impact ${card.impactScore}` : ""}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 border border-rule bg-surface p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">Questions</p>
-              {briefing.keyQuestions.slice(0, 2).map((q, i) => (
-                <p key={i} className="mt-2 text-[12px] leading-5 text-ink-soft">
-                  — {q}
-                </p>
+                    ) : null}
+                  </div>
+                  <h3 className="mt-1.5 font-serif-display text-[16px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
+                    {card.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-muted">{card.dek}</p>
+                  {card.insight ? (
+                    <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-4 text-ink-soft">
+                      <span className="font-semibold text-gold">◆ </span>
+                      {card.insight}
+                    </p>
+                  ) : null}
+                  <span className="mt-auto pt-2 text-[10px] uppercase tracking-wider text-muted">
+                    {sourceLabel(card.source)} · <PostedDate at={card.publishedAt} />
+                  </span>
+                </Link>
               ))}
             </div>
-          </aside>
+          ) : null}
         </section>
       ) : null}
 

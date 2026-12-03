@@ -44,6 +44,9 @@ export const metadata: Metadata = {
       "application/rss+xml": "/feed.xml",
     },
   },
+  verification: {
+    google: "9LX2Q4MIcZeFGmYnPexOyrZoUJmLK0OVlTl06BvMIT8",
+  },
   openGraph: {
     type: "website",
     siteName: "Navigators Insights",

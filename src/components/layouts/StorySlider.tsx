@@ -6,6 +6,11 @@ import { SmartImage } from "@/components/SmartImage";
 import { CategoryChip } from "@/components/layouts/LayoutBits";
 import { PostedDate } from "@/components/PostedDate";
 import type { PortalCardData } from "@/lib/rights";
+import { SOURCES } from "@/lib/types";
+
+function sourceLabel(id: PortalCardData["source"]): string {
+  return SOURCES[id]?.label ?? id;
+}
 
 /**
  * The story slider (Fusion homepage, position 0).
@@ -63,7 +68,7 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
                 src={card.imageUrl}
                 alt={card.title}
                 className="h-full w-full object-cover"
-                fallbackLabel={card.source}
+                fallbackLabel={sourceLabel(card.source)}
               />
             ) : (
               <div
@@ -71,7 +76,7 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
                 style={{ background: "linear-gradient(150deg, #1b2b4d 0%, #0f1c33 70%)" }}
               >
                 <span className="font-serif-display text-[10px] uppercase tracking-[0.3em] text-gold/70">
-                  {card.source}
+                  {sourceLabel(card.source)}
                 </span>
               </div>
             )}
@@ -80,19 +85,32 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
             <div className="absolute inset-0 bg-gradient-to-r from-[#0b1526]/70 via-transparent to-transparent" />
 
             <div className="absolute bottom-0 left-0 max-w-3xl p-8 sm:p-12">
-              <CategoryChip card={card} />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <CategoryChip card={card} />
+                {card.impactScore != null ? (
+                  <span className="rounded-full border border-gold/50 bg-gold/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-gold-soft tnum">
+                    Impact {card.impactScore}/100
+                  </span>
+                ) : null}
+              </div>
               <h2 className="mt-3 font-serif-display text-2xl font-semibold leading-tight text-white drop-shadow-sm sm:text-4xl lg:text-5xl">
                 {card.title}
               </h2>
-              <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-6 text-white/75 sm:text-[15px]">
+              <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-6 text-white/80 sm:text-[15px]">
                 {card.dek}
               </p>
+              {card.insight ? (
+                <p className="mt-2 line-clamp-1 max-w-2xl border-l-2 border-gold/80 pl-3 text-[12.5px] leading-5 text-gold-soft">
+                  <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-[0.1em]">◆ Insight</span>
+                  {card.insight}
+                </p>
+              ) : null}
               <div className="mt-4 flex items-center gap-4">
                 <span className="gold-gradient rounded-sm px-5 py-2.5 text-[12.5px] font-semibold text-navy-deep">
                   Read the story →
                 </span>
-                <span className="text-[10.5px] uppercase tracking-[0.18em] text-white/60">
-                  {card.source} · <PostedDate at={card.publishedAt} />
+                <span className="text-[10.5px] uppercase tracking-[0.18em] text-white/70">
+                  {sourceLabel(card.source)} · <PostedDate at={card.publishedAt} />
                 </span>
               </div>
             </div>
@@ -117,11 +135,11 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
                 src={card.imageUrl}
                 alt=""
                 className="h-full w-full object-cover"
-                fallbackLabel={card.source}
+                fallbackLabel={sourceLabel(card.source)}
               />
             ) : (
               <span className="flex h-full w-full items-center justify-center bg-[#16264a] px-1 text-center text-[8px] uppercase tracking-wider text-white/70">
-                {card.source}
+                {sourceLabel(card.source)}
               </span>
             )}
             {i === active ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-gold" /> : null}

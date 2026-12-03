@@ -18,13 +18,13 @@ export function ContributorAvatar({ contributor, size = 64 }: { contributor: Con
     return (
       // eslint-disable-next-line @next/next/no-img-element -- local static jpg; onError-driven SVG fallback needs a plain img
       <img
-        src={`/avatars/${contributor.id}.jpg`}
+        src={`/avatars/${contributor.id}.jpg?v=2`}
         width={size}
         height={size}
         alt={`Portrait of ${contributor.name}`}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="shrink-0 rounded-full border-2 border-white/30 object-cover shadow-lg"
+        className="shrink-0 rounded-full border-2 border-white/30 object-cover object-top shadow-lg"
       />
     );
   }

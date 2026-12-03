@@ -27,7 +27,7 @@ import { primaryCategory, categoryColor } from "@/lib/categories";
 import { SOURCES } from "@/lib/types";
 import type { Topic } from "@/lib/types";
 import { topicColor } from "@/components/report/TopicBadge";
-import { ContributorByline, ContributorProfile } from "@/components/ContributorByline";
+import { ContributorByline } from "@/components/ContributorByline";
 import { PostedDate } from "@/components/PostedDate";
 import { contributorForCategories } from "@/lib/contributors";
 import { JsonLd } from "@/components/JsonLd";
@@ -245,8 +245,6 @@ export default async function StoryPage({ params }: Props) {
         <Suspense fallback={null}>
           <StoryIdeas storyId={story.id} storyTitle={story.title} />
         </Suspense>
-
-        <ContributorProfile contributor={contributor} />
 
         {/* Correction log — transparency when a source rewrites its story */}
         {(story.revisions?.length ?? 0) > 0 ? (
