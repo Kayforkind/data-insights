@@ -102,6 +102,11 @@ test("checkContentSafety allows legitimate technical, security, medical, and Scu
       title: "How we cut Cloudflare Worker CPU usage by 78%",
       url: "https://blog.navigatorslab.com/worker-perf",
     },
+    {
+      title: "Show NI: EXIF GPS metadata stripper & local-first browser tools",
+      url: "https://navigatorslab.com/tools/",
+      text: "Client-side EXIF GPS stripper, image shrinker, and wire stripper hardware CAD tool.",
+    },
   ];
 
   for (const payload of safePayloads) {
