@@ -9,6 +9,8 @@ import { SubscribeForm } from "./SubscribeForm";
  * hides it on the operator desks).
  */
 const LINKS = [
+  { href: "/launch", label: "Launch a product" },
+  { href: "/contact", label: "Contact" },
   { href: "/about", label: "About" },
   { href: "/sources", label: "Sources" },
   { href: "/methodology", label: "Methodology" },

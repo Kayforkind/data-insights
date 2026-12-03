@@ -7,16 +7,38 @@ import { usePathname } from "next/navigation";
 const STORAGE_UNLOCK_KEY = "ni_reader_v1";
 const SESSION_PATHS_KEY = "ni_preview_paths_v1";
 
-/** Trust, legal, and operator routes are never gated so visitors can always inspect policies or sign in as admin. */
+/** Trust, legal, launch, contact, and operator routes are never gated. */
 const EXEMPT_PREFIXES = [
   "/privacy",
   "/terms",
   "/about",
   "/methodology",
   "/sources",
+  "/contact",
+  "/launch",
   "/admin",
   "/agents",
 ];
+
+const HN_SESSION_KEY = "ni_hn_session_v1";
+
+function isHnVisitor(): boolean {
+  try {
+    if (window.sessionStorage.getItem(HN_SESSION_KEY) === "1") return true;
+    const fromHnRef =
+      typeof document !== "undefined" &&
+      document.referrer.toLowerCase().includes("news.ycombinator.com");
+    const params = new URLSearchParams(window.location.search);
+    const fromHnQuery = params.get("ref") === "hn" || params.get("utm_source") === "hn";
+    if (fromHnRef || fromHnQuery) {
+      window.sessionStorage.setItem(HN_SESSION_KEY, "1");
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
 
 /** Known search engine, AI search, and social link-preview crawlers are never gated (preserves 100% SEO/GEO indexing). */
 const CRAWLER_UA_RE =
@@ -104,7 +126,7 @@ export function ReaderGate() {
 
   // Initial client-side check for unlock state, crawler guard, and Cloudflare geo prefill.
   useEffect(() => {
-    if (CRAWLER_UA_RE.test(navigator.userAgent)) {
+    if (CRAWLER_UA_RE.test(navigator.userAgent) || isHnVisitor()) {
       setUnlocked(true);
       setMode("closed");
       return;

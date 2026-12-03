@@ -35,6 +35,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/report" label="Daily" room="The Briefing Room" />
           <NavLink href="/weekly" label="Weekly" room="The Briefing Room" />
           <NavLink href="/ideas" label="Ideas" room="The Workshop" />
+          <NavLink href="/launch" label="Launch" room="Launch Your Product" />
           {showInspiration ? (
             <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
           ) : null}
@@ -51,6 +52,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/" label="Home" room="The Atrium" />
           <NavLink href="/trends" label="Trends" room="The Observatory" />
           <NavLink href="/ideas" label="Ideas" room="The Workshop" />
+          <NavLink href="/launch" label="Launch" room="Launch Your Product" />
           {showInspiration ? (
             <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
           ) : null}

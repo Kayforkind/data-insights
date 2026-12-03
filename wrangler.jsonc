@@ -29,6 +29,10 @@
     // self-guards with nextRunAt-style cursors, so extra fires are no-ops.
     "crons": ["*/30 * * * *"]
   },
+  "vars": {
+    "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGdpu9fJiCRqYF5K",
+    "TURNSTILE_HOSTNAMES": "insights.navigatorslab.com"
+  },
   "observability": {
     "enabled": true
   }

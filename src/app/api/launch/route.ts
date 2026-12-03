@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import { clientIp, clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
+import {
+  LAUNCH_CATEGORIES,
+  listPublicLaunches,
+  submitProductLaunch,
+} from "@/lib/productLaunches";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const ip = clientIp(req);
+  const launches = await listPublicLaunches(ip);
+  return NextResponse.json(
+    { launches, categories: LAUNCH_CATEGORIES },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
+export async function POST(req: Request) {
+  const rate = takeToken(clientKey(req, "launch-submit"), RATE_LIMITS.launchSubmit);
+  if (!rate.ok) return tooManyRequests(rate.retryAfterSec);
+
+  let body: {
+    productName?: unknown;
+    tagline?: unknown;
+    description?: unknown;
+    productUrl?: unknown;
+    category?: unknown;
+    founderName?: unknown;
+    founderEmail?: unknown;
+    turnstileToken?: unknown;
+    website?: unknown; // hidden honeypot
+  } = {};
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  // Hidden honeypot check — silently reject automated form fillers.
+  if (typeof body.website === "string" && body.website.trim().length > 0) {
+    return NextResponse.json({ error: "Bot check failed." }, { status: 403 });
+  }
+
+  const ip = clientIp(req);
+  const verification = await verifyTurnstileToken({
+    token: body.turnstileToken,
+    expectedAction: "launch_submit",
+    remoteIp: ip,
+  });
+  if (!verification.ok) {
+    return NextResponse.json(
+      { error: "Anti-bot verification failed — please complete the check and try again." },
+      { status: 403 },
+    );
+  }
+
+  const result = await submitProductLaunch(
+    {
+      productName: body.productName,
+      tagline: body.tagline,
+      description: body.description,
+      productUrl: body.productUrl,
+      category: body.category,
+      founderName: body.founderName,
+      founderEmail: body.founderEmail,
+    },
+    ip,
+  );
+
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  return NextResponse.json({ ok: true, launch: result.launch }, { status: 201 });
+}

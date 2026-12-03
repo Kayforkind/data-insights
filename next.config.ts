@@ -32,13 +32,14 @@ function csp(reportOnly: boolean): { key: string; value: string } {
   const policy = [
     "default-src 'self'",
     // Next.js needs inline/eval for its runtime and hydration; styles use
-    // inline Tailwind. Cloudflare Web Analytics beacon loads from static.cloudflareinsights.com.
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com",
+    // inline Tailwind. Allow Cloudflare Web Analytics and Cloudflare Turnstile.
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' https:",
     "connect-src 'self' https:",
     "font-src 'self' data:",
+    "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

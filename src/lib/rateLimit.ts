@@ -50,6 +50,12 @@ export const RATE_LIMITS = {
   // Newsletter signup: a person may correct a typo a few times, but nobody
   // needs to add six addresses a minute.
   subscribe: { capacity: 5, refillPerMinute: 1 } as RateLimitConfig,
+  // Product launch submission (1 per business email + Turnstile): strict burst.
+  launchSubmit: { capacity: 3, refillPerMinute: 0.5 } as RateLimitConfig,
+  // Product launch upvotes (1 per IP per product + Turnstile).
+  launchVote: { capacity: 15, refillPerMinute: 10 } as RateLimitConfig,
+  // Contact form submissions (Turnstile-protected).
+  contact: { capacity: 3, refillPerMinute: 0.5 } as RateLimitConfig,
 } as const;
 
 /** Failure-streak backoff for the login route (token-bucket alone is too lenient). */
@@ -112,11 +118,17 @@ export function takeToken(
   return { ok: false, remaining: 0, retryAfterSec };
 }
 
+/** Authoritative visitor IP: prefers Cloudflare's non-spoofable cf-connecting-ip header. */
+export function clientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const fwd = req.headers.get("x-forwarded-for");
+  return fwd?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim() || "local";
+}
+
 /** Best-effort client identity from proxy headers (localhost → "local"). */
 export function clientKey(req: Request, scope: string): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  const ip = fwd?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim() || "local";
-  return `${scope}:${ip}`;
+  return `${scope}:${clientIp(req)}`;
 }
 
 /** Standard 429 response with Retry-After. */
