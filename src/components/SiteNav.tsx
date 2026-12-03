@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -43,6 +43,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/history" label="History" room="The Archive" />
           <NavLink href="/atrium#desks" label="Desks" room="The Atrium" neverActive />
           <AdminNavBadge />
+          <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
@@ -55,16 +56,51 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           ) : null}
           <NavLink href="/search" label="Search" room="The Catalog" />
           <AdminNavBadge />
+          <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:hidden">
           <AdminNavBadge />
+          <JoinFreeButton compactMobile />
           <ThemeToggle />
           <ReloadRoomButton compactMobile />
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Voluntary registration button shown only until the reader registers (`ni_reader=1`). */
+function JoinFreeButton({ compactMobile = false }: { compactMobile?: boolean }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const checkUnlocked = () => {
+      try {
+        if (document.cookie.split(";").some((c) => c.trim() === "ni_reader=1")) return true;
+        if (window.localStorage.getItem("ni_reader_v1") === "1") return true;
+      } catch {
+        // ignore
+      }
+      return false;
+    };
+    setVisible(!checkUnlocked());
+    const onUnlocked = () => setVisible(false);
+    window.addEventListener("ni:unlocked", onUnlocked);
+    return () => window.removeEventListener("ni:unlocked", onUnlocked);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new CustomEvent("ni:open-gate"))}
+      className="gold-gradient shrink-0 rounded-sm px-2.5 py-1.5 text-xs font-semibold text-navy-deep transition hover:brightness-105"
+    >
+      {compactMobile ? "Join" : "Join free"}
+    </button>
   );
 }
 

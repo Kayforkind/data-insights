@@ -1,54 +1,138 @@
 import { NextResponse } from "next/server";
-import { addSubscriber, ICP_TAGS, normalizeEmail, normalizeTags, subscriberCount } from "@/lib/subscribers";
+import {
+  addSubscriber,
+  ICP_TAGS,
+  normalizeEmail,
+  normalizeLocation,
+  normalizeName,
+  normalizeTags,
+  subscriberCount,
+} from "@/lib/subscribers";
 import { clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
+import { isAdminRequest } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
+export const READER_COOKIE = "ni_reader";
+
+function hasReaderCookie(req: Request): boolean {
+  const raw = req.headers.get("cookie");
+  if (!raw) return false;
+  return raw.split(";").some((part) => part.trim() === `${READER_COOKIE}=1`);
+}
+
+function suggestedLocationFromHeaders(req: Request): string | null {
+  const city = req.headers.get("cf-ipcity")?.trim();
+  const region = req.headers.get("cf-region")?.trim();
+  const country = req.headers.get("cf-ipcountry")?.trim().toUpperCase();
+  if (!country || country === "XX" || country === "T1") return null;
+
+  const parts: string[] = [];
+  if (city) parts.push(city);
+  if (region && region.toLowerCase() !== city?.toLowerCase()) parts.push(region);
+  if (parts.length > 0) {
+    parts.push(country);
+    return parts.join(", ");
+  }
+  try {
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    return names.of(country) ?? country;
+  } catch {
+    return country;
+  }
+}
+
 /**
- * POST { email, tags?: string[], source?: string }
+ * POST { email, name?, location?, marketingConsent?, tags?, source?, requireProfile? }
  *
- * Records interest in the Daily Scout. This route does not send mail — no
- * delivery provider is configured — and it does not pretend otherwise: the form
- * that calls it says the send begins once delivery is wired up. Storing the
- * address is the part that can be done honestly today, and the tags are what
- * will decide which edition each reader gets.
+ * Registers a reader (Name, Email, Location, optional desks & marketing opt-in),
+ * stores them in subscribers.json (KV on Cloudflare), and sets the first-party
+ * `ni_reader=1` cookie so the metered gate unlocks seamlessly.
  */
 export async function POST(req: Request) {
   const rate = takeToken(clientKey(req, "subscribe"), RATE_LIMITS.subscribe);
   if (!rate.ok) return tooManyRequests(rate.retryAfterSec);
 
-  let body: { email?: unknown; tags?: unknown; source?: unknown } = {};
+  let body: {
+    email?: unknown;
+    name?: unknown;
+    location?: unknown;
+    marketingConsent?: unknown;
+    tags?: unknown;
+    source?: unknown;
+    requireProfile?: unknown;
+  } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: "Send JSON: { email, tags? }" }, { status: 400 });
+    return NextResponse.json({ error: "Send JSON: { email, name, location }" }, { status: 400 });
   }
 
   const email = normalizeEmail(typeof body.email === "string" ? body.email : undefined);
   if (!email) {
     return NextResponse.json(
-      { error: "That does not look like an email address." },
+      { error: "Please enter a valid email address." },
+      { status: 400 },
+    );
+  }
+
+  const source =
+    typeof body.source === "string" && body.source.trim()
+      ? body.source.trim().slice(0, 40)
+      : "footer";
+  const requireProfile = source === "gate" || body.requireProfile === true;
+
+  const name = normalizeName(body.name);
+  if (requireProfile && !name) {
+    return NextResponse.json(
+      { error: "Please enter your name (at least 2 characters)." },
+      { status: 400 },
+    );
+  }
+
+  const location = normalizeLocation(body.location);
+  if (requireProfile && !location) {
+    return NextResponse.json(
+      { error: "Please enter your city or country." },
       { status: 400 },
     );
   }
 
   const tags = normalizeTags(body.tags);
-  const source =
-    typeof body.source === "string" && body.source.trim()
-      ? body.source.trim().slice(0, 40)
-      : "footer";
+  const detectedGeo = suggestedLocationFromHeaders(req) ?? undefined;
+  const marketingConsent = body.marketingConsent !== false;
 
   try {
-    const result = await addSubscriber(email, tags, source);
-    return NextResponse.json({
+    const result = await addSubscriber(email, tags, source, {
+      name,
+      location,
+      detectedGeo,
+      marketingConsent,
+    });
+    const isHttps = (() => {
+      try {
+        return new URL(req.url).protocol === "https:";
+      } catch {
+        return true;
+      }
+    })();
+    const res = NextResponse.json({
       ok: true,
       created: result.created,
       tags: result.subscriber.tags,
       total: result.total,
-      // Named so the client can be specific about what happens next.
-      deliveryConfigured: false,
+      subscriber: {
+        name: result.subscriber.name,
+        location: result.subscriber.location,
+        marketingConsent: result.subscriber.marketingConsent,
+      },
       knownTags: ICP_TAGS,
     });
+    res.headers.append(
+      "Set-Cookie",
+      `${READER_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax${isHttps ? "; Secure" : ""}`,
+    );
+    return res;
   } catch {
     return NextResponse.json(
       { error: "Could not save that just now — try again in a moment." },
@@ -57,10 +141,17 @@ export async function POST(req: Request) {
   }
 }
 
-/** Read-only count, so the form can say "you are number N" honestly. */
-export async function GET() {
+/** Read-only count, Cloudflare geo prefill suggestion, and unlock state. */
+export async function GET(req: Request) {
+  const unlocked = hasReaderCookie(req) || isAdminRequest(req);
+  const suggestedLocation = suggestedLocationFromHeaders(req);
   return NextResponse.json(
-    { count: await subscriberCount(), knownTags: ICP_TAGS },
-    { headers: { "Cache-Control": "no-store" } },
+    {
+      count: await subscriberCount(),
+      knownTags: ICP_TAGS,
+      suggestedLocation,
+      unlocked,
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
   );
 }

@@ -15,13 +15,28 @@ export default function PrivacyPage() {
       <SiteNav />
       <TrustPage
         eyebrow="Privacy"
-        title="We collect almost nothing, and we say what that is"
-        standfirst="There are no accounts, no advertising trackers, and no analytics profiles on this site. This page lists the exceptions precisely."
-        updated="September 2026"
+        title="What we collect, why we ask, and how to opt out"
+        standfirst="Navigators Insights uses a lightweight free reader registration pass (name, email, and location) and cookieless Cloudflare Web Analytics—with zero ad networks and zero third-party data sales."
+        updated="December 2026"
       >
         <TrustSection title="What is stored">
           <TrustList
             items={[
+              <>
+                <strong className="text-ink">Reader registration &amp; marketing list.</strong> When
+                you register to unlock full reading access or subscribe in the footer, we store your{" "}
+                <strong className="text-ink">name, email address, location</strong> (city/country,
+                optionally prefilled from Cloudflare&apos;s edge region header), selected topic
+                desks, and marketing preference. If you opt in, we use this to send NavigatorsLab
+                founder briefings, new product announcements, and occasional updates. We also set a
+                first-party <code className="text-xs">ni_reader</code> cookie (and local browser
+                flag) so you stay unlocked without passwords.
+              </>,
+              <>
+                <strong className="text-ink">Cookieless traffic analytics.</strong> We use
+                Cloudflare Web Analytics to measure aggregate pageviews, referring domains, and page
+                performance without advertising cookies or cross-site tracking profiles.
+              </>,
               <>
                 <strong className="text-ink">Stories and classifications.</strong> Publisher
                 headlines, links, timestamps and engagement counts, plus the tags and our own
@@ -44,9 +59,9 @@ export default function PrivacyPage() {
         <TrustSection title="What is not stored">
           <TrustList
             items={[
-              "No account, no password, no profile — there is nothing to sign in to.",
-              "No advertising or cross-site tracking scripts.",
-              "No selling, sharing, or renting of any data to third parties.",
+              "No passwords, payment details, or cross-site behavioral ad profiles.",
+              "No third-party advertising trackers or retargeting pixels.",
+              "No selling, sharing, or renting of reader emails or profile data to third parties.",
             ]}
           />
         </TrustSection>

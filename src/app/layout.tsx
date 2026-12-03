@@ -4,6 +4,7 @@ import "./globals.css";
 import { AmbientLayer } from "@/components/AmbientLayer";
 import { DoorWipe } from "@/components/DoorWipe";
 import { MobileTabBar } from "@/components/MobileTabBar";
+import { ReaderGate } from "@/components/ReaderGate";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
@@ -91,6 +92,8 @@ export default async function RootLayout({
           <SiteFooter />
           {/* Walking between rooms: View Transitions door-wipe (visual plan Phase 0) */}
           <DoorWipe />
+          {/* SEO-safe metered reader pass: 1 free preview, then quick registration */}
+          <ReaderGate />
           {/* App-style bottom navigation on phones */}
           <MobileTabBar hideOnSplash={!launched} showInspiration={showInspiration} />
         </ThemeProvider>

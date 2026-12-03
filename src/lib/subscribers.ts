@@ -34,14 +34,49 @@ export type IcpTag = (typeof ICP_TAGS)[number];
 
 export interface Subscriber {
   email: string;
+  name?: string;
+  location?: string;
+  /** Cloudflare edge geo snapshot at signup (city/region/country) when available. */
+  detectedGeo?: string;
+  marketingConsent?: boolean;
   tags: string[];
   addedAt: number;
-  /** Where the row came from, for honest funnel numbers. */
+  updatedAt?: number;
+  /** Where the row came from ("gate", "footer", etc.), for honest funnel numbers. */
   source: string;
+}
+
+export interface SubscriberProfileInput {
+  name?: string;
+  location?: string;
+  detectedGeo?: string;
+  marketingConsent?: boolean;
 }
 
 export interface SubscriberStore {
   subscribers: Subscriber[];
+}
+
+/** Sanitize a reader name (2–80 chars, no control chars or angle brackets). */
+export function normalizeName(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw
+    .replace(/[\u0000-\u001F<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return cleaned.length >= 2 ? cleaned : undefined;
+}
+
+/** Sanitize a reader location string (2–100 chars, e.g. "Austin, TX, US"). */
+export function normalizeLocation(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw
+    .replace(/[\u0000-\u001F<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+  return cleaned.length >= 2 ? cleaned : undefined;
 }
 
 /**
@@ -89,40 +124,92 @@ export interface AddSubscriberResult {
 }
 
 /**
- * Record an address. Re-submitting an existing address merges tags rather than
- * creating a second row or failing — a reader who adds a desk should not have
- * to wonder whether they are now on the list twice.
+ * Record an address + optional reader profile. Re-submitting an existing
+ * address merges tags and refreshes profile fields rather than creating a
+ * duplicate row.
  */
 export async function addSubscriber(
   email: string,
   tags: IcpTag[],
   source = "footer",
+  profile?: SubscriberProfileInput,
 ): Promise<AddSubscriberResult> {
   const normalized = normalizeEmail(email);
   if (!normalized) throw new Error("invalid email");
+  const cleanName = normalizeName(profile?.name);
+  const cleanLocation = normalizeLocation(profile?.location);
+  const cleanGeo = normalizeLocation(profile?.detectedGeo);
+  const consent =
+    typeof profile?.marketingConsent === "boolean" ? profile.marketingConsent : undefined;
+
   let created = false;
+  const now = Date.now();
   const store = await updateDoc<SubscriberStore>(DOC, { subscribers: [] }, (current) => {
     current.subscribers ??= [];
     const existing = current.subscribers.find((s) => s.email === normalized);
     if (existing) {
       existing.tags = [...new Set([...existing.tags, ...tags])];
+      if (cleanName) existing.name = cleanName;
+      if (cleanLocation) existing.location = cleanLocation;
+      if (cleanGeo) existing.detectedGeo = cleanGeo;
+      if (consent !== undefined) existing.marketingConsent = consent;
+      existing.updatedAt = now;
       return current;
     }
     created = true;
-    current.subscribers.push({
+    const row: Subscriber = {
       email: normalized,
       tags: [...tags],
-      addedAt: Date.now(),
+      addedAt: now,
       source,
-    });
+    };
+    if (cleanName) row.name = cleanName;
+    if (cleanLocation) row.location = cleanLocation;
+    if (cleanGeo) row.detectedGeo = cleanGeo;
+    if (consent !== undefined) row.marketingConsent = consent;
+    current.subscribers.push(row);
     return current;
   });
   const subscriber =
     store.subscribers.find((s) => s.email === normalized) ?? {
       email: normalized,
+      name: cleanName,
+      location: cleanLocation,
+      detectedGeo: cleanGeo,
+      marketingConsent: consent,
       tags: [...tags],
-      addedAt: Date.now(),
+      addedAt: now,
       source,
     };
   return { subscriber, created, total: store.subscribers.length };
+}
+
+function csvCell(value: string): string {
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) before RFC-4180 quoting.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+/** RFC-4180 CSV export of subscribers, safe for Excel / Google Sheets / ESP import. */
+export function subscribersToCsv(rows: readonly Subscriber[]): string {
+  const header =
+    "email,name,location,detected_geo,marketing_consent,tags,source,added_at_iso";
+  const lines = rows.map((r) =>
+    [
+      r.email,
+      r.name ?? "",
+      r.location ?? "",
+      r.detectedGeo ?? "",
+      r.marketingConsent === false ? "no" : "yes",
+      r.tags.join("; "),
+      r.source,
+      new Date(r.addedAt).toISOString(),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return [header, ...lines].join("\r\n") + "\r\n";
 }

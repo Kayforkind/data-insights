@@ -65,6 +65,13 @@ export function AdminNavBadge() {
         Agents
       </Link>
       <Link
+        href="/admin/subscribers"
+        title="Registered readers & CSV export (staff only)"
+        className="hidden rounded-sm px-3 py-2 text-[13px] text-gold transition hover:text-gold-soft sm:inline-block"
+      >
+        Subscribers
+      </Link>
+      <Link
         href="/admin/trends"
         title="Admin desk — session active"
         aria-label="Admin desk (signed in)"
