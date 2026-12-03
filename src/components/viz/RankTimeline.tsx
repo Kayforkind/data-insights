@@ -136,7 +136,7 @@ export function RankTimeline({
             </text>
           ) : null,
         )}
-        <text x={W - PAD.right + 4} y={H - 10} fontSize="9.5" fill="var(--muted)">
+        <text x={W - 8} y={H - 10} textAnchor="end" fontSize="9.5" fill="var(--muted)">
           board →
         </text>
       </svg>
@@ -244,7 +244,7 @@ export function TopicVolumeTimeline({ series }: { series: readonly TopicVolumeSe
             </text>
           );
         })}
-        <text x={W - PAD.right + 4} y={H - 10} fontSize="9.5" fill="var(--muted)">
+        <text x={W - 8} y={H - 10} textAnchor="end" fontSize="9.5" fill="var(--muted)">
           7d volume →
         </text>
       </svg>

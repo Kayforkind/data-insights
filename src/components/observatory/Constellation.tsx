@@ -53,6 +53,44 @@ export function Constellation({
     }));
   }, [stars]);
 
+  // Collision-nudged pill anchors (top 8 stars) so adjacent topic labels never
+  // overlap or clip on desktop or tablet widths.
+  const labelLayout = useMemo(() => {
+    const top = stars.slice(0, 8);
+    const boxes = top.map((s, i) => {
+      const p = positions[i] ?? { x: 0.5, y: 0.5 };
+      const x = Math.min(0.84, Math.max(0.16, p.x));
+      // Start centered slightly above the star in CSS top-down coordinates.
+      const y = Math.min(0.90, Math.max(0.08, 1 - p.y - 0.055));
+      const hw = Math.min(0.22, 0.045 + s.topic.length * 0.0055);
+      const hh = 0.055;
+      return { x, y, hw, hh };
+    });
+
+    for (let iter = 0; iter < 10; iter++) {
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minX = a.hw + b.hw;
+          const minY = a.hh + b.hh;
+          if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+            const pushY = minY - Math.abs(dy) + 0.015;
+            const roomDown = 0.91 - b.y;
+            const roomUp = b.y - 0.08;
+            const goDown = dy > 0 ? roomDown >= pushY : roomUp < pushY;
+            b.y = Math.min(0.91, Math.max(0.08, b.y + (goDown ? pushY : -pushY)));
+            const dirX = dx >= 0 ? 1 : -1;
+            b.x = Math.min(0.84, Math.max(0.16, b.x + dirX * 0.025));
+          }
+        }
+      }
+    }
+    return boxes;
+  }, [stars, positions]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -320,8 +358,8 @@ export function Constellation({
       />
       <div className="pointer-events-none absolute inset-0">
         {stars.slice(0, 8).map((s, i) => {
-          const p = positions[i];
-          if (!p) return null;
+          const layout = labelLayout[i];
+          if (!layout) return null;
           const slug = s.topic.toLowerCase().replace(/[^a-z0-9]+/g, "-");
           return (
             <Link
@@ -329,10 +367,10 @@ export function Constellation({
               href={`/topics/${slug}`}
               prefetch={false}
               style={{
-                left: `${(p.x * 100).toFixed(2)}%`,
-                top: `${((1 - p.y) * 100).toFixed(2)}%`,
+                left: `${(layout.x * 100).toFixed(2)}%`,
+                top: `${(layout.y * 100).toFixed(2)}%`,
               }}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-[140%] whitespace-nowrap rounded-sm border border-white/15 bg-[#0a1322]/85 px-1.5 py-0.5 text-[10px] font-medium text-[#e8e6df] backdrop-blur-sm transition hover:border-gold hover:text-gold"
+              className="pointer-events-auto absolute max-w-[165px] -translate-x-1/2 -translate-y-1/2 truncate whitespace-nowrap rounded-sm border border-white/15 bg-[#0a1322]/85 px-1.5 py-0.5 text-[9.5px] font-medium text-[#e8e6df] backdrop-blur-sm transition hover:z-10 hover:border-gold hover:text-gold sm:max-w-none sm:text-[10px]"
             >
               <span
                 className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle"

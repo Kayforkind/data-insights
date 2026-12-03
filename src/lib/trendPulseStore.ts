@@ -194,10 +194,11 @@ export async function saveTrendBoard(board: TrendBoard): Promise<void> {
       await writeDoc(historyDocName(board.geo, current.generatedAt), current);
     }
     await writeDoc(currentDoc(board.geo), board);
-    // Prune this edition's history: delete snapshots beyond TREND_HISTORY_KEEP
-    // rather than leaving empty tombstone keys behind in KV.
+    // Prune this edition's history: delete oldest snapshots beyond TREND_HISTORY_KEEP,
+    // capped at 15 deletes per write so a backlog drains smoothly inside KV free limits.
     const names = await docStore().list(historyPrefix(board.geo));
-    for (const name of names.slice(TREND_HISTORY_KEEP)) {
+    const excess = names.slice(TREND_HISTORY_KEEP).reverse().slice(0, 15);
+    for (const name of excess) {
       await deleteDoc(name).catch(() => undefined);
     }
   });
