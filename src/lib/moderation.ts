@@ -1,4 +1,5 @@
 import { chatJSON } from "./enrich";
+import { checkContentSafety } from "./contentSafety";
 
 /**
  * Comment moderation.
@@ -49,6 +50,11 @@ export function moderateText(text: string): ModerationResult {
     if (lower.includes(term)) return { status: "removed", reason: "prohibited language" };
   }
 
+  const safety = checkContentSafety({ text: clean });
+  if (!safety.ok) {
+    return { status: "removed", reason: safety.reason };
+  }
+
   const urls = (clean.match(URL_RE) ?? []).length;
   if (urls > 2) return { status: "pending", reason: "too many links" };
   if (EMAIL_RE.test(clean)) return { status: "pending", reason: "contact info removed" };
@@ -82,8 +88,8 @@ export async function moderateWithLLM(text: string): Promise<ModerationResult | 
     [
       "You are a strict but fair comment moderator.",
       "Classify the comment, responding ONLY with compact JSON:",
-      '{"verdict":"ok"|"spam"|"hate"|"harassment"|"off-topic","reason":"short phrase"}',
-      "Hate and harassment are always removed. Spam and off-topic go to pending. Be conservative: when in doubt, say ok.",
+      '{"verdict":"ok"|"spam"|"hate"|"harassment"|"adult"|"off-topic","reason":"short phrase"}',
+      "Hate, harassment, and adult/NSFW/pornographic content are always removed. Spam and off-topic go to pending. Be conservative: when in doubt, say ok.",
     ].join(" "),
     `Comment: ${text.slice(0, 600)}`,
     {
@@ -91,13 +97,13 @@ export async function moderateWithLLM(text: string): Promise<ModerationResult | 
       temperature: 0,
       validate: (parsed) => {
         const v = String(parsed.verdict ?? "");
-        return ["ok", "spam", "hate", "harassment", "off-topic"].includes(v);
+        return ["ok", "spam", "hate", "harassment", "adult", "off-topic"].includes(v);
       },
     },
   );
   if (!out) return null;
   const verdict = String(out.data.verdict);
-  if (verdict === "hate" || verdict === "harassment") {
+  if (verdict === "hate" || verdict === "harassment" || verdict === "adult") {
     return { status: "removed", reason: String(out.data.reason ?? "prohibited language") };
   }
   if (verdict === "spam" || verdict === "off-topic") {

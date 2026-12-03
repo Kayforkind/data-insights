@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 const STORAGE_UNLOCK_KEY = "ni_reader_v1";
 const SESSION_PATHS_KEY = "ni_preview_paths_v1";
+const SESSION_DISMISSED_KEY = "ni_gate_dismissed_v1";
 
 /** Trust, legal, launch, contact, and operator routes are never gated. */
 const EXEMPT_PREFIXES = [
@@ -21,6 +22,9 @@ const EXEMPT_PREFIXES = [
 ];
 
 const HN_SESSION_KEY = "ni_hn_session_v1";
+
+const ORGANIC_SEARCH_REF_RE =
+  /google\.|bing\.com|duckduckgo\.com|search\.yahoo\.com|perplexity\.ai|chatgpt\.com|claude\.ai|news\.ycombinator\.com/i;
 
 function isHnVisitor(): boolean {
   try {
@@ -38,6 +42,22 @@ function isHnVisitor(): boolean {
     // ignore storage errors
   }
   return false;
+}
+
+function isDismissedThisSession(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function isOrganicSearchArrival(): boolean {
+  try {
+    return typeof document !== "undefined" && ORGANIC_SEARCH_REF_RE.test(document.referrer);
+  } catch {
+    return false;
+  }
 }
 
 /** Known search engine, AI search, and social link-preview crawlers are never gated (preserves 100% SEO/GEO indexing). */
@@ -193,20 +213,23 @@ export function ReaderGate() {
       }
       return;
     }
-    if (CRAWLER_UA_RE.test(navigator.userAgent)) return;
+    if (CRAWLER_UA_RE.test(navigator.userAgent) || isDismissedThisSession()) return;
 
     const visited = recordVisitedPath(pathname);
-    if (visited.length >= 2) {
+    // Let organic search arrivals read their first landing page freely without an
+    // intrusive full-screen interstitial; gently invite after a second page or deep scroll.
+    const thresholdPages = isOrganicSearchArrival() ? 3 : 2;
+    if (visited.length >= thresholdPages) {
       setMode("required");
       return;
     }
 
-    // 1st page preview: let the visitor read for 20s + scroll (or 35s max) before locking in.
+    // 1st page preview: let the visitor read for 25s + scroll (or 45s max) before inviting.
     let elapsed20 = false;
     let scrolled = window.scrollY > 380;
 
     const maybeOpen = () => {
-      if (hasLocalUnlock()) return;
+      if (hasLocalUnlock() || isDismissedThisSession()) return;
       if (elapsed20 && scrolled) {
         setMode("required");
       }
@@ -222,11 +245,13 @@ export function ReaderGate() {
     const t20 = window.setTimeout(() => {
       elapsed20 = true;
       maybeOpen();
-    }, 20_000);
+    }, 25_000);
 
     const t35 = window.setTimeout(() => {
-      if (!hasLocalUnlock()) setMode("required");
-    }, 35_000);
+      if (!hasLocalUnlock() && !isDismissedThisSession() && !isOrganicSearchArrival()) {
+        setMode("required");
+      }
+    }, 45_000);
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -291,7 +316,14 @@ export function ReaderGate() {
 
   if (unlocked || exempt || mode === "closed") return null;
 
-  const isVoluntary = mode === "voluntary";
+  const dismissGate = () => {
+    try {
+      window.sessionStorage.setItem(SESSION_DISMISSED_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setMode("closed");
+  };
 
   return (
     <div
@@ -301,16 +333,14 @@ export function ReaderGate() {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[#060d19]/80 p-4 backdrop-blur-md"
     >
       <div className="relative w-full max-w-lg overflow-y-auto rounded-md border border-gold/40 bg-[#0c172b] p-6 text-white shadow-2xl sm:p-7 max-h-[92vh]">
-        {isVoluntary ? (
-          <button
-            type="button"
-            onClick={() => setMode("closed")}
-            aria-label="Close registration modal"
-            className="absolute right-4 top-4 rounded-sm px-2 py-1 text-sm text-white/50 transition hover:bg-white/10 hover:text-white"
-          >
-            ✕
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={dismissGate}
+          aria-label="Close registration modal"
+          className="absolute right-4 top-4 rounded-sm px-2 py-1 text-sm text-white/60 transition hover:bg-white/10 hover:text-white"
+        >
+          ✕
+        </button>
 
         <div className="text-[10.5px] font-medium uppercase tracking-[0.24em] text-gold">
           Reader Pass · Free Access
@@ -448,6 +478,14 @@ export function ReaderGate() {
             className="gold-gradient w-full rounded-sm px-4 py-3 text-[14px] font-semibold text-navy-deep transition hover:brightness-105 disabled:opacity-60"
           >
             {submitting ? "Unlocking access…" : "Continue reading for free →"}
+          </button>
+
+          <button
+            type="button"
+            onClick={dismissGate}
+            className="w-full py-1 text-center text-xs text-white/60 underline decoration-white/30 underline-offset-4 transition hover:text-white"
+          >
+            Not now — continue reading →
           </button>
 
           <p className="text-center text-[11px] leading-5 text-white/45">

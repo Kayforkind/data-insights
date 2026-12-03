@@ -7,8 +7,9 @@ import { MobileTabBar } from "@/components/MobileTabBar";
 import { ReaderGate } from "@/components/ReaderGate";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { JsonLd } from "@/components/JsonLd";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
-import { siteUrl } from "@/lib/siteUrl";
+import { absUrl, siteUrl } from "@/lib/siteUrl";
 import { navRooms } from "@/lib/navRooms";
 
 const geistSans = Geist({
@@ -34,19 +35,29 @@ const serif = Source_Serif_4({
  */
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: "Navigators Insights — the overnight Scout Report for technical founders",
+  title: "Navigators Insights — Daily AI, Cybersecurity, DevTools & Founder Signals",
   description:
-    "A daily decision brief built from public signals: what moved for builders, why it matters within 90 days, and an explicit list of what we skipped.",
-  alternates: { canonical: "/" },
+    "Daily synthesized intelligence briefs, live trend boards, startup ideas, and a Hacker News–style builder launch feed for technical founders and engineers.",
+  alternates: {
+    canonical: "/",
+    types: {
+      "application/rss+xml": "/feed.xml",
+    },
+  },
   openGraph: {
     type: "website",
     siteName: "Navigators Insights",
-    title: "Navigators Insights",
+    title: "Navigators Insights — Tech, AI & Founder Intelligence",
     description:
-      "A daily decision brief built from public signals: what moved for builders, why it matters within 90 days, and what we skipped.",
+      "Daily synthesized intelligence briefs, live trend boards, startup ideas, and founder product launches built from public signals.",
     url: "/",
   },
-  twitter: { card: "summary", title: "Navigators Insights" },
+  twitter: {
+    card: "summary_large_image",
+    title: "Navigators Insights",
+    description:
+      "Daily AI, cybersecurity, developer tools & startup intelligence for technical founders.",
+  },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   appleWebApp: {
@@ -81,6 +92,39 @@ export default async function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <JsonLd
+          data={[
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              name: "NavigatorsLab",
+              url: "https://navigatorslab.com",
+              sameAs: ["https://github.com/Kayforkind", "https://insights.navigatorslab.com"],
+              contactPoint: {
+                "@type": "ContactPoint",
+                contactType: "editorial",
+                email: "ceo@navigatorslab.com",
+                url: absUrl("/contact"),
+              },
+            },
+            {
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "Navigators Insights",
+              url: absUrl("/"),
+              description:
+                "Daily synthesized AI, cybersecurity, developer tools, and startup intelligence for technical founders.",
+              potentialAction: {
+                "@type": "SearchAction",
+                target: {
+                  "@type": "EntryPoint",
+                  urlTemplate: `${absUrl("/search")}?q={search_term_string}`,
+                },
+                "query-input": "required name=search_term_string",
+              },
+            },
+          ]}
+        />
       </head>
       <body className="min-h-full flex flex-col pb-16 sm:pb-0">
         <ThemeProvider>

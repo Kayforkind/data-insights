@@ -14,7 +14,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default async function SearchPage() {
+export default async function SearchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const initialQuery = typeof sp.q === "string" ? sp.q.trim() : "";
   const allStories = await readArchiveStories();
   const recentStories = allStories
     .slice()
@@ -45,7 +51,7 @@ export default async function SearchPage() {
           sections and assessment entities. Nothing is deleted, so old stories stay findable.
         </p>
         <div className="mt-6">
-          <SearchClient recentStories={recentStories} />
+          <SearchClient recentStories={recentStories} initialQuery={initialQuery} />
         </div>
       </div>
     </main>

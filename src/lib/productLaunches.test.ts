@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  addLaunchComment,
+  deleteLaunchItemAdmin,
+  getPublicLaunchById,
   isBusinessEmail,
   listPublicLaunches,
   normalizeProductUrl,
@@ -103,6 +106,89 @@ test("voteProductLaunch enforces strictly 1 vote per IP per product", async () =
 
     const after = await listPublicLaunches("198.51.100.7");
     assert.equal(after.find((l) => l.id === "pdf-studio")?.votedByMe, true);
+  } finally {
+    setDocStore(fileDocStore());
+  }
+});
+
+test("community HN feed supports link & ask posts, comments, admin delete, and blocks adult/porn content", async () => {
+  setDocStore(memoryKvDocStore());
+  try {
+    // 1. Porn/adult post blocked with 400
+    const blockedPost = await submitProductLaunch(
+      {
+        postType: "link",
+        productName: "Best free porn videos 2026",
+        productUrl: "https://pornhub.com/trending",
+        category: "Design & Media",
+        founderName: "Spammer",
+        founderEmail: "spam@gmail.com",
+      },
+      "203.0.113.50",
+    );
+    assert.equal(blockedPost.ok, false);
+    if (!blockedPost.ok) assert.equal(blockedPost.status, 400);
+
+    // 2. Ask NI text-only discussion without URL passes with regular email (no @gmail badge)
+    const ask = await submitProductLaunch(
+      {
+        postType: "ask",
+        productName: "Ask NI: How are you evaluating SQLite vs Postgres on edge Workers?",
+        description:
+          "We are deciding between D1, Turso, and Neon for multi-tenant read-heavy SaaS apps under 20ms latency.",
+        productUrl: "",
+        category: "Data & Infra",
+        founderName: "Samira Patel",
+        founderEmail: "samira@gmail.com",
+      },
+      "203.0.113.51",
+    );
+    assert.equal(ask.ok, true);
+    if (!ask.ok) return;
+    assert.equal(ask.launch.postType, "ask");
+    assert.equal(ask.launch.verifiedDomain, false);
+    assert.equal(ask.launch.companyDomain, "");
+
+    // 3. Link post passes
+    const link = await submitProductLaunch(
+      {
+        postType: "link",
+        productName: "Benchmarking ML-KEM-768 handshake overhead in Cloudflare Pingora",
+        productUrl: "https://engineering.example.org/pqc-pingora",
+        category: "Security & Privacy",
+        founderName: "Samira Patel",
+        founderEmail: "samira@gmail.com",
+      },
+      "203.0.113.51",
+    );
+    assert.equal(link.ok, true);
+
+    // 4. Adult/NSFW comment rejected with 400
+    const badComment = await addLaunchComment(ask.launch.id, {
+      author: "Bot",
+      text: "Check out my onlyfans nudes at https://onlyfans.com/spam",
+    });
+    assert.equal(badComment.ok, false);
+    if (!badComment.ok) assert.equal(badComment.status, 400);
+
+    // 5. Legitimate technical comment succeeds and increments commentCount
+    const goodComment = await addLaunchComment(ask.launch.id, {
+      author: "Devon Wu",
+      text: "We moved read-heavy indexes to D1 with KV snapshots and cut p95 from 84ms to 19ms.",
+    });
+    assert.equal(goodComment.ok, true);
+    if (!goodComment.ok) return;
+    assert.equal(goodComment.commentCount, 1);
+
+    const thread = await getPublicLaunchById(ask.launch.id);
+    assert.ok(thread);
+    assert.equal(thread.comments.length, 1);
+
+    // 6. Admin delete removes comment cleanly
+    const deletedComment = await deleteLaunchItemAdmin(ask.launch.id, goodComment.comment.id);
+    assert.equal(deletedComment, true);
+    const afterDel = await getPublicLaunchById(ask.launch.id);
+    assert.equal(afterDel?.comments.length, 0);
   } finally {
     setDocStore(fileDocStore());
   }

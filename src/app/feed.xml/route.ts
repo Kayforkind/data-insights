@@ -1,67 +1,86 @@
-import { readArchiveStories } from "@/lib/storyArchive";
 import { absUrl } from "@/lib/siteUrl";
+import { readArchiveStories } from "@/lib/storyArchive";
+import { listPublicLaunches } from "@/lib/productLaunches";
+import { isSafePublicRecord } from "@/lib/contentSafety";
+import { SOURCES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 900;
 
-/**
- * RSS 2.0 — the newest 50 stories. The feed carries our classification dek
- * and links to our story pages (canonical), with the source article linked
- * from the page itself, per the rights model (never republish full text).
- */
-export async function GET(): Promise<Response> {
-  const stories = await readArchiveStories();
-  const newest = [...stories]
-    .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, 50);
-
-  const items = newest
-    .map((story) => {
-      const link = absUrl(`/story/${story.id}`);
-      const title = escapeXml(story.title);
-      const description = escapeXml(story.summary || story.what || story.title);
-      const pubDate = new Date(story.publishedAt).toUTCString();
-      const categories = (story.signals ?? [])
-        .slice(0, 3)
-        .map((s) => `<category>${escapeXml(s)}</category>`)
-        .join("");
-      return `    <item>
-      <title>${title}</title>
-      <link>${link}</link>
-      <guid isPermaLink="true">${link}</guid>
-      <pubDate>${pubDate}</pubDate>
-      <description>${description}</description>
-      ${categories}
-    </item>`;
-    })
-    .join("\n");
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
-  <channel>
-    <title>Navigators Insights</title>
-    <link>${absUrl("/")}</link>
-    <description>Daily synthesized intelligence for founders and innovators — trends, perspectives, and the ideas worth testing.</description>
-    <language>en</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-    <atom:link href="${absUrl("/feed.xml")}" rel="self" type="application/rss+xml" />
-${items}
-  </channel>
-</rss>`;
-
-  return new Response(xml, {
-    headers: {
-      "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600",
-    },
-  });
-}
-
-function escapeXml(text: string): string {
-  return text
+function escXml(s: string): string {
+  return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
+}
+
+export async function GET() {
+  const [stories, launches] = await Promise.all([
+    readArchiveStories().catch(() => []),
+    listPublicLaunches(undefined, "new").catch(() => []),
+  ]);
+
+  const storyItems = [...stories]
+    .filter((s) => isSafePublicRecord(s.title, s.summary, s.url))
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, 50)
+    .map((s) => ({
+      title: s.title,
+      link: absUrl(`/story/${s.id}`),
+      guid: absUrl(`/story/${s.id}`),
+      pubDate: new Date(s.publishedAt).toUTCString(),
+      category: s.topics[0] ?? s.categories?.[0] ?? "Technology",
+      description: `${s.enrichment?.summary || s.summary} (Source: ${SOURCES[s.source]?.label ?? s.source})`,
+      sortAt: s.publishedAt,
+    }));
+
+  const launchItems = launches.slice(0, 10).map((l) => ({
+    title: `${l.postType === "ask" ? "" : l.postType === "show" ? "Show NI: " : ""}${l.productName}`,
+    link: absUrl(`/launch/${l.id}`),
+    guid: absUrl(`/launch/${l.id}`),
+    pubDate: new Date(l.createdAt).toUTCString(),
+    category: l.category,
+    description: l.tagline || l.description || l.productName,
+    sortAt: l.createdAt,
+  }));
+
+  const combined = [...storyItems, ...launchItems]
+    .sort((a, b) => b.sortAt - a.sortAt)
+    .slice(0, 60);
+
+  const itemsXml = combined
+    .map(
+      (item) => `    <item>
+      <title>${escXml(item.title)}</title>
+      <link>${escXml(item.link)}</link>
+      <guid isPermaLink="true">${escXml(item.guid)}</guid>
+      <pubDate>${escXml(item.pubDate)}</pubDate>
+      <category>${escXml(item.category)}</category>
+      <description>${escXml(item.description)}</description>
+    </item>`,
+    )
+    .join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Navigators Insights — Daily Tech, AI, Security &amp; Founder Signals</title>
+    <link>${escXml(absUrl("/"))}</link>
+    <atom:link href="${escXml(absUrl("/feed.xml"))}" rel="self" type="application/rss+xml" />
+    <description>Synthesized daily intelligence briefs, live trend boards, startup ideas, and founder launches from NavigatorsLab.</description>
+    <language>en-us</language>
+    <lastBuildDate>${escXml(new Date().toUTCString())}</lastBuildDate>
+${itemsXml}
+  </channel>
+</rss>
+`;
+
+  return new Response(xml, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/rss+xml; charset=utf-8",
+      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600",
+    },
+  });
 }

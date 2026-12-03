@@ -19,6 +19,8 @@ import {
 import type { ReportEvent } from "@/lib/types";
 import { layoutFromSearchParam } from "@/lib/prefs";
 import { PostedDate } from "@/components/PostedDate";
+import { JsonLd } from "@/components/JsonLd";
+import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -35,9 +37,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const category = categoryFromSlug(slug, ALL_IDS);
   if (!category) return { title: "Category not found — Navigators Insights" };
   return {
-    title: `${category} — Navigators Insights`,
-    description: `Every ${category} story on the desk, each one labelled with how much of the publisher's text we held while writing our own lines.`,
+    title: `${category} News & Signals — Navigators Insights`,
+    description: `Live ${category} news, daily assessments, and founder impact signals tracked continuously on Navigators Insights.`,
     alternates: { canonical: `/category/${slug}` },
+    openGraph: {
+      type: "website",
+      url: `/category/${slug}`,
+      siteName: "Navigators Insights",
+      title: `${category} — Navigators Insights`,
+      description: `Live ${category} news and daily impact analysis for technical founders.`,
+    },
   };
 }
 
@@ -97,8 +106,38 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       })
     : undefined;
 
+  const catUrl = absUrl(`/category/${slug}`);
+  const categoryLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `${category} — Navigators Insights`,
+      description: theme.tagline,
+      url: catUrl,
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: stories.length,
+        itemListElement: events.slice(0, 15).map((e, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: e.title,
+          url: absUrl(`/story/${e.id}`),
+        })),
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+        { "@type": "ListItem", position: 2, name: category, item: catUrl },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={categoryLd} />
       <SiteNav />
 
       {/* Themed hero */}

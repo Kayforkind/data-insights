@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clientIp, clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
 import {
   LAUNCH_CATEGORIES,
+  LAUNCH_POST_TYPES,
   listPublicLaunches,
   submitProductLaunch,
 } from "@/lib/productLaunches";
@@ -11,9 +12,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const ip = clientIp(req);
-  const launches = await listPublicLaunches(ip);
+  const url = new URL(req.url);
+  const sortParam = url.searchParams.get("sort");
+  const sort = sortParam === "new" || sortParam === "votes" ? sortParam : "top";
+  const launches = await listPublicLaunches(ip, sort);
   return NextResponse.json(
-    { launches, categories: LAUNCH_CATEGORIES },
+    { launches, categories: LAUNCH_CATEGORIES, postTypes: LAUNCH_POST_TYPES },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
@@ -23,6 +27,7 @@ export async function POST(req: Request) {
   if (!rate.ok) return tooManyRequests(rate.retryAfterSec);
 
   let body: {
+    postType?: unknown;
     productName?: unknown;
     tagline?: unknown;
     description?: unknown;
@@ -59,6 +64,7 @@ export async function POST(req: Request) {
 
   const result = await submitProductLaunch(
     {
+      postType: body.postType,
       productName: body.productName,
       tagline: body.tagline,
       description: body.description,

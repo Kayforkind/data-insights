@@ -2,16 +2,18 @@ import type { MetadataRoute } from "next";
 import { absUrl } from "@/lib/siteUrl";
 
 /**
- * robots.txt: everything public is crawlable; the operator surfaces (admin
- * desks, the staff-only Engine Room) and the JSON APIs are not.
+ * robots.txt: allow all public content, proxied story thumbnails (/api/img),
+ * and RSS feeds (/api/feed, /feed.xml) so Googlebot, Googlebot-Image, Google
+ * Discover, Bing, and social crawlers can index pages and rich previews.
+ * Operator desks (/admin, /agents, /command-center) and JSON APIs stay blocked.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
-        disallow: ["/admin", "/agents", "/api/", "/admin/login"],
+        allow: ["/", "/api/img", "/api/feed"],
+        disallow: ["/admin", "/agents", "/command-center", "/api/"],
       },
     ],
     sitemap: absUrl("/sitemap.xml"),

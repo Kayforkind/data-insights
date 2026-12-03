@@ -22,16 +22,26 @@ import { readTrendBoard, readTrendHistory } from "@/lib/trendPulseStore";
 import { dailySeries, rankTimeline } from "@/lib/signalViz";
 import { topicColor } from "@/components/report/TopicBadge";
 import { categoryColor } from "@/lib/categories";
+import { JsonLd } from "@/components/JsonLd";
+import { absUrl } from "@/lib/siteUrl";
 import type { NewsCategory, Topic } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Trends — Navigators Insights",
+  title: "Live Tech, AI, Security & Startup Trends — Navigators Insights",
   description:
-    "What is accelerating across news, products, developer attention, social platforms and research — with the charts behind the claim.",
+    "Real-time momentum across AI, cybersecurity, developer tools, open source, startups, and research — backed by live trend boards and 2,000+ archived stories.",
   alternates: { canonical: "/trends" },
+  openGraph: {
+    type: "website",
+    url: "/trends",
+    siteName: "Navigators Insights",
+    title: "Live Tech, AI & Startup Trends — Navigators Insights",
+    description:
+      "Real-time signal momentum across AI, cybersecurity, developer tools, startups, and research.",
+  },
 };
 
 /**
@@ -150,8 +160,27 @@ export default async function TrendsPage({ searchParams }: Props) {
     .slice(0, 24)
     .map(([key]) => key.split("|").map((topic) => starIndex.get(topic)!) as [number, number]);
 
+  const trendsLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Live Tech, AI, Security & Startup Trends",
+    url: absUrl("/trends"),
+    description:
+      "Live trend boards and topic momentum tracked across 2,000+ archived tech, AI, security, and founder signals.",
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: (board?.items ?? []).slice(0, 12).map((item, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: item.title,
+        url: absUrl(`/trends/${encodeURIComponent(item.key)}`),
+      })),
+    },
+  };
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={trendsLd} />
       <SiteNav />
 
       <header className="border-b border-rule bg-surface/40">

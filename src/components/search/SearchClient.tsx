@@ -49,10 +49,12 @@ const QUICK_CHIPS = [
  */
 export function SearchClient({
   recentStories = [],
+  initialQuery = "",
 }: {
   recentStories?: RecentSearchStory[];
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [topic, setTopic] = useState("");
   const [data, setData] = useState<SearchResponse | null>(null);

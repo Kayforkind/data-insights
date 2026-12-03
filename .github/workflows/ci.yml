@@ -23,6 +23,8 @@ jobs:
           # Build must not need secrets: the admin gate arms itself only when
           # ADMIN_TOKEN exists, and all data reads tolerate an empty store dir.
           ADMIN_TOKEN: ci-build-token
+          LAUNCH_MODE: "1"
+          NEXT_PUBLIC_SITE_URL: https://insights.navigatorslab.com
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGdpu9fJiCRqYF5K
 
   deploy:
@@ -59,6 +61,8 @@ jobs:
         run: npm run build:cf
         env:
           ADMIN_TOKEN: ci-build-token
+          LAUNCH_MODE: "1"
+          NEXT_PUBLIC_SITE_URL: https://insights.navigatorslab.com
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGdpu9fJiCRqYF5K
       - name: Deploy Worker to Cloudflare
         if: steps.cf_check.outputs.configured == 'true'

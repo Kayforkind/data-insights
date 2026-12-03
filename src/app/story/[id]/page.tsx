@@ -30,6 +30,9 @@ import { ContributorByline, ContributorProfile } from "@/components/ContributorB
 import { PostedDate } from "@/components/PostedDate";
 import { contributorForCategories } from "@/lib/contributors";
 import { formatPostedAt } from "@/lib/dates";
+import { JsonLd } from "@/components/JsonLd";
+import { absUrl } from "@/lib/siteUrl";
+import { categorySlug } from "@/lib/themes";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -115,8 +118,54 @@ export default async function StoryPage({ params }: Props) {
     return true;
   });
 
+  const primaryDesk = primaryCategory(story.categories);
+  const storyCanonical = absUrl(`/story/${story.id}`);
+  const storyDesc = storyMetaDescription({
+    title: story.title,
+    sourceLabel: meta.label,
+    publishedAt: story.publishedAt,
+    excerpt: story.excerpt,
+    assessmentSummary: story.enrichment?.summary,
+    hasAssessment: isRealAssessment(story.enrichment),
+  });
+  const articleLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: story.title,
+    description: storyDesc,
+    datePublished: new Date(story.publishedAt).toISOString(),
+    dateModified: new Date(story.updatedAt || story.enrichment?.generatedAt || story.publishedAt).toISOString(),
+    mainEntityOfPage: { "@type": "WebPage", "@id": storyCanonical },
+    url: storyCanonical,
+    articleSection: primaryDesk,
+    keywords: story.topics.join(", "),
+    isBasedOn: story.url,
+    author: { "@type": "Person", name: contributor.name },
+    publisher: {
+      "@type": "Organization",
+      name: "Navigators Insights",
+      url: absUrl("/"),
+    },
+    ...(heroImage ? { image: [absUrl(`/api/img?u=${encodeURIComponent(heroImage)}`)] } : {}),
+  };
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: primaryDesk,
+        item: absUrl(`/category/${categorySlug(primaryDesk)}`),
+      },
+      { "@type": "ListItem", position: 3, name: story.title, item: storyCanonical },
+    ],
+  };
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={[articleLd, breadcrumbLd]} />
       <SiteNav />
 
       {/* Story hero */}

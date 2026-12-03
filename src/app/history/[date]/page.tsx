@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { JsonLd } from "@/components/JsonLd";
 import { readDailyReport } from "@/lib/storage";
+import { absUrl } from "@/lib/siteUrl";
 import { SOURCES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -61,8 +63,31 @@ export default async function HistoryDatePage({
     .filter((t) => t.events.length > 0)
     .sort((a, b) => b.events.length - a.events.length);
 
+  const briefUrl = absUrl(`/history/${date}`);
+  const briefLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: `Daily Tech & Founder Intelligence Brief — ${formatEditionDate(date)}`,
+      description: report.executiveSummary,
+      datePublished: `${date}T12:00:00Z`,
+      url: briefUrl,
+      publisher: { "@type": "Organization", name: "Navigators Insights", url: absUrl("/") },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+        { "@type": "ListItem", position: 2, name: "Archive", item: absUrl("/history") },
+        { "@type": "ListItem", position: 3, name: date, item: briefUrl },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd data={briefLd} />
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">

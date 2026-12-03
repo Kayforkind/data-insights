@@ -12,6 +12,8 @@ import { readLikes } from "@/lib/likes";
 import { groupByPrimaryDesk, storiesOnTopic } from "@/lib/archiveQuery";
 import { categorySlug } from "@/lib/themes";
 import { layoutFromSearchParam } from "@/lib/prefs";
+import { JsonLd } from "@/components/JsonLd";
+import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -106,9 +108,16 @@ export async function generateMetadata({
   );
   if (!topic) return { title: "Topic not found — Navigators Insights" };
   return {
-    title: `${topic} — Navigators Insights`,
-    description: `The ${topic} stories we have archived, ranked by founder relevance, each labelled with the text our own assessment was written from.`,
+    title: `${topic} News, Signals & Analysis — Navigators Insights`,
+    description: `Latest ${topic} stories, sub-themes, and founder impact analysis archived and updated daily on Navigators Insights.`,
     alternates: { canonical: `/topics/${slug}` },
+    openGraph: {
+      type: "website",
+      url: `/topics/${slug}`,
+      siteName: "Navigators Insights",
+      title: `${topic} — Navigators Insights`,
+      description: `Latest ${topic} stories, trends, and technical analysis for founders.`,
+    },
   };
 }
 
@@ -133,8 +142,38 @@ export default async function TopicDetailPage({
   const desks = groupByPrimaryDesk(topicEvents);
   const questions = TOPIC_QUESTIONS[topic] ?? [];
 
+  const topicUrl = absUrl(`/topics/${slug}`);
+  const topicLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `${topic} — Navigators Insights`,
+      description: tax.description,
+      url: topicUrl,
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: topicEvents.length,
+        itemListElement: topicEvents.slice(0, 16).map((e, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: e.title,
+          url: absUrl(`/story/${e.id}`),
+        })),
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+        { "@type": "ListItem", position: 2, name: topic, item: topicUrl },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={topicLd} />
       <SiteNav />
       {/* Topic hero */}
       <header

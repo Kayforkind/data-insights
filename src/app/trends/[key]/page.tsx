@@ -9,6 +9,8 @@ import { readTrendPerspective } from "@/lib/trendPerspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
 import { geoById } from "@/lib/trendGeos";
+import { JsonLd } from "@/components/JsonLd";
+import { absUrl } from "@/lib/siteUrl";
 
 /**
  * The trend deep-read page: /trends/<key>?geo=<edition> (plan §10).
@@ -148,8 +150,32 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
     (x) => x.rank > 0,
   );
 
+  const trendTitle = item?.title ?? titleCaseSlug(key);
+  const trendUrl = absUrl(`/trends/${raw}`);
+  const trendLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: trendTitle,
+      description: item?.summary || `Live trend deep read and founder coverage for ${trendTitle}.`,
+      url: trendUrl,
+      datePublished: new Date(board?.generatedAt ?? Date.now()).toISOString(),
+      publisher: { "@type": "Organization", name: "Navigators Insights", url: absUrl("/") },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+        { "@type": "ListItem", position: 2, name: "Trends", item: absUrl("/trends") },
+        { "@type": "ListItem", position: 3, name: trendTitle, item: trendUrl },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={trendLd} />
       <SiteNav />
 
       <header className="border-b border-rule bg-navy-deep text-white">
