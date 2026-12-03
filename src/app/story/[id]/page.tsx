@@ -32,6 +32,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
 import { categorySlug } from "@/lib/themes";
 import { StoryPostView, type StoryViewMode } from "@/components/story/StoryPostView";
+import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
+import { readAdSenseConfig } from "@/lib/adsense";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -172,7 +174,7 @@ async function StoryResolvedShell({
   const deskColor = categoryColor(primaryDesk);
 
   // Bounded enrichment (0ms when already cached; capped at 10s when unassessed).
-  const [enrichment, ideas, reactionCounts, initialComments, perspective, rawEdges, rawWire] =
+  const [enrichment, ideas, reactionCounts, initialComments, perspective, rawEdges, rawWire, adSense] =
     await Promise.all([
       ensureEnriched(story, 10_000),
       readIdeasForStory(story.id),
@@ -181,6 +183,7 @@ async function StoryResolvedShell({
       readPerspective(story.id),
       reviewedEdgesForStory(story, all, 5),
       trendsForStory(story, "global"),
+      readAdSenseConfig(),
     ]);
 
   const brief = distillStoryBrief({ ...story, enrichment });
@@ -350,41 +353,55 @@ async function StoryResolvedShell({
     />
   );
 
+  const storyAdSlot =
+    adSense.enabled && adSense.clientId && adSense.slots.articleFooter ? (
+      <GoogleAdSlot
+        clientId={adSense.clientId}
+        slotId={adSense.slots.articleFooter}
+        format="auto"
+      />
+    ) : null;
+
   const relatedNode =
-    others.length > 0 ? (
+    others.length > 0 || storyAdSlot ? (
       <section className="pt-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-70">
-          {related.length > 0 ? "Related signals" : "More stories"}
-        </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {others.map((other) => {
-            const desk = primaryCategory(other.categories);
-            const accent = categoryColor(desk);
-            return (
-              <Link
-                key={other.id}
-                href={`/story/${other.id}`}
-                className="paper-card paper-card-hover group flex gap-3 p-3"
-              >
-                <SmartImage
-                  src={other.imageUrl}
-                  alt=""
-                  className="h-16 w-24 shrink-0 object-cover"
-                  fallbackLabel={desk}
-                  fallbackAccent={accent}
-                />
-                <div className="min-w-0">
-                  <div className="text-[10px] uppercase tracking-[0.14em]" style={{ color: accent }}>
-                    {desk} · <PostedDate at={other.publishedAt} className="normal-case tracking-normal" />
-                  </div>
-                  <h3 className="mt-1 font-serif-display text-sm font-semibold leading-snug text-ink line-clamp-2">
-                    {other.title}
-                  </h3>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        {storyAdSlot}
+        {others.length > 0 ? (
+          <>
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-70">
+              {related.length > 0 ? "Related signals" : "More stories"}
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {others.map((other) => {
+                const desk = primaryCategory(other.categories);
+                const accent = categoryColor(desk);
+                return (
+                  <Link
+                    key={other.id}
+                    href={`/story/${other.id}`}
+                    className="paper-card paper-card-hover group flex gap-3 p-3"
+                  >
+                    <SmartImage
+                      src={other.imageUrl}
+                      alt=""
+                      className="h-16 w-24 shrink-0 object-cover"
+                      fallbackLabel={desk}
+                      fallbackAccent={accent}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase tracking-[0.14em]" style={{ color: accent }}>
+                        {desk} · <PostedDate at={other.publishedAt} className="normal-case tracking-normal" />
+                      </div>
+                      <h3 className="mt-1 font-serif-display text-sm font-semibold leading-snug text-ink line-clamp-2">
+                        {other.title}
+                      </h3>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
       </section>
     ) : null;
 

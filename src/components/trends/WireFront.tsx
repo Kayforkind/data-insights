@@ -108,7 +108,7 @@ function RailRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/search?q=${encodeURIComponent(item.title)}`}
+            href={`/trends/${encodeURIComponent(item.key)}?geo=${encodeURIComponent(geo)}`}
             prefetch={false}
             className="min-w-0 font-serif-display text-[15px] font-semibold leading-snug text-ink transition hover:text-indigo"
           >
@@ -200,16 +200,24 @@ function DeepReadLink({
   );
 }
 
+export interface LeadFounderAction {
+  risk: string;
+  upside: string;
+  move: string;
+}
+
 export function WireFront({
   items,
   stateOf,
   geo,
   storyTitleById,
+  leadAction,
 }: {
   items: readonly TrendItem[];
   stateOf: (key: string) => WireReadState | undefined;
   geo: string;
   storyTitleById?: ReadonlyMap<string, string>;
+  leadAction?: LeadFounderAction | null;
 }) {
   const lead = items[0];
   if (!lead) return null;
@@ -249,7 +257,7 @@ export function WireFront({
             </div>
             <h3 className="mt-3 max-w-[38ch] font-serif-display text-[30px] font-semibold leading-[1.12] tracking-tight text-ink">
               <Link
-                href={`/search?q=${encodeURIComponent(lead.title)}`}
+                href={`/trends/${encodeURIComponent(lead.key)}?geo=${encodeURIComponent(geo)}`}
                 prefetch={false}
                 className="transition hover:text-indigo"
               >
@@ -264,6 +272,23 @@ export function WireFront({
                 </span>
                 {lead.whyNow}
               </p>
+            ) : null}
+
+            {leadAction ? (
+              <div className="mt-4 grid gap-2.5 rounded-sm border border-gold/30 bg-surface-2/70 p-3.5 sm:grid-cols-2">
+                <div>
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-amber-600 dark:text-amber-300">
+                    90-Day Exposure
+                  </div>
+                  <p className="mt-1 text-[12.5px] leading-5 text-ink-soft">{leadAction.risk}</p>
+                </div>
+                <div className="border-t border-rule pt-2.5 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-300">
+                    Builder Wedge &amp; Next Move
+                  </div>
+                  <p className="mt-1 text-[12.5px] leading-5 text-ink-soft">{leadAction.move}</p>
+                </div>
+              </div>
             ) : null}
 
             {lead.storyIds.length > 0 ? (
@@ -353,7 +378,7 @@ export function WireFront({
               <li key={item.key} className="flex min-w-0 items-baseline gap-2">
                 <RankMark rank={item.rank} className="shrink-0 whitespace-nowrap text-[13px] text-gold/60" />
                 <Link
-                  href={`/search?q=${encodeURIComponent(item.title)}`}
+                  href={`/trends/${encodeURIComponent(item.key)}?geo=${encodeURIComponent(geo)}`}
                   prefetch={false}
                   className="min-w-0 truncate text-[13px] text-ink-soft transition hover:text-indigo"
                   title={item.title}

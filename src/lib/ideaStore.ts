@@ -1,5 +1,8 @@
 import { readDoc, writeDoc } from "./storage";
+import { ideaConvictionScore, ideaIdFor, upgradeIdeaQuality } from "./ideaQuality";
 import type { GeneratedIdea } from "./types";
+
+export { ideaIdFor };
 
 /**
  * Persistent idea archive, one JSON document: { ideas: Record<id, GeneratedIdea> }.
@@ -28,16 +31,6 @@ async function readArchive(): Promise<IdeaArchive> {
 
 async function writeArchive(archive: IdeaArchive): Promise<void> {
   await writeDoc(IDEAS_DOC, archive);
-}
-
-/** Stable, filesystem-safe idea id: inspiration story + idea title. */
-export function ideaIdFor(storyId: string, title: string): string {
-  const key = `${storyId}::${title.toLowerCase().replace(/\s+/g, " ").trim()}`;
-  let h = 5381;
-  for (let i = 0; i < key.length; i++) {
-    h = ((h << 5) + h + key.charCodeAt(i)) | 0;
-  }
-  return `idea-${Math.abs(h).toString(36).padStart(8, "0")}`;
 }
 
 /**
@@ -69,14 +62,16 @@ export async function upsertIdeas(ideas: GeneratedIdea[]): Promise<number> {
   return run;
 }
 
-/** All ideas, newest generation first. */
+/** All ideas, upgraded for display quality, newest generation first. */
 export async function readIdeas(): Promise<GeneratedIdea[]> {
   const archive = await readArchive();
-  return Object.values(archive.ideas).sort((a, b) => b.generatedAt - a.generatedAt);
+  return Object.values(archive.ideas)
+    .map((idea) => upgradeIdeaQuality(idea))
+    .sort((a, b) => b.generatedAt - a.generatedAt);
 }
 
 /**
- * One page of ideas, newest first.
+ * One page of ideas, sorted by conviction (default) or newest.
  *
  * The board page server-rendered every idea it had, which on the live archive
  * was ~13.5 MB of HTML for a list nobody scrolls past the top of. Paging is
@@ -85,10 +80,18 @@ export async function readIdeas(): Promise<GeneratedIdea[]> {
 export async function readIdeaPage(
   limit = 24,
   offset = 0,
+  sort: "conviction" | "newest" = "conviction",
 ): Promise<{ ideas: GeneratedIdea[]; total: number }> {
   const all = await readIdeas();
-  const start = Math.max(0, Math.min(offset, all.length));
-  return { ideas: all.slice(start, start + Math.max(0, limit)), total: all.length };
+  const ordered =
+    sort === "conviction"
+      ? [...all].sort((a, b) => {
+          const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+          return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+        })
+      : all;
+  const start = Math.max(0, Math.min(offset, ordered.length));
+  return { ideas: ordered.slice(start, start + Math.max(0, limit)), total: ordered.length };
 }
 
 /** Ideas sparked by one specific story. */

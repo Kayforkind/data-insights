@@ -23,6 +23,9 @@ import { dailySeries, rankTimeline } from "@/lib/signalViz";
 import { topicColor } from "@/components/report/TopicBadge";
 import { categoryColor } from "@/lib/categories";
 import { JsonLd } from "@/components/JsonLd";
+import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
+import { readAdSenseConfig } from "@/lib/adsense";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import { absUrl } from "@/lib/siteUrl";
 import type { NewsCategory, Topic } from "@/lib/types";
 
@@ -90,11 +93,12 @@ export default async function TrendsPage({ searchParams }: Props) {
   const activeGeo = geo?.id ?? "global";
 
   await ensureStories();
-  const [stories, themes, board, history] = await Promise.all([
+  const [stories, themes, board, history, adSense] = await Promise.all([
     readArchiveStories(),
     readThemes(),
     readTrendBoard(activeGeo),
     readTrendHistory(activeGeo, 12),
+    readAdSenseConfig(),
   ]);
   const { topics, categories } = computeTrends(stories);
   const hot = topics[0];
@@ -123,6 +127,29 @@ export default async function TrendsPage({ searchParams }: Props) {
   const storyCount = stories.length;
   const now = deskClock();
   const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
+  const storyById = new Map(stories.map((s) => [s.id, s]));
+
+  // Top 3 actionable founder takeaways directly synthesized from the live board + linked stories
+  const executivePlaybook = (board?.items ?? []).slice(0, 3).map((item) => {
+    const linked = item.storyIds.map((id) => storyById.get(id)).find(Boolean);
+    const brief = linked ? distillStoryBrief(linked) : null;
+    return {
+      rank: item.rank,
+      key: item.key,
+      title: item.title,
+      category: item.category,
+      momentum: item.momentum,
+      risk:
+        brief?.riskSummary ??
+        item.whyNow ??
+        "Rapid adoption or policy shift can strand teams relying on legacy defaults.",
+      move:
+        brief?.builderMove ??
+        brief?.opportunitySummary ??
+        item.summary,
+      linkedStoryId: linked?.id ?? null,
+    };
+  });
   const topicVolumeSeries = colouredTopics.slice(0, 5).map((entry) => ({
     topic: entry.topic,
     color: entry.color,
@@ -273,6 +300,88 @@ export default async function TrendsPage({ searchParams }: Props) {
           />
 
           <div className="min-w-0 space-y-14">
+            {/* Executive Action Brief: top 3 actionable shifts for builders right now */}
+            {executivePlaybook.length > 0 ? (
+              <section
+                aria-label="Executive Action Brief"
+                data-testid="trends-executive-playbook"
+                className="rounded-md border border-gold/35 bg-surface p-5 shadow-sm sm:p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
+                  <div>
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold">
+                      Executive Action Brief · 90-Day Builder Playbook
+                    </div>
+                    <h2 className="mt-1 font-serif-display text-2xl font-semibold tracking-tight text-ink">
+                      Top {executivePlaybook.length} shifts to act on today
+                    </h2>
+                  </div>
+                  <Link
+                    href="/ideas"
+                    className="rounded-sm border border-gold/45 bg-gold/10 px-3 py-1.5 text-[11.5px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    ⚡ Explore sparked startup ideas →
+                  </Link>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                  {executivePlaybook.map((item) => (
+                    <article
+                      key={item.key}
+                      className="flex flex-col rounded-sm border border-rule bg-surface-2/60 p-4"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.14em]">
+                        <span className="text-gold tnum">
+                          #{item.rank} · {item.category}
+                        </span>
+                        <span className="rounded-full border border-gold/35 bg-gold/10 px-2 py-0.5 text-[9.5px] text-gold">
+                          {item.momentum}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-serif-display text-[17px] font-semibold leading-snug text-ink">
+                        <Link
+                          href={`/trends/${encodeURIComponent(item.key)}?geo=${encodeURIComponent(activeGeo)}`}
+                          prefetch={false}
+                          className="transition hover:text-gold"
+                        >
+                          {item.title}
+                        </Link>
+                      </h3>
+                      <p className="mt-2.5 text-[12px] leading-5 text-ink-soft">
+                        <strong className="uppercase tracking-[0.08em] text-amber-600 dark:text-amber-300">
+                          Risk:{" "}
+                        </strong>
+                        {item.risk}
+                      </p>
+                      <p className="mt-2 flex-1 text-[12px] leading-5 text-ink">
+                        <strong className="uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-300">
+                          Next Move:{" "}
+                        </strong>
+                        {item.move}
+                      </p>
+                      <div className="mt-3 flex items-center justify-between border-t border-rule pt-2.5 text-[11px]">
+                        <Link
+                          href={`/trends/${encodeURIComponent(item.key)}?geo=${encodeURIComponent(activeGeo)}`}
+                          prefetch={false}
+                          className="font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:text-indigo"
+                        >
+                          Deep read →
+                        </Link>
+                        {item.linkedStoryId ? (
+                          <Link
+                            href={`/story/${item.linkedStoryId}`}
+                            prefetch={false}
+                            className="text-muted underline decoration-rule underline-offset-4 hover:text-ink"
+                          >
+                            Causal brief ↗
+                          </Link>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             {/* 1 — the board: the day's real stories, each with its own facts.
                 Ranked by one documented weight (momentum, reinforced by
                 channel corroboration, plus a live-board bonus) and capped at
@@ -288,6 +397,14 @@ export default async function TrendsPage({ searchParams }: Props) {
                 <StoryBoard stories={stories} topics={colouredTopics} board={board} />
               </div>
             </section>
+
+            {adSense.enabled && adSense.clientId && adSense.slots.leaderboard ? (
+              <GoogleAdSlot
+                clientId={adSense.clientId}
+                slotId={adSense.slots.leaderboard}
+                format="auto"
+              />
+            ) : null}
 
             {/* 2 — the wire, set as a front page. TrendingNow brings its own
                 header (board number, age, countdown), so no section head. */}

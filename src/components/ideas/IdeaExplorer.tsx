@@ -4,14 +4,16 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { IdeaCard } from "@/components/ideas/IdeaCard";
 import { categoryColor } from "@/lib/categories";
+import { ideaConvictionScore } from "@/lib/ideaQuality";
 import type { GeneratedIdea, NewsCategory } from "@/lib/types";
 
-type SortKey = "newest" | "novelty" | "signal";
+type SortKey = "conviction" | "newest" | "signal" | "novelty";
 
 const SORTS: { key: SortKey; label: string }[] = [
+  { key: "conviction", label: "Top conviction" },
   { key: "newest", label: "Newest" },
-  { key: "novelty", label: "Most novel" },
   { key: "signal", label: "Strongest signal" },
+  { key: "novelty", label: "Most novel" },
 ];
 
 export function IdeaExplorer({
@@ -30,7 +32,7 @@ export function IdeaExplorer({
   const [filteredTotal, setFilteredTotal] = useState<number>(total);
   const [loadingMore, setLoadingMore] = useState(false);
   const [active, setActive] = useState<string>("All");
-  const [sort, setSort] = useState<SortKey>("newest");
+  const [sort, setSort] = useState<SortKey>("conviction");
   const [sparking, setSparking] = useState(false);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -95,7 +97,12 @@ export function IdeaExplorer({
   const visible = useMemo(() => {
     const filtered = active === "All" ? board : board.filter((i) => i.categories[0] === active);
     const sorted = [...filtered];
-    if (sort === "novelty") sorted.sort((a, b) => b.novelty - a.novelty);
+    if (sort === "conviction") {
+      sorted.sort((a, b) => {
+        const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+        return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+      });
+    } else if (sort === "novelty") sorted.sort((a, b) => b.novelty - a.novelty);
     else if (sort === "signal") sorted.sort((a, b) => b.marketSignal - a.marketSignal);
     else sorted.sort((a, b) => b.generatedAt - a.generatedAt);
     return sorted;

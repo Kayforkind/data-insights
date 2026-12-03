@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { JsonLd } from "@/components/JsonLd";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
+import { readAdSenseConfig } from "@/lib/adsense";
 import { absUrl, siteUrl } from "@/lib/siteUrl";
 import { navRooms } from "@/lib/navRooms";
 
@@ -86,7 +87,8 @@ export default async function RootLayout({
   // there. After LAUNCH_MODE=1, "/" is the atrium and the tabs return.
   const launched = process.env.LAUNCH_MODE === "1";
   // Which rooms exist right now (the Hall of Fame is gated on dossiers).
-  const { showInspiration } = await navRooms();
+  const [{ showInspiration }, adSense] = await Promise.all([navRooms(), readAdSenseConfig()]);
+  const loadAdSense = adSense.enabled && Boolean(adSense.clientId);
   return (
     <html
       lang="en"
@@ -95,6 +97,16 @@ export default async function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        {loadAdSense ? (
+          <>
+            <meta name="google-adsense-account" content={adSense.clientId} />
+            <script
+              async
+              src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adSense.clientId)}`}
+              crossOrigin="anonymous"
+            />
+          </>
+        ) : null}
         <JsonLd
           data={[
             {

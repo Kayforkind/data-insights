@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
+import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
+import { readAdSenseConfig } from "@/lib/adsense";
+import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { readIdeas } from "@/lib/ideaStore";
 import type { NewsCategory } from "@/lib/types";
 
@@ -42,7 +45,12 @@ const STEPS = [
 const FIRST_PAGE = 24;
 
 export default async function IdeasPage() {
-  const ideas = await readIdeas();
+  const [ideas, adSense] = await Promise.all([readIdeas(), readAdSenseConfig()]);
+
+  const topConvictionIdeas = [...ideas].sort((a, b) => {
+    const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+    return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+  });
 
   const storiesCovered = new Set(ideas.map((i) => i.storyId)).size;
   const categoriesTouched = new Set(ideas.map((i) => i.categories[0]).filter(Boolean)).size;
@@ -115,12 +123,20 @@ export default async function IdeasPage() {
 
       {/* Explorer */}
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+        {adSense.enabled && adSense.clientId && adSense.slots.inFeed ? (
+          <GoogleAdSlot
+            clientId={adSense.clientId}
+            slotId={adSense.slots.inFeed}
+            format="auto"
+            className="mb-8 mt-0"
+          />
+        ) : null}
         <div className="mb-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
           <span className="h-px w-8 bg-gold" />
-          The idea board — {ideas.length} sparked
+          The idea board — {ideas.length} sparked · ranked by conviction
         </div>
         <IdeaExplorer
-          ideas={ideas.slice(0, FIRST_PAGE)}
+          ideas={topConvictionIdeas.slice(0, FIRST_PAGE)}
           total={ideas.length}
           categoryCounts={categoryCounts}
         />

@@ -8,7 +8,9 @@ import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
 import { archiveCount } from "@/lib/storyArchive";
 import { readIndexLedger } from "@/lib/instantIndex";
+import { formatAdsTxt, readAdSenseConfig } from "@/lib/adsense";
 import { InstantIndexPanel } from "@/components/admin/InstantIndexPanel";
+import { AdSensePanel } from "@/components/admin/AdSensePanel";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,13 +24,15 @@ export const metadata: Metadata = {
 export default async function AdminHubPage() {
   if (!(await isAdminSession())) return <AdminGate />;
 
-  const [subscribers, launches, contacts, storiesTotal, indexLedger] = await Promise.all([
-    readSubscribers(),
-    readAllLaunchesAdmin(),
-    readContactMessages(),
-    archiveCount(),
-    readIndexLedger(),
-  ]);
+  const [subscribers, launches, contacts, storiesTotal, indexLedger, adSenseConfig] =
+    await Promise.all([
+      readSubscribers(),
+      readAllLaunchesAdmin(),
+      readContactMessages(),
+      archiveCount(),
+      readIndexLedger(),
+      readAdSenseConfig(),
+    ]);
 
   const rooms = [
     {
@@ -117,6 +121,7 @@ export default async function AdminHubPage() {
           ))}
         </div>
         <InstantIndexPanel initial={indexLedger} />
+        <AdSensePanel initial={adSenseConfig} initialAdsTxt={formatAdsTxt(adSenseConfig)} />
         <div className="mt-8 flex flex-wrap gap-3 text-xs text-muted">
           <Link href="/agents" className="underline decoration-gold/50 underline-offset-4 hover:text-gold">
             The Engine Room (/agents) →

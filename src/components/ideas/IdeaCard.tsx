@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { categoryColor } from "@/lib/categories";
+import { ideaConvictionScore } from "@/lib/ideaQuality";
 import type { GeneratedIdea } from "@/lib/types";
 import { PostedDate } from "@/components/PostedDate";
 
@@ -7,7 +8,7 @@ function Meter({ label, value }: { label: string; value: number }) {
   return (
     <span className="inline-flex items-center gap-1.5" title={`${label}: ${value}/100`}>
       <span className="text-[9.5px] uppercase tracking-[0.12em] text-muted">{label}</span>
-      <span className="h-1 w-10 overflow-hidden rounded-full bg-surface-3">
+      <span className="h-1 w-9 overflow-hidden rounded-full bg-surface-3">
         <span
           className="block h-full rounded-full bg-gradient-to-r from-indigo to-gold"
           style={{ width: `${value}%` }}
@@ -21,31 +22,57 @@ function Meter({ label, value }: { label: string; value: number }) {
 export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
   const primary = idea.categories[0];
   const color = primary ? categoryColor(primary) : "#758093";
+  const isAiBrief = idea.model !== "deterministic";
+  const conviction = ideaConvictionScore(idea);
+  const cleanMvp = idea.approach
+    ? idea.approach
+        .replace(/^(?:mvp\s*:\s*|mvp\s+is\s+)/i, (m) => (m.toLowerCase().includes("is") ? "A " : ""))
+        .replace(/^A a\s+/i, "A ")
+        .replace(/^A an\s+/i, "An ")
+    : null;
 
   return (
     <article className="paper-card paper-card-hover flex h-full flex-col p-5">
-      {/* Chips + meters */}
+      {/* Chips + conviction & meters */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {primary ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {primary ? (
+            <span
+              className="inline-flex items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white"
+              style={{ background: color }}
+            >
+              {primary}
+            </span>
+          ) : null}
           <span
-            className="inline-flex items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white"
-            style={{ background: color }}
+            className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.1em] ${
+              isAiBrief
+                ? "border-gold/45 bg-gold/10 text-gold"
+                : "border-rule bg-surface-2 text-muted"
+            }`}
           >
-            {primary}
+            {isAiBrief ? "✦ AI Venture Brief" : "◆ Structured Blueprint"}
           </span>
-        ) : (
-          <span />
-        )}
-        <span className="flex items-center gap-3">
-          <Meter label="Novelty" value={idea.novelty} />
-          <Meter label="Build" value={idea.feasibility} />
+        </div>
+        <span
+          className="rounded-sm border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-600 dark:text-emerald-300 tnum"
+          title="Composite conviction score (market signal, feasibility, novelty, synthesis depth)"
+        >
+          Conviction {conviction}
         </span>
       </div>
 
-      {/* Title */}
-      <h3 className="mt-3 font-serif-display text-xl font-semibold leading-snug text-ink">
-        {idea.title}
-      </h3>
+      {/* Title + format pill */}
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-serif-display text-xl font-semibold leading-snug text-ink">
+          {idea.title}
+        </h3>
+        {idea.format ? (
+          <span className="rounded-full border border-rule bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
+            {idea.format}
+          </span>
+        ) : null}
+      </div>
 
       {/* Problem — always the lead */}
       <div className="mt-3 rounded-sm border-l-2 bg-surface-2/60 px-3 py-2.5" style={{ borderColor: color }}>
@@ -73,11 +100,39 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
       {/* High-level description */}
       <p className="mt-3 flex-1 text-[13px] leading-6 text-ink-soft">{idea.description}</p>
 
+      {/* Execution Snapshot — Buyer ICP, 2-Week MVP Wedge, Why Now */}
+      <div className="mt-3.5 space-y-2 rounded-sm border border-rule bg-surface-2/50 p-3 text-[12px] leading-5">
+        {idea.audience ? (
+          <p className="text-ink-soft">
+            <span className="font-semibold uppercase tracking-[0.08em] text-gold">
+              Target Buyer:{" "}
+            </span>
+            {idea.audience}
+          </p>
+        ) : null}
+        {cleanMvp ? (
+          <p className="text-ink-soft">
+            <span className="font-semibold uppercase tracking-[0.08em] text-ink">
+              2-Week MVP Wedge:{" "}
+            </span>
+            {cleanMvp}
+          </p>
+        ) : null}
+        {idea.whyNow ? (
+          <p className="text-muted">
+            <span className="font-semibold uppercase tracking-[0.08em] text-ink-soft">
+              Why Now:{" "}
+            </span>
+            {idea.whyNow}
+          </p>
+        ) : null}
+      </div>
+
       {/* Validation plan — how to test this before building it */}
       {idea.validation ? (
         <details className="mt-3 rounded-sm border border-indigo/40 bg-indigo/[0.05] px-3 py-2.5">
-          <summary className="cursor-pointer list-none text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo">
-            <span aria-hidden>⚗ </span>How to validate this first
+          <summary className="cursor-pointer list-none text-[10.5px] font-semibold uppercase tracking-[0.15em] text-indigo">
+            <span aria-hidden>⚗ </span>7-Day Validation &amp; Smoke Test ▾
           </summary>
           <div className="mt-2 space-y-2 text-[12.5px] leading-5 text-ink">
             <p>
@@ -109,34 +164,17 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
         </details>
       ) : null}
 
-      {/* Meta rows */}
-      <div className="mt-4 space-y-1.5 border-t border-rule pt-3 text-[11.5px] leading-5 text-muted">
-        {idea.audience ? (
-          <p>
-            <span className="font-semibold text-ink-soft">For: </span>
-            {idea.audience}
-          </p>
-        ) : null}
-        {idea.whyNow ? (
-          <p>
-            <span className="font-semibold text-ink-soft">Why now: </span>
-            {idea.whyNow}
-          </p>
-        ) : null}
-        {idea.approach ? (
-          <p>
-            <span className="font-semibold text-ink-soft">MVP: </span>
-            {idea.approach.replace(/^(?:mvp\s*:\s*|mvp\s+is\s+)/i, (m) =>
-              m.toLowerCase().includes("is") ? "A " : "",
-            ).replace(/^A a\s+/i, "A ").replace(/^A an\s+/i, "An ")}
-          </p>
-        ) : null}
-      </div>
-
       {/* Footer */}
-      <div className="mt-3 flex items-center justify-between text-[10px] uppercase tracking-[0.12em] text-muted">
-        <span>Market signal · {idea.marketSignal}/100</span>
-        <PostedDate at={idea.generatedAt} className="normal-case tracking-normal" />
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-[10px] uppercase tracking-[0.12em] text-muted">
+        <span className="flex items-center gap-3">
+          <Meter label="Novelty" value={idea.novelty} />
+          <Meter label="Build" value={idea.feasibility} />
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="tnum">Signal {idea.marketSignal}/100</span>
+          <span>·</span>
+          <PostedDate at={idea.generatedAt} className="normal-case tracking-normal" />
+        </span>
       </div>
     </article>
   );

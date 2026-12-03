@@ -1,0 +1,372 @@
+import { primaryCategory } from "./categories";
+import { distillStoryBrief } from "./storyBrief";
+import type { GeneratedIdea, NewsCategory, ReportEvent } from "./types";
+
+/** Stable, filesystem-safe idea id: inspiration story + idea title. */
+export function ideaIdFor(storyId: string, title: string): string {
+  const key = `${storyId}::${title.toLowerCase().replace(/\s+/g, " ").trim()}`;
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) {
+    h = ((h << 5) + h + key.charCodeAt(i)) | 0;
+  }
+  return `idea-${Math.abs(h).toString(36).padStart(8, "0")}`;
+}
+
+/**
+ * Founder-grade quality gate, fallback synthesis, and conviction ranking for
+ * the /ideas venture board.
+ *
+ * Guarantees:
+ * - Zero robotic `"Productize: <truncated headline>"` stubs or mid-word cuts.
+ * - Zero watch-signals (e.g. "SEC filing of the $3B round...") mislabeled as an MVP.
+ * - Every idea carries a paying buyer ICP (`audience`), a buildable 2-week MVP
+ *   wedge (`approach`), a `whyNow` catalyst, and a falsifiable 7-day smoke test.
+ * - Multi-model LLM venture briefs rank ahead of deterministic templates via
+ *   `ideaConvictionScore`.
+ */
+
+interface VentureArchetype {
+  pattern: RegExp;
+  productLabel: string;
+  format: string;
+  buyerIcp: string;
+  mvpWedge: string;
+  firstExperiment: string;
+  successMetric: string;
+  weekOne: [string, string, string];
+  costEstimate: string;
+}
+
+const ARCHETYPES: readonly VentureArchetype[] = [
+  {
+    pattern: /\b(quantum|pqc|cryptograph|encrypt|rsa|ecc|tls|ssl|cert|zero-trust)\b/i,
+    productLabel: "PQC Readiness & Crypto Exposure Scanner",
+    format: "CLI + DevSecOps SaaS",
+    buyerIcp: "CISOs, platform security leads, and DevSecOps teams at regulated SaaS & fintech firms",
+    mvpWedge:
+      "Ship a zero-config GitHub Action + TLS endpoint scanner that inventories RSA/ECC certificates, JWT signers, and legacy libraries, outputting a prioritized NIST ML-KEM/ML-DSA migration checklist.",
+    firstExperiment:
+      "Publish a free CLI audit tool on GitHub + HN that scans public endpoints and repos for quantum-vulnerable primitives, with a waitlist for automated compliance reports.",
+    successMetric: "25+ security engineers run the CLI audit and 10+ request the CI/compliance dashboard within 7 days",
+    weekOne: [
+      "Build a single-binary scanner checking TLS cipher suites and package.json/go.mod crypto deps",
+      "Run it on 30 open-source repos and publish a clear benchmark migration report",
+      "Collect design-partner calls from 10 security engineers via the CLI report footer",
+    ],
+    costEstimate: "Weekend prototype · <$50 hosting",
+  },
+  {
+    pattern: /\b(codesys|plc|scada|ics|cve|exploit|malware|pypi|supply chain|vulnerability|breach|rce|ransomware|hack|token|mcp server)\b/i,
+    productLabel: "Exploit-Window Mitigation & Supply-Chain Guard",
+    format: "Security CLI + CI Gate",
+    buyerIcp: "AppSec engineers, DevOps leads, and IT/OT security teams managing third-party dependencies or runtime plugins",
+    mvpWedge:
+      "Build an automated mitigation verifier that inspects runtime configs, MCP/package manifests, and firewall rules to prove active exploit paths are blocked before vendor patches land.",
+    firstExperiment:
+      "Release a focused rule-pack checking the newly disclosed exploit pattern and invite 15 security leads to run a 2-minute dry-run check.",
+    successMetric: "15+ verified rule-pack installs and 5+ teams asking for continuous CI/CD monitoring",
+    weekOne: [
+      "Encode deterministic checks for the top exposed runtime/package signatures",
+      "Ship a clean SARIF/JSON report output compatible with GitHub Security Alerts",
+      "Interview 10 AppSec leads on their current patch-delay blind spots",
+    ],
+    costEstimate: "2–3 days · $0 infrastructure",
+  },
+  {
+    pattern: /\b(agent|devin|llm|openai|anthropic|claude|cursor|model|inference|gpu|nvidia|token|valuation|ai)\b/i,
+    productLabel: "AI Spend, Eval & Agent Guardrail Suite",
+    format: "Developer SaaS + Proxy SDK",
+    buyerIcp: "VP Engineering, AI platform teams, and FinOps leads running production coding or workflow agents",
+    mvpWedge:
+      "Wrap agent API calls in a lightweight drop-in proxy that tracks per-task token burn, flags runaway loops, and scores output regressions against golden fixtures before merge.",
+    firstExperiment:
+      "Put up a 1-page interactive cost-audit calculator + open-source proxy middleware and share it in founder/engineering communities.",
+    successMetric: "20+ engineering teams connect a test workflow and 8+ commit to a $99–$299/mo beta",
+    weekOne: [
+      "Build a 1-line OpenAI/Anthropic-compatible local proxy logging per-task cost and latency",
+      "Generate a shareable weekly waste report highlighting redundant retries and model over-provisioning",
+      "Walk 10 engineering managers through their real token logs to validate pricing tiers",
+    ],
+    costEstimate: "Weekend build · <$30 cloud credits",
+  },
+  {
+    pattern: /\b(fda|trial|clinical|biotech|pharma|medicaid|health|drug|therap|gene|protein|patient)\b/i,
+    productLabel: "Clinical & Regulatory Signal Tracker",
+    format: "Vertical B2B Intelligence SaaS",
+    buyerIcp: "Biotech business-development leads, clinical operations managers, and healthcare compliance teams",
+    mvpWedge:
+      "Aggregate ClinicalTrials.gov revisions, FDA docket updates, and payer contract changes into structured weekly risk alerts tailored to specific therapeutic pipelines.",
+    firstExperiment:
+      "Send a curated 1-page competitive trial & payer-change dossier to 25 biotech BD leads and track paid pilot replies.",
+    successMetric: "8+ positive replies and 3+ paid pilot commitments ($199/mo) inside 10 days",
+    weekOne: [
+      "Scrape and normalize the 3 primary public regulatory/trial feeds for one narrow therapeutic area",
+      "Generate clean diff briefs showing protocol amendments and comparator delays",
+      "Email 25 targeted BD directors with a free sample brief on their exact therapeutic indication",
+    ],
+    costEstimate: "3–5 days · <$50 data/hosting",
+  },
+  {
+    pattern: /\b(bitcoin|crypto|stablecoin|defi|wallet|custody|ethereum|solana|coinbase|exchange|blockchain)\b/i,
+    productLabel: "Treasury & Protocol Risk Sentinel",
+    format: "Monitoring API + Alert Dashboard",
+    buyerIcp: "Crypto treasury operators, fintech compliance officers, and institutional custody teams",
+    mvpWedge:
+      "Monitor on-chain whale movements, cryptographic advisory triggers, and exchange liquidity depth to emit automated circuit-breaker alerts to Slack/PagerDuty before drawdowns compound.",
+    firstExperiment:
+      "Offer a free real-time Slack alert bot tracking dormant-wallet moves and protocol security advisories for 15 treasury managers.",
+    successMetric: "12+ active Slack workspaces installed and 4+ teams willing to pay $149/mo for custom thresholds",
+    weekOne: [
+      "Connect public mempool/chain webhooks with automated anomaly thresholds",
+      "Bundle regulatory/security advisories directly alongside wallet-flow alerts",
+      "Onboard 10 treasury or DeFi risk leads for a 7-day live alert trial",
+    ],
+    costEstimate: "Weekend MVP · <$40 RPC credits",
+  },
+  {
+    pattern: /\b(grid|energy|power|solar|battery|data center|climate|carbon|ev|nuclear|fusion|space|satellite|robot)\b/i,
+    productLabel: "Site-Power & Hardware Supply-Chain Radar",
+    format: "Vertical Workflow SaaS",
+    buyerIcp: "Infrastructure developers, hardware ops leads, and energy/compute site-selection teams",
+    mvpWedge:
+      "Map regional grid interconnection queues, permitting freezes, and hardware lead-time bottlenecks into a searchable go/no-go site & supplier scorecard.",
+    firstExperiment:
+      "Publish a free interactive regional interconnection/lead-time sheet for one bottlenecked market and gate custom project exports.",
+    successMetric: "20+ project developers download the scorecard and 5+ request custom region monitoring",
+    weekOne: [
+      "Compile public grid-operator/permitting queue filings for 3 high-demand regions",
+      "Build a filterable map/table highlighting wait times and co-located renewable requirements",
+      "Share with 15 energy/data-center project managers and offer bespoke alerts",
+    ],
+    costEstimate: "4–5 days · <$50 hosting",
+  },
+];
+
+const DEFAULT_ARCHETYPE: VentureArchetype = {
+  pattern: /.*/,
+  productLabel: "Workflow Automation & Market Wedge Tool",
+  format: "Focused Micro-SaaS",
+  buyerIcp: "Product operators, engineering managers, and SMB founders affected by this market shift",
+  mvpWedge:
+    "Build a single-purpose, self-serve workflow utility that automates the highest-friction manual step created by this shift, priced transparently at $29–$99/mo.",
+  firstExperiment:
+    "Launch a sharp one-page interactive demo solving the single core pain point and collect 15 targeted buyer sign-ups.",
+  successMetric: "15+ qualified buyer sign-ups and 5+ customer discovery calls booked in 7 days",
+  weekOne: [
+    "Draft a crisp 1-screen problem/solution demo anchored on the exact operational bottleneck",
+    "Distribute directly in 3 niche practitioner forums where the buyer already complains about this gap",
+    "Convert the first 5 engaged users into paid early-access testers",
+  ],
+  costEstimate: "Weekend build · <$25 domain/hosting",
+};
+
+const PASSIVE_WATCH_RE =
+  /\b(sec filing|expected within|senate hearing|congressional testimony|next earnings|watch whether|announced that|public disclosure)\b/i;
+
+function pickArchetype(text: string, categories: readonly string[] = []): VentureArchetype {
+  const combined = `${text} ${categories.join(" ")}`;
+  for (const arch of ARCHETYPES) {
+    if (arch.pattern.test(combined)) return arch;
+  }
+  return DEFAULT_ARCHETYPE;
+}
+
+/** Word-boundary trim so titles and sentences never break mid-word ("just 3 mo"). */
+export function trimAtWordBoundary(raw: string, maxLen: number): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(" ");
+  if (lastSpace >= Math.floor(maxLen * 0.55)) {
+    return slice.slice(0, lastSpace).replace(/[,:;—–-]+$/, "").trim();
+  }
+  return slice.replace(/[,:;—–-]+$/, "").trim();
+}
+
+function extractSubjectFocus(storyTitle: string): string {
+  const cleaned = storyTitle
+    .replace(/^(?:show hn|ask hn|launch hn|stat\+|exclusive|breaking|live updates|watch|opinion)\s*[:—–-]\s*/i, "")
+    .replace(/[‘’'"]/g, "")
+    .trim();
+  const stop = new Set([
+    "the", "and", "for", "with", "that", "this", "from", "into", "over", "after",
+    "just", "more", "than", "about", "what", "when", "where", "how", "why", "will",
+    "says", "said", "gets", "makes", "lets", "shows", "showed", "reaches", "hits",
+    "new", "first", "big", "top", "its", "are", "was", "has", "have", "not", "can",
+  ]);
+  const tokens = cleaned
+    .split(/[^A-Za-z0-9.+$%-]+/)
+    .filter((t) => t.length >= 2 && !stop.has(t.toLowerCase()));
+  if (tokens.length === 0) return "";
+  return trimAtWordBoundary(tokens.slice(0, 3).join(" "), 24);
+}
+
+/** Detect legacy/weak deterministic stub ideas that need structural upgrade. */
+export function isStubIdea(idea: GeneratedIdea): boolean {
+  if (!idea) return true;
+  if (idea.model === "deterministic") return true;
+  if (/^productize\s*:/i.test(idea.title.trim())) return true;
+  if (
+    idea.approach &&
+    PASSIVE_WATCH_RE.test(idea.approach) &&
+    idea.novelty <= 50
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Upgrade any deterministic or truncated idea record into a sharp, buildable
+ * Venture Blueprint without mutating high-quality LLM-authored ideas.
+ */
+export function upgradeIdeaQuality(idea: GeneratedIdea): GeneratedIdea {
+  if (!isStubIdea(idea)) {
+    const cleanTitle = trimAtWordBoundary(idea.title, 78);
+    const whyNow =
+      idea.whyNow?.trim() ||
+      `Triggered by live momentum around "${trimAtWordBoundary(idea.storyTitle, 72)}".`;
+    return cleanTitle === idea.title && whyNow === idea.whyNow
+      ? idea
+      : { ...idea, title: cleanTitle, whyNow };
+  }
+
+  const arch = pickArchetype(
+    `${idea.storyTitle} ${idea.problem} ${idea.description} ${idea.topics.join(" ")}`,
+    idea.categories,
+  );
+  const focus = extractSubjectFocus(idea.storyTitle);
+  const title = focus
+    ? trimAtWordBoundary(`${arch.productLabel} for ${focus}`, 72)
+    : arch.productLabel;
+
+  const cleanProblem =
+    idea.problem && idea.problem.length >= 45 && !/^this idea/i.test(idea.problem)
+      ? trimAtWordBoundary(idea.problem, 420)
+      : `Teams exposed to "${trimAtWordBoundary(idea.storyTitle, 76)}" lack a fast, self-serve way to audit exposure and act before incumbents bundle or raise switching costs.`;
+
+  const cleanInspiration =
+    idea.inspiration && idea.inspiration.length >= 20
+      ? trimAtWordBoundary(idea.inspiration.replace(/^sparked by:\s*/i, ""), 260)
+      : `Direct operational bottleneck surfaced by "${trimAtWordBoundary(idea.storyTitle, 80)}".`;
+
+  const cleanDescription =
+    idea.description &&
+    idea.description.length >= 70 &&
+    !/^a tool built around/i.test(idea.description)
+      ? `${trimAtWordBoundary(idea.description, 300)} Built as a focused ${arch.format.toLowerCase()}, it turns this shift into a repeatable workflow for ${arch.buyerIcp.toLowerCase()}.`
+      : `A focused ${arch.format.toLowerCase()} designed for ${arch.buyerIcp.toLowerCase()}. ${arch.mvpWedge}`;
+
+  const existingApproachOk =
+    idea.approach &&
+    idea.approach.length >= 35 &&
+    !PASSIVE_WATCH_RE.test(idea.approach);
+
+  const existingAudienceOk =
+    idea.audience &&
+    idea.audience.length >= 18 &&
+    !idea.storyTitle.toLowerCase().includes(idea.audience.toLowerCase().trim());
+
+  const existingExpOk =
+    idea.validation?.firstExperiment &&
+    idea.validation.firstExperiment.length >= 35 &&
+    !PASSIVE_WATCH_RE.test(idea.validation.firstExperiment) &&
+    !/^post a one-screen description/i.test(idea.validation.firstExperiment);
+
+  return {
+    ...idea,
+    title,
+    format: idea.format || arch.format,
+    problem: cleanProblem,
+    inspiration: cleanInspiration,
+    description: trimAtWordBoundary(cleanDescription, 620),
+    approach: existingApproachOk ? idea.approach : arch.mvpWedge,
+    audience: existingAudienceOk ? idea.audience : arch.buyerIcp,
+    whyNow:
+      idea.whyNow?.trim() ||
+      `Immediate 90-day catalyst: "${trimAtWordBoundary(idea.storyTitle, 78)}" is forcing teams to evaluate tooling and risk controls now.`,
+    validation: {
+      hypothesis: `At least 10 ${arch.buyerIcp.split(",")[0].toLowerCase()} will run a self-serve diagnostic for this shift within 7 days.`,
+      firstExperiment: existingExpOk
+        ? idea.validation!.firstExperiment
+        : arch.firstExperiment,
+      successMetric: arch.successMetric,
+      weekOne: [...arch.weekOne],
+      costEstimate: arch.costEstimate,
+    },
+    novelty: Math.max(idea.novelty, 58),
+    feasibility: Math.max(idea.feasibility, 68),
+  };
+}
+
+/**
+ * High-craft deterministic fallback used ONLY when all LLM providers fail.
+ * Uses `buildStoryBrief` + domain venture archetypes so it never creates weak
+ * `"Productize: ..."` stubs.
+ */
+export function buildDeterministicVentureIdea(story: ReportEvent): GeneratedIdea {
+  const brief = distillStoryBrief(story);
+  const desk = primaryCategory(story.categories);
+  const arch = pickArchetype(
+    `${story.title} ${brief.storySummary} ${brief.riskSummary} ${brief.opportunitySummary} ${story.topics.join(" ")}`,
+    story.categories,
+  );
+  const focus = extractSubjectFocus(story.title);
+  const title = focus
+    ? trimAtWordBoundary(`${arch.productLabel} for ${focus}`, 72)
+    : arch.productLabel;
+
+  return {
+    id: ideaIdFor(story.id, title),
+    storyId: story.id,
+    storyTitle: story.title,
+    storyUrl: story.url,
+    title,
+    format: arch.format,
+    problem: trimAtWordBoundary(brief.riskSummary || brief.whyItMatters, 420),
+    inspiration: trimAtWordBoundary(
+      brief.keyFacts[0] || brief.opportunitySummary || brief.storySummary,
+      260,
+    ),
+    description: trimAtWordBoundary(
+      `${brief.opportunitySummary} Packaged as a ${arch.format.toLowerCase()}, it gives ${arch.buyerIcp.toLowerCase()} a fast wedge without multi-quarter enterprise integration.`,
+      620,
+    ),
+    approach: trimAtWordBoundary(brief.builderMove || arch.mvpWedge, 380),
+    audience: arch.buyerIcp,
+    whyNow: trimAtWordBoundary(
+      `${desk} inflection: ${story.title} creates an immediate 90-day adoption and compliance window.`,
+      240,
+    ),
+    validation: {
+      hypothesis: `At least 10 ${arch.buyerIcp.split(",")[0].toLowerCase()} will test a focused diagnostic around this shift within 7 days.`,
+      firstExperiment: arch.firstExperiment,
+      successMetric: arch.successMetric,
+      weekOne: [...arch.weekOne],
+      costEstimate: arch.costEstimate,
+    },
+    categories: (story.categories ?? []) as NewsCategory[],
+    topics: story.topics,
+    novelty: 60,
+    feasibility: 72,
+    marketSignal: story.enrichment?.impactScore ?? 65,
+    model: "deterministic",
+    generatedAt: Date.now(),
+  };
+}
+
+/**
+ * Composite 1–99 founder conviction score.
+ * Ranks substantive LLM venture briefs above fallback blueprints while rewarding
+ * strong market signal, build feasibility, novelty, and freshness.
+ */
+export function ideaConvictionScore(idea: GeneratedIdea, now = Date.now()): number {
+  const base =
+    idea.marketSignal * 0.35 + idea.feasibility * 0.25 + idea.novelty * 0.2;
+  const isLlm =
+    idea.model !== "deterministic" && !/^productize\s*:/i.test(idea.title);
+  const llmBonus = isLlm ? 15 : 0;
+  const ageMs = Math.max(0, now - (idea.generatedAt || 0));
+  const freshnessBonus = 5 * Math.max(0, 1 - ageMs / (7 * 86_400_000));
+  return Math.max(1, Math.min(99, Math.round(base + llmBonus + freshnessBonus)));
+}

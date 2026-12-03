@@ -1,6 +1,7 @@
 import type { GeneratedIdea, IdeaValidation, NewsCategory, ReportEvent } from "./types";
 import { chatJSON, ensureEnriched, HOUSE_VOICE } from "./enrich";
 import { fetchSocialPulse } from "./socialTrends";
+import { buildDeterministicVentureIdea } from "./ideaQuality";
 import {
   upsertIdeas,
   readIdeasForStory,
@@ -21,13 +22,14 @@ import { readArchiveStories, updateStorySocialPulse } from "./storyArchive";
 const SYSTEM_PROMPT = [
   "You are the idea engine of a founder intelligence platform — a blunt, experienced product mind.",
   HOUSE_VOICE,
-  "Given a news story and its assessment, invent 1-2 concrete, varied ideas that may be a game, software product, information-security product, service, hardware concept, or other small-team venture:",
-  "(1) solve a REAL, specific problem the story reveals or implies — lead with the problem, never with the technology;",
+  "Given a news story and its assessment (including its 90-day risk exposure and builder opportunity wedge), invent 1-2 concrete, varied ideas that may be a B2B micro-SaaS, developer tool, security CLI, vertical intelligence product, game, service, or small-team venture:",
+  "(1) solve a REAL, painful problem the story reveals or implies — lead with the problem, never with generic 'AI for X' filler;",
   "(2) are genuinely INSPIRED by a concrete detail of the story (name that detail);",
-  "(3) are buildable by a small team in months, not moonshots; choose the format that best solves the problem and make the format explicit in the title or description.",
-  "(4) include a concrete, cheap validation plan: how would a founder TEST the idea before building it?",
+  "(3) give a crisp, memorable product name (max 6 words — NEVER start with 'Productize:' or copy the headline);",
+  "(4) name the specific PAYING BUYER / ICP persona under 'audience' (never the news company itself), give a concrete 2-week MVP build + pricing/distribution wedge under 'approach', and state the exact 'whyNow' catalyst;",
+  "(5) include a concrete, cheap 7-day validation plan: how would a founder TEST demand before writing heavy code?",
   "Respond with ONLY compact JSON (no markdown fences):",
-  '{"ideas":[{"title":"short memorable name (max 6 words)","problem":"the specific pain this removes, 1-2 sentences","inspiration":"which detail of the story sparked this, 1 sentence","description":"2-3 sentences: what it is and how it works at a high level","approach":"what an MVP looks like / the first concrete step","audience":"who has this problem","whyNow":"why this is newly possible or urgent","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the number that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
+  '{"ideas":[{"title":"short memorable name (max 6 words)","format":"e.g. DevSecOps CLI + SaaS","problem":"the specific pain this removes, 1-2 sentences","inspiration":"which detail of the story sparked this, 1 sentence","description":"2-3 sentences: what it is and how it works at a high level","approach":"concrete 2-week MVP build spec and initial pricing or wedge","audience":"specific paying buyer persona (title + team)","whyNow":"exact regulatory, cost, or tech trigger making this urgent now","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the number that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
   "Never invent facts not present in or implied by the story. No generic ideas that ignore the story.",
   "If an audience pulse is provided (winning comments from Reddit/YouTube/Instagram), treat it as demand evidence: name the tension people are already voicing.",
 ].join(" ");
@@ -85,7 +87,7 @@ function passesIdeaGate(raw: RawIdea): boolean {
   const problem = asString(raw.problem, 600);
   const inspiration = asString(raw.inspiration, 400);
   const description = asString(raw.description, 900);
-  if (title.length < 3) return false;
+  if (title.length < 3 || /^productize\b/i.test(title)) return false;
   if (problem.length < 40) return false;
   if (inspiration.length < 20) return false;
   if (description.length < 80) return false;
@@ -130,6 +132,8 @@ function userPrompt(story: ReportEvent): string {
           `Assessment summary: ${e.summary}`,
           `Key points: ${e.keyPoints.join(" | ")}`,
           `Why it matters: ${e.significance}`,
+          e.riskAngle ? `90-day risk exposure: ${e.riskAngle}` : null,
+          e.opportunityAngle ? `Builder opportunity wedge: ${e.opportunityAngle}` : null,
           e.entities.length ? `Entities: ${e.entities.join(", ")}` : null,
           `Signals to watch: ${e.whatToWatch.join(" | ")}`,
           `Impact score: ${e.impactScore}/100 (${e.sentiment})`,
@@ -170,57 +174,6 @@ function buildIdea(
   };
 }
 
-/**
- * Deterministic fallback: assemble a grounded idea from the story's own
- * assessment fields, so the ideas surface keeps growing even when every
- * LLM provider fails.
- */
-function deterministicIdea(story: ReportEvent): GeneratedIdea {
-  const e = story.enrichment;
-  const problem =
-    e?.significance?.trim() ||
-    story.why ||
-    `${story.title} creates friction that nobody has productized yet.`;
-  const spark =
-    e?.keyPoints?.[0] ?? story.ideasWorthExploring[0] ?? story.whatToWatch[0] ?? story.summary;
-  const title = `Productize: ${
-    story.title.split(/[:—–-]/)[0].trim().slice(0, 42)
-  }`;
-  return {
-    id: ideaIdFor(story.id, title),
-    storyId: story.id,
-    storyTitle: story.title,
-    storyUrl: story.url,
-    title,
-    problem: problem.slice(0, 500),
-    inspiration: `Sparked by: ${spark.slice(0, 240)}`,
-    description:
-      e?.summary?.slice(0, 400) ??
-      story.summary.slice(0, 400) ??
-      "A tool built around the development in this story.",
-    approach: e?.whatToWatch?.[0]?.slice(0, 300) ?? undefined,
-    audience: story.who && story.who !== "Industry participant" ? story.who : undefined,
-    validation: {
-      hypothesis: `People with this problem will engage with a focused tool built around "${story.title.slice(0, 80)}"`,
-      firstExperiment: e?.whatToWatch?.[0]?.slice(0, 300) ?? "Post a one-screen description of the tool where the audience gathers and collect sign-ups",
-      successMetric: "At least 10 interested sign-ups or replies from the target audience",
-      weekOne: [
-        "Write the one-screen problem description",
-        "Share it with 20 people in the audience",
-        "Track replies and sign-ups",
-      ],
-      costEstimate: "A weekend, no budget",
-    },
-    categories: (story.categories ?? []) as NewsCategory[],
-    topics: story.topics,
-    novelty: 45,
-    feasibility: 55,
-    marketSignal: e?.impactScore ?? 50,
-    model: "deterministic",
-    generatedAt: Date.now(),
-  };
-}
-
 async function generateForStory(story: ReportEvent): Promise<GeneratedIdea[]> {
   const out = await chatJSON<{ ideas: RawIdea[] }>(SYSTEM_PROMPT, userPrompt(story), {
     maxTokens: 800,
@@ -239,7 +192,7 @@ async function generateForStory(story: ReportEvent): Promise<GeneratedIdea[]> {
       .map((r) => buildIdea(story, clampIdea(r as RawIdea), out.model));
     if (ideas.length > 0) return ideas;
   }
-  return [deterministicIdea(story)];
+  return [buildDeterministicVentureIdea(story)];
 }
 
 /**

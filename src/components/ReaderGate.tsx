@@ -11,9 +11,9 @@ const DEFAULT_GATE_AFTER_MS = 60_000;
 /** Only essential legal, contact, and admin routes stay exempt so footer links work and admins can sign in. */
 const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin"];
 
-/** Known search engine, AI search, and social link-preview crawlers are never gated (preserves 100% SEO/GEO indexing). */
+/** Known search engine, AI search, ad-compliance, and social link-preview crawlers are never gated (preserves 100% SEO/GEO & AdSense review). */
 const CRAWLER_UA_RE =
-  /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|exasearchbot|claudebot|gptbot|oai-searchbot|perplexitybot|epochal|reflectionbot|ahrefsbot|semrushbot|facebookexternalhit|twitterbot|slackbot|discordbot|whatsapp|linkedinbot|applebot/i;
+  /googlebot|mediapartners-google|adsbot-google|google-adwords|google-display-ads-bot|google-inspectiontool|googleother|bingbot|slurp|duckduckbot|baiduspider|yandexbot|exasearchbot|claudebot|gptbot|oai-searchbot|perplexitybot|epochal|reflectionbot|ahrefsbot|semrushbot|facebookexternalhit|twitterbot|slackbot|discordbot|whatsapp|linkedinbot|applebot/i;
 
 const DESK_TAGS = [
   "AI infrastructure",

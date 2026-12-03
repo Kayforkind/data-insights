@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { ideaCount, readIdeaPage, readIdeas } from "@/lib/ideaStore";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
   const rawLimit = Number(url.searchParams.get("limit"));
   const rawOffset = Number(url.searchParams.get("offset"));
   const category = url.searchParams.get("category")?.trim() || "";
+  const sortParam = url.searchParams.get("sort") === "newest" ? "newest" : "conviction";
   const limit = Number.isFinite(rawLimit)
     ? Math.max(1, Math.min(MAX_LIMIT, Math.round(rawLimit)))
     : DEFAULT_LIMIT;
@@ -20,6 +22,12 @@ export async function GET(req: Request) {
   if (category) {
     const all = await readIdeas();
     const filtered = all.filter((i) => i.categories[0] === category);
+    if (sortParam === "conviction") {
+      filtered.sort((a, b) => {
+        const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+        return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+      });
+    }
     return NextResponse.json({
       ideas: filtered.slice(offset, offset + limit),
       count: all.length,
@@ -27,9 +35,17 @@ export async function GET(req: Request) {
       limit,
       offset,
       category,
+      sort: sortParam,
     });
   }
 
-  const { ideas, total } = await readIdeaPage(limit, offset);
-  return NextResponse.json({ ideas, count: await ideaCount(), total, limit, offset });
+  const { ideas, total } = await readIdeaPage(limit, offset, sortParam);
+  return NextResponse.json({
+    ideas,
+    count: await ideaCount(),
+    total,
+    limit,
+    offset,
+    sort: sortParam,
+  });
 }

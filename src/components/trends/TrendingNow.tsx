@@ -1,10 +1,11 @@
 import { TrendCountdown } from "./Countdown";
-import { WireFront, type WireReadState } from "./WireFront";
+import { WireFront, type LeadFounderAction, type WireReadState } from "./WireFront";
 import { readTrendBoard, readTrendHistory, trendPerspectiveId, type TrendBoard } from "@/lib/trendPulseStore";
 import type { TrendGeo } from "@/lib/trendGeos";
 import { readPerspectivesFor } from "@/lib/perspectives";
 import { trendPerspectiveState } from "@/lib/trendPerspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import { isOffTopicTrend } from "@/lib/trendHygiene";
 import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 
@@ -48,6 +49,21 @@ export async function TrendingNow({
     readArchiveStories(),
   ]);
   const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
+  const storyById = new Map(stories.map((s) => [s.id, s]));
+
+  const leadItem = board?.items[0];
+  let leadAction: LeadFounderAction | null = null;
+  if (leadItem) {
+    const matchedStory = leadItem.storyIds.map((id) => storyById.get(id)).find(Boolean);
+    if (matchedStory) {
+      const brief = distillStoryBrief(matchedStory);
+      leadAction = {
+        risk: brief.riskSummary,
+        upside: brief.opportunitySummary,
+        move: brief.builderMove,
+      };
+    }
+  }
 
   // Deep-read states for the whole board in one store read (plan §10).
   const recordIds = board ? board.items.map((i) => trendPerspectiveId(i.key, geo)) : [];
@@ -114,6 +130,7 @@ export async function TrendingNow({
           stateOf={(key) => stateByKey.get(key)}
           geo={geo}
           storyTitleById={storyTitleById}
+          leadAction={leadAction}
         />
       </div>
 
