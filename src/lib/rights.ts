@@ -1,4 +1,11 @@
-import type { ContentBasis, DailyReport, ReportEvent, SocialPulse, SourceId } from "./types";
+import type {
+  ContentBasis,
+  DailyReport,
+  ReportEvent,
+  SocialPulse,
+  SourceId,
+  StoryEnrichment,
+} from "./types";
 import { classifyCategories } from "./categories";
 
 export type { ContentBasis };
@@ -110,22 +117,54 @@ export function contentBasisFor(
   return "rss-excerpt";
 }
 
-export function formatOurDek(input: {
-  sourceLabel: string;
-  topics: string[];
-  signals: string[];
-  basis: ContentBasis;
-}): string {
-  const topic = input.topics[0] ?? "Technology";
-  const sig = input.signals.slice(0, 2).join(", ");
-  const basisNote =
-    input.basis === "rss-excerpt"
-      ? "Feed teaser only; not the article."
-      : input.basis === "api-metadata"
-        ? "Public API metadata; not an article body."
-        : "Headline only; not an article body.";
-  return `Our take: ${topic}${sig ? ` — ${sig}` : ""}. From ${input.sourceLabel}. ${basisNote}`;
+/**
+ * Whether an assessment is a finding or a placeholder.
+ *
+ * The deterministic fallback exists so a caller always gets an object back,
+ * but its fields are not findings: the "summary" is the publisher's teaser,
+ * the "key points" are templated prompts, and "significance" is the
+ * classifier's `why` placeholder ("ai, ev signal(s) detected from…").
+ * Anything that prints analysis to a reader must ask this first, or it will
+ * present a placeholder as our own judgment.
+ *
+ * It lives here, beside the other "what may we actually print" rules, so the
+ * story page and the scout report cannot disagree about it — and so callers
+ * that cannot import the analysis engine (which needs the archive) still can.
+ */
+/**
+ * Meta-refusal / scraper-boilerplate phrases that indicate the model analyzed a
+ * cookie wall, navigation shell, or missing article rather than real reporting.
+ */
+export const BOILERPLATE_ASSESSMENT_RE =
+  /website code|navigation menus|cookie consent|html\/javascript boilerplate|input consists of html|article text is unavailable|provided text contains only|no article text|cannot summarize|insufficient text to|enable javascript|enable cookies|verify you are human/i;
+
+/** True when a stored or freshly returned enrichment describes scraped HTML/paywall failure. */
+export function isBoilerplateAssessment(
+  e: Partial<StoryEnrichment> | undefined | null,
+): boolean {
+  if (!e) return false;
+  const parts: string[] = [];
+  if (typeof e.summary === "string") parts.push(e.summary);
+  if (typeof e.significance === "string") parts.push(e.significance);
+  if (Array.isArray(e.keyPoints)) {
+    for (const kp of e.keyPoints) {
+      if (typeof kp === "string") parts.push(kp);
+    }
+  }
+  return parts.some((line) => BOILERPLATE_ASSESSMENT_RE.test(line));
 }
+
+export function isRealAssessment(e: StoryEnrichment | undefined | null): boolean {
+  return Boolean(e && e.model && e.model !== "deterministic" && !isBoilerplateAssessment(e));
+}
+
+// The dek builder used to live here and produced
+// `Our take: {topic} — {tags}. From {source}. Headline only; not an article
+// body.` — which then became the meta description and the social card, so we
+// advertised the absence of the article and claimed a judgment we had not
+// made. It now lives in `metaCopy.signalDek`, which cannot write a disclaimer
+// into reader-facing copy. The honest version of that sentence is a badge next
+// to the story, not the sentence we choose to represent it.
 
 export function assertNoFullText(report: DailyReport): void {
   for (const event of report.events) {

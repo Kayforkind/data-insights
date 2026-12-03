@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { loadDailyReport } from "@/lib/report-server";
 import { ReadingProgress } from "@/components/report/ReadingProgress";
 import { DossierFolder } from "@/components/atrium/DossierFolder";
@@ -6,12 +7,31 @@ import { ReportCharts } from "@/components/report/ReportCharts";
 import { TopThemes } from "@/components/report/TopThemes";
 import { FocusTopics } from "@/components/report/FocusTopics";
 import { ImpactSections } from "@/components/report/ImpactSections";
-import { KeyQuestions } from "@/components/report/KeyQuestions";
+import { ScoutBrief } from "@/components/report/ScoutBrief";
 import { WireMovers } from "@/components/trends/WireMovers";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+/**
+ * The Scout Report is the product, so it gets its own title, description and
+ * canonical instead of inheriting the home page's — three rooms all claiming
+ * to be the front page is how a crawler decides none of them is.
+ */
+export const metadata: Metadata = {
+  title: "The Scout Report — what is moving for builders today",
+  description:
+    "Today's brief: the signals that matter within 90 days, the cross-source clusters behind them, and the noise we deliberately skipped.",
+  alternates: { canonical: "/report" },
+  openGraph: {
+    type: "article",
+    title: "The Scout Report",
+    description:
+      "The signals that matter within 90 days, the clusters behind them, and what we skipped.",
+    url: "/report",
+  },
+};
 
 export default async function ReportPage() {
   const report = await loadDailyReport();
@@ -75,11 +95,13 @@ export default async function ReportPage() {
           />
         </div>
       </section>
+      {/* The report answers its own three questions before it shows anything
+          else — an unanswered question list was the old version of this page. */}
+      <ScoutBrief report={report} />
       <ReportCharts report={report} />
       <TopThemes report={report} />
       <FocusTopics report={report} />
       <ImpactSections report={report} />
-      <KeyQuestions report={report} />
       {/* The Wire — top movers across the trend boards (Trends plan §12).
           Renders an honest "no movement" state pre-first-cycle. */}
       <WireMovers />

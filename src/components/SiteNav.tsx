@@ -1,8 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { RefreshButton } from "@/components/portal/RefreshButton";
+import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminNavBadge } from "@/components/admin/AdminNavBadge";
 
@@ -13,16 +13,19 @@ import { AdminNavBadge } from "@/components/admin/AdminNavBadge";
  * its lamp lit — gold text over a small brass lamp dot — and carries
  * aria-current so assistive tech agrees with the eye. Each link's tooltip
  * names the room, so the directory quietly teaches the building's map.
+ *
+ * `showInspiration` comes from the server (SiteNavServer): the Hall of Fame is
+ * a room only once it holds dossiers.
  */
-export function SiteNav() {
+export function SiteNav({ showInspiration = false }: { showInspiration?: boolean }) {
   return (
     <nav className="sticky top-0 z-50 border-b border-white/10 bg-navy-deep/95 text-white backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-        <Link href="/" className="group flex items-center gap-3">
-          <span className="flex h-8 w-8 items-center justify-center border border-gold/70 text-sm font-semibold text-gold transition group-hover:bg-gold group-hover:text-navy-deep">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 py-3.5 sm:px-8 sm:py-4">
+        <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-gold/70 text-sm font-semibold text-gold transition group-hover:bg-gold group-hover:text-navy-deep">
             NI
           </span>
-          <span className="font-serif-display text-xl font-semibold tracking-tight">
+          <span className="truncate font-serif-display text-lg font-semibold tracking-tight sm:text-xl">
             Navigators<span className="text-gold">Insights</span>
           </span>
         </Link>
@@ -32,32 +35,76 @@ export function SiteNav() {
           <NavLink href="/report" label="Daily" room="The Briefing Room" />
           <NavLink href="/weekly" label="Weekly" room="The Briefing Room" />
           <NavLink href="/ideas" label="Ideas" room="The Workshop" />
-          <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
+          {showInspiration ? (
+            <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
+          ) : null}
           <NavLink href="/search" label="Search" room="The Catalog" />
           <NavLink href="/command-center" label="Command" room="The Control Room" />
           <NavLink href="/history" label="History" room="The Archive" />
           <NavLink href="/atrium#desks" label="Desks" room="The Atrium" neverActive />
           <AdminNavBadge />
           <ThemeToggle />
-          <RefreshButton compact />
+          <ReloadRoomButton />
         </div>
         <div className="hidden items-center gap-2 sm:flex lg:hidden">
           <NavLink href="/" label="Home" room="The Atrium" />
           <NavLink href="/trends" label="Trends" room="The Observatory" />
           <NavLink href="/ideas" label="Ideas" room="The Workshop" />
-          <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
+          {showInspiration ? (
+            <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
+          ) : null}
           <NavLink href="/search" label="Search" room="The Catalog" />
           <AdminNavBadge />
           <ThemeToggle />
-          <RefreshButton compact />
+          <ReloadRoomButton />
         </div>
-        <div className="flex items-center gap-2 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2 sm:hidden">
           <AdminNavBadge />
           <ThemeToggle />
-          <RefreshButton compact />
+          <ReloadRoomButton compactMobile />
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Public view refresh: reloads server components cleanly without hitting admin POST /api/refresh. */
+function ReloadRoomButton({ compactMobile = false }: { compactMobile?: boolean }) {
+  const router = useRouter();
+  const [spinning, setSpinning] = useState(false);
+
+  const onReload = () => {
+    setSpinning(true);
+    router.refresh();
+    window.setTimeout(() => setSpinning(false), 500);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onReload}
+      title="Reload latest published data"
+      aria-label="Reload latest published data"
+      className="inline-flex items-center gap-1.5 rounded-sm border border-gold/50 px-2.5 py-1.5 text-xs font-medium text-gold transition hover:bg-gold hover:text-navy-deep"
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 16 16"
+        fill="none"
+        aria-hidden
+        className={`shrink-0 ${spinning ? "animate-spin" : ""}`}
+      >
+        <path
+          d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6M13.5 2.5v2.75H10.75"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {compactMobile ? null : <span>Reload</span>}
+    </button>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";

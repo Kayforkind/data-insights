@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { FollowButton } from "@/components/FollowButton";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { LiveTicker } from "@/components/LiveTicker";
 import { LaidOutStories } from "@/components/news/LaidOutStories";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { storiesFiledOnDesk } from "@/lib/archiveQuery";
 import { readLikes } from "@/lib/likes";
 import { NEWS_CATEGORIES } from "@/lib/categories";
 import {
@@ -33,7 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const category = categoryFromSlug(slug, ALL_IDS);
   if (!category) return { title: "Category not found — Navigators Insights" };
-  return { title: `${category} — Navigators Insights` };
+  return {
+    title: `${category} — Navigators Insights`,
+    description: `Every ${category} story on the desk, each one labelled with how much of the publisher's text we held while writing our own lines.`,
+    alternates: { canonical: `/category/${slug}` },
+  };
 }
 
 function orderPhotosFirst(events: ReportEvent[]): ReportEvent[] {
@@ -52,7 +57,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
   const theme = themeFor(category);
   const all = await readArchiveStories();
-  const stories = all.filter((s) => (s.categories ?? []).includes(category));
+  // Shared with the Atrium's desk tiles: membership, not lead desk. The two
+  // surfaces used different definitions and therefore disagreed about the
+  // same desk by six stories.
+  const stories = storiesFiledOnDesk(all, category);
   const events = orderPhotosFirst(stories.slice(0, 60));
   const likeCounts = await readLikes();
 

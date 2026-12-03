@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { LayoutSwitcher } from "@/components/layouts/LayoutSwitcher";
 import { loadLayoutExampleData } from "@/lib/layoutExamples";
 

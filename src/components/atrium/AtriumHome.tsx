@@ -5,9 +5,9 @@ import { readLikes } from "@/lib/likes";
 import { portalCard } from "@/lib/rights";
 import { NEWS_CATEGORIES, topNews } from "@/lib/categories";
 import { categorySlug } from "@/lib/themes";
-import { groupByPrimaryDesk } from "@/lib/archiveQuery";
+import { deskCounts } from "@/lib/archiveQuery";
 import { TOPIC_TAXONOMY } from "@/lib/sourceAssessments";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { DossierFolder } from "@/components/atrium/DossierFolder";
 import { BrassPlaque } from "@/components/atrium/BrassPlaque";
 import { topicColor } from "@/components/report/TopicBadge";
@@ -15,6 +15,12 @@ import { LiveNewsPanel } from "@/components/news/LiveNewsPanel";
 import { CategoryRiver } from "@/components/news/CategoryRiver";
 import { TrendingStrip } from "@/components/trends/TrendingStrip";
 import { layoutFromSearchParam } from "@/lib/prefs";
+import { buildFounderBoard } from "@/lib/founderBoard";
+
+/** Newest stories handed to the slider; it renders a handful of them. */
+const NEWEST_FOR_SLIDER = 60;
+/** Cards in the river. The rest of the board lives at /category/*. */
+const RIVER_SIZE = 120;
 
 
 /**
@@ -28,11 +34,20 @@ export async function AtriumHome({ searchParams }: { searchParams?: Promise<{ la
   const report = await loadDailyReport();
   const allStories = await readArchiveStories();
   const total = await archiveCount();
-  const latestCards = allStories.map(portalCard);
-  const riverCards = allStories.slice(0, 120).map(portalCard);
+  const allCards = allStories.map(portalCard);
+  // The slider is the only surface that wants arrival order (it is "latest
+  // news"), and it only ever renders SLIDE_COUNT slides — passing the whole
+  // archive serialized 2,000 cards into the client payload for nothing.
+  const latestCards = [...allCards].sort((a, b) => b.publishedAt - a.publishedAt).slice(0, NEWEST_FOR_SLIDER);
+  // The river is ranked and de-duplicated, in the same shared pass the front
+  // page uses. Its own description claimed this before it did it.
+  const board = buildFounderBoard(allCards, { now: report.generatedAt });
+  const riverCards = board.ranked.slice(0, RIVER_SIZE);
   const likeCounts = await readLikes();
   const photoCount = allStories.slice(0, 90).filter((event) => event.imageUrl).length;
-  const deskGroups = groupByPrimaryDesk(allStories);
+  // Counted the same way /category/* counts, so the tile and the desk page
+  // cannot disagree — and labelled as stories, because that is what it counts.
+  const deskCountsByDesk = deskCounts(allStories);
 
   return (
     <main className="min-h-full bg-background">
@@ -125,7 +140,7 @@ export async function AtriumHome({ searchParams }: { searchParams?: Promise<{ la
               const count =
                 desk.id === "Top News"
                   ? topNews(allStories, 40).length
-                  : (deskGroups.find((g) => g.desk === desk.id)?.stories.length ?? 0);
+                  : (deskCountsByDesk.get(desk.id) ?? 0);
               return (
                 <Link
                   key={desk.id}
@@ -141,7 +156,7 @@ export async function AtriumHome({ searchParams }: { searchParams?: Promise<{ la
                       {desk.label}
                     </span>
                     <span className="block truncate text-[11px] text-muted">
-                      {count} {count === 1 ? "assessed story" : "assessed stories"}
+                      {count} {count === 1 ? "story on this desk" : "stories on this desk"}
                     </span>
                   </span>
                   <span className="shrink-0 text-xs text-indigo transition group-hover:translate-x-0.5">→</span>

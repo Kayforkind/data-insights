@@ -10,11 +10,8 @@ import type {
   TopicSection,
 } from "./types";
 import { IMPACT_DIMENSIONS, SOURCES, TOPICS } from "./types";
-import {
-  UNLICENSED_SURFACE,
-  assertNoFullText,
-  formatOurDek,
-} from "./rights";
+import { UNLICENSED_SURFACE, assertNoFullText } from "./rights";
+import { basisSupportsAssessment, signalDek } from "./metaCopy";
 import { hydrateMissingImages } from "./feedImage";
 import { stableStoryId } from "./storyArchive";
 import { deskHintFromTags } from "./socialTrends";
@@ -262,6 +259,25 @@ function extractWhere(title: string, source: SourceId): string {
   return SOURCES[source].label + " (digital surface)";
 }
 
+/**
+ * The subject of a headline, safe to drop into a question.
+ *
+ * The templates interpolate the opening words of the title, so a headline that
+ * already begins with an auxiliary produced the audit's "Does Is the Samsung…"
+ * — the question mark was in the template, the question was in the headline.
+ */
+export function storyLead(title: string): string {
+  const withoutQuestion = title
+    .replace(/\s*[?!.]+\s*$/u, "")
+    .replace(
+      /^(is|are|was|were|does|do|did|can|could|will|would|should|has|have|had|how|why|what|when|where|who)\b\s+/i,
+      "",
+    )
+    // "Is the Samsung…" leaves a dangling article once the auxiliary is gone.
+    .replace(/^(the|a|an)\s+/i, "");
+  return withoutQuestion.split(/\s+/).slice(0, 5).join(" ").replace(/[,;:]$/, "");
+}
+
 // ---- Title- and topic-aware idea brainstormer ----
 // Generates richer, more varied prompts by combining topic context with
 // title fragments and the impact dimension. Each call produces 3 ideas.
@@ -270,7 +286,7 @@ function brainstormIdeas(
   topics: Topic[],
   dim: ImpactDimension
 ): string[] {
-  const first4 = title.split(" ").slice(0, 5).join(" ");
+  const first4 = storyLead(title);
   const primaryTopic = topics[0];
   const out: string[] = [];
 
@@ -471,13 +487,21 @@ function rawEventToReportEvent(e: RawEvent): ReportEvent {
       hour: "2-digit", minute: "2-digit",
     }),
     where,
-    why: `${signals.slice(0, 3).join(", ")} signal(s) detected from ${SOURCES[e.source].label}.`,
-    how: `Outbound link only. No licensed full text. Basis: ${contentBasis}.`,
-    summary: formatOurDek({
+    // "Why it matters" is an editorial judgment, and at merge time we have
+    // only the headline and whatever teaser the feed allowed: there is nothing
+    // to judge from. What we do own is the classification, so that is what the
+    // field says. The old value — "ai, ev signal(s) detected from Engadget." —
+    // was tag soup dressed as analysis, and it survived forever because
+    // nothing ever overwrote it.
+    why: impacts[0] ? `Filed under ${impacts[0]}${topics[0] ? ` · ${topics[0]}` : ""}.` : "",
+    // "How" was `Outbound link only. No licensed full text. Basis: rss-excerpt.`
+    // — a rights notice wearing a 5W1H label. The rights notice already sits at
+    // the top of every story page, in the place a reader expects it.
+    how: "",
+    summary: signalDek({
       sourceLabel: SOURCES[e.source].label,
       topics,
       signals,
-      basis: contentBasis,
     }),
     excerpt: e.excerpt,
     imageUrl: e.imageUrl,
@@ -486,8 +510,14 @@ function rawEventToReportEvent(e: RawEvent): ReportEvent {
     signals,
     topics,
     categories,
-    ideasWorthExploring: brainstormIdeas(e.title, topics, primary),
-    whatToWatch: watchForTopics(topics),
+    // Founder prompts are questions about a story, and a question about a
+    // headline we never read is noise: the audit found "Would adopting {Galaxy
+    // S24 review headline} shorten your build-test-ship cycle?". They are kept
+    // only where we hold the publisher's teaser to condition them on.
+    ideasWorthExploring: basisSupportsAssessment(contentBasis)
+      ? brainstormIdeas(e.title, topics, primary)
+      : [],
+    whatToWatch: basisSupportsAssessment(contentBasis) ? watchForTopics(topics) : [],
     socialPulse: e.socialPulse,
   };
 }

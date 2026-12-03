@@ -166,19 +166,31 @@ import http from "node:http";
 import { URL as NodeURL } from "node:url";
 
 /**
- * Raw HTTPS GET via node:https — deliberately bypasses the framework's
- * patched global fetch. Live evidence: the same collectors succeed from a
- * plain node process but time out (12s) inside the Next dev server for
- * news.google.com / wikimedia.org / trends.google.com, while hn.algolia
- * answers — framework fetch instrumentation, not the network, is the
- * difference. node:https has no patch, no cache, no tracing. Follows up to
- * 3 redirects; returns { status, body }. Never throws on its own.
+ * Raw HTTPS GET: uses native Workers `fetch()` on Cloudflare Workers (where
+ * `node:https` compatibility has edge/TLS quirks), and `node:https` locally
+ * to bypass Next dev server's patched global fetch. Follows redirects;
+ * returns { status, body }.
  */
 export async function rawGet(
   url: string,
   timeoutMs = 12_000,
   depth = 0,
 ): Promise<{ status: number; body: string }> {
+  const isWorkersRuntime =
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+  if (isWorkersRuntime) {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; +https://insights.navigatorslab.com)",
+        Accept: "application/rss+xml, application/xml, application/json, text/xml, */*",
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return { status: res.status, body: await res.text() };
+  }
   try {
     const target = new NodeURL(url);
     const transport = target.protocol === "http:" ? http : https;
@@ -187,7 +199,11 @@ export async function rawGet(
         {
           hostname: target.hostname,
           path: `${target.pathname}${target.search}`,
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; trends research)", Accept: "*/*" },
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; +https://insights.navigatorslab.com)",
+            Accept: "application/rss+xml, application/xml, application/json, text/xml, */*",
+          },
           timeout: timeoutMs,
         },
         (res) => {
@@ -233,10 +249,52 @@ async function cachedCollect(key: string, fn: () => Promise<TrendCandidate[]>): 
   return rows;
 }
 
-/** Google Trends daily trends for one geo (keyless JSON; geo-blocks some IPs). */
+function decodeXmlEntities(s: string): string {
+  return s
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x27;/gi, "'");
+}
+
+/** Parse Google Trends RSS (`https://trends.google.com/trending/rss?geo=US`). */
+export function parseGoogleTrendsRss(xml: string): { title: string; traffic?: number }[] {
+  const out: { title: string; traffic?: number }[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const block = m[1];
+    const tm = block.match(/<title>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/title>/i);
+    const rawTitle = decodeXmlEntities((tm?.[1] ?? tm?.[2] ?? "").trim());
+    if (!rawTitle) continue;
+    const trm = block.match(/<ht:approx_traffic>([\s\S]*?)<\/ht:approx_traffic>/i);
+    const traffic = trm ? parseTraffic(trm[1].trim()) : undefined;
+    out.push({ title: rawTitle, traffic });
+  }
+  return out;
+}
+
+/** Google Trends daily trends for one geo (RSS primary, legacy JSON fallback). */
 export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate[]> {
+  const geoParam = geo.googleGeo || "US";
   try {
-    const geoParam = geo.googleGeo || "US"; // Google needs a geo; empty = use US
+    const rss = await rawGet(
+      `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geoParam)}`,
+    );
+    if (rss.status === 200) {
+      const parsed = parseGoogleTrendsRss(rss.body);
+      if (parsed.length > 0) {
+        return parsed
+          .map((p) => mk(p.title, p.traffic ?? 1, "google"))
+          .filter((c): c is TrendCandidate => c != null)
+          .slice(0, 40);
+      }
+    }
+  } catch {
+    // fall through to legacy JSON endpoint
+  }
+
+  try {
     const got = await rawGet(
       `https://trends.google.com/trends/api/dailytrends?geo=${encodeURIComponent(geoParam)}&ns=15`,
     );
@@ -258,7 +316,10 @@ export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate
     for (const day of days) {
       for (const search of day.trendingSearches ?? []) {
         const parsed = parseGoogleTrend(search as Record<string, unknown>);
-        if (parsed) out.push(mk(parsed.title, parsed.traffic ?? 1, "google")!);
+        if (parsed) {
+          const c = mk(parsed.title, parsed.traffic ?? 1, "google");
+          if (c) out.push(c);
+        }
       }
     }
     return out.slice(0, 40);
@@ -411,6 +472,20 @@ export function collectArchiveCandidates(stories: ReportEvent[], now = Date.now(
     .filter((c): c is TrendCandidate => c != null);
 }
 
+/** Parse `<item><title>` entries out of a Google News RSS feed (handles CDATA, brackets & entities). */
+export function parseGoogleNewsRss(xml: string): string[] {
+  const out: string[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const tm = m[1].match(/<title>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/title>/i);
+    const raw = decodeXmlEntities((tm?.[1] ?? tm?.[2] ?? "").trim());
+    const clean = raw.replace(/\s+-\s+[^-]+$/, "").trim();
+    if (clean && !/^google news/i.test(clean) && !/^top stories$/i.test(clean)) {
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
 /**
  * Google News RSS for one edition — what that country's press is playing.
  * Keyless XML; titles + links only (rights model: never article text).
@@ -423,10 +498,7 @@ export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]
       lastCollectorErrors.set("gnews", `HTTP ${res.status}`);
       return [];
     }
-    const xml = res.body;
-    const titles = [...xml.matchAll(/<title>(?:<!\[CDATA\[)?([^\]]+?)(?:\]\]>)?<\/title>/g)]
-      .map((m) => m[1].replace(/\s+-\s+[^-]+$/, "").trim()) // strip " - Publisher"
-      .filter((t) => t && !/^google news/i.test(t) && !/^top stories$/i.test(t));
+    const titles = parseGoogleNewsRss(res.body);
     const seen = new Set<string>();
     const out: TrendCandidate[] = [];
     for (const t of titles) {

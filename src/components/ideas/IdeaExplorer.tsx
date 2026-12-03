@@ -14,31 +14,65 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "signal", label: "Strongest signal" },
 ];
 
-export function IdeaExplorer({ ideas }: { ideas: GeneratedIdea[] }) {
+export function IdeaExplorer({
+  ideas,
+  total,
+}: {
+  ideas: GeneratedIdea[];
+  /** Every idea in the archive — `ideas` is only the first page. */
+  total: number;
+}) {
   const router = useRouter();
+  const [board, setBoard] = useState<GeneratedIdea[]>(ideas);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [active, setActive] = useState<string>("All");
   const [sort, setSort] = useState<SortKey>("newest");
   const [sparking, setSparking] = useState(false);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
+  /**
+   * The board used to server-render every idea the archive held — 13.5 MB of
+   * HTML on the real data set, for a page most people read the top of. It now
+   * ships one page and fetches the next on request; the filter counts come from
+   * the same page, and the header says exactly how many are not loaded yet.
+   */
+  async function loadMore() {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/ideas?offset=${board.length}&limit=24`, { cache: "no-store" });
+      const data = (await res.json()) as { ideas?: GeneratedIdea[] };
+      const next = data.ideas ?? [];
+      setBoard((prev) => {
+        const seen = new Set(prev.map((i) => i.id));
+        return [...prev, ...next.filter((i) => !seen.has(i.id))];
+      });
+      if (next.length === 0) setMessage("That is every idea in the archive.");
+    } catch {
+      setMessage("Could not load more ideas — try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   const categories = useMemo(() => {
     const counts = new Map<NewsCategory, number>();
-    for (const idea of ideas) {
+    for (const idea of board) {
       const c = idea.categories[0];
       if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [ideas]);
+  }, [board]);
 
   const visible = useMemo(() => {
-    const filtered = active === "All" ? ideas : ideas.filter((i) => i.categories[0] === active);
+    const filtered = active === "All" ? board : board.filter((i) => i.categories[0] === active);
     const sorted = [...filtered];
     if (sort === "novelty") sorted.sort((a, b) => b.novelty - a.novelty);
     else if (sort === "signal") sorted.sort((a, b) => b.marketSignal - a.marketSignal);
     else sorted.sort((a, b) => b.generatedAt - a.generatedAt);
     return sorted;
-  }, [ideas, active, sort]);
+  }, [board, active, sort]);
 
   async function spark() {
     if (sparking) return;
@@ -77,7 +111,7 @@ export function IdeaExplorer({ ideas }: { ideas: GeneratedIdea[] }) {
                 : "border border-rule bg-surface text-ink-soft hover:border-gold hover:text-gold"
             }`}
           >
-            All <span className="tnum opacity-70">{ideas.length}</span>
+            All <span className="tnum opacity-70">{total}</span>
           </button>
           {categories.map(([cat, count]) => (
             <button
@@ -155,6 +189,21 @@ export function IdeaExplorer({ ideas }: { ideas: GeneratedIdea[] }) {
           </p>
         </div>
       )}
+
+      {board.length > 0 && board.length < total ? (
+        <div className="mt-8 flex flex-col items-center gap-2">
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="rounded-sm border border-rule bg-surface px-5 py-2.5 text-[13px] font-semibold text-ink transition hover:border-gold hover:text-gold disabled:opacity-60"
+          >
+            {loadingMore ? "Loading…" : `Load more ideas (${total - board.length} not shown)`}
+          </button>
+          <p className="text-[11.5px] text-muted">
+            Showing {board.length} of {total} — filters and sorting apply to the ideas loaded so far.
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

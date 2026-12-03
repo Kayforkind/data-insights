@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
 import { readPeople } from "@/lib/inspiration/store";
 import {
@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: "Pattern Map — Navigators Insights",
   description:
     "The cross-leader pattern map: which watch signals, themes, and repeating moves overlap across the leaders studied in the Hall of Fame — computed from the stored record, never invented.",
+  alternates: { canonical: "/inspiration/patterns" },
 };
 
 export default async function PatternMapPage() {
@@ -81,10 +82,11 @@ export default async function PatternMapPage() {
           <section className="paper-card p-8 text-center">
             <p className="font-serif-display text-xl text-ink">No leaders to map yet</p>
             <p className="mt-2 text-sm text-muted">
-              The map fills as leaders complete research and receive dossiers.
+              The map fills as leaders complete research and receive dossiers. There is nothing to
+              charter until there is someone to chart.
             </p>
-            <Link href="/admin/inspiration" className="gold-gradient mt-4 inline-flex rounded-sm px-5 py-2.5 text-sm font-semibold text-navy-deep">
-              Open the admin panel →
+            <Link href="/inspiration" className="gold-gradient mt-4 inline-flex rounded-sm px-5 py-2.5 text-sm font-semibold text-navy-deep">
+              Back to the Hall →
             </Link>
           </section>
         ) : (

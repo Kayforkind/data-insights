@@ -19,6 +19,8 @@ export async function GET(req: Request) {
   const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 100));
   const offset = Math.max(0, Math.min(10_000, Number(params.get("offset")) || 0));
 
+  // readArchiveStories() already drops brand marks and repeated images, so no
+  // two cards — here or on the next page — show the same picture.
   const stories = (await readArchiveStories()).slice(offset, offset + limit);
   return NextResponse.json(
     {

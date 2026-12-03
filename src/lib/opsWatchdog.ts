@@ -1,6 +1,5 @@
 import { readDoc, writeDoc } from "./storage";
 import { readTrendBoard } from "./trendPulseStore";
-import { providerMetrics } from "./enrich";
 import { effectiveGeos } from "./trendGeos";
 
 /**
@@ -111,7 +110,10 @@ export function evaluateOps(
     const anySuccess = entries.some((p) => p.success > 0);
     const anyFailure = entries.some((p) => p.failure > 0);
     if (!anySuccess && anyFailure && hb.steps) {
-      const llmSteps = ["enriched", "themes", "perspectives"];
+      // Steps whose output requires a live LLM. Synthesis is rotated one step
+      // per tick, so absence here means "not scheduled this tick" — the rule
+      // fires only when every LLM step that ran produced nothing at all.
+      const llmSteps = ["assessed", "ideas", "themes", "perspectives"];
       const allZero = llmSteps.every((s) => !hb.steps?.[s] || Number(hb.steps[s]) === 0);
       if (allZero) {
         alerts.push({

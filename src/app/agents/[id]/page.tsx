@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { ContributorAvatar } from "@/components/ContributorAvatar";
 import { AdminGate } from "@/components/admin/AdminGate";
 import { LaidOutStories } from "@/components/news/LaidOutStories";

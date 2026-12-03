@@ -24,7 +24,7 @@ function codes(alerts: WatchdogAlert[]): string[] {
 
 test("evaluateOps: fresh healthy tick → no alerts", () => {
   const alerts = evaluateOps(
-    hb({ steps: { briefing: 30, enriched: 2 } }),
+    hb({ steps: { briefing: 30, assessed: 2 } }),
     [{ geo: "global", generatedAt: NOW - 1 * HOUR }],
     1,
     NOW,
@@ -63,7 +63,7 @@ test("evaluateOps: fresh heartbeat right at (not past) the threshold → no aler
 test("evaluateOps: all providers failed and LLM steps are zero → blackout", () => {
   const alerts = evaluateOps(
     hb({
-      steps: { briefing: 30, enriched: 0, themes: 0, perspectives: 0 },
+      steps: { briefing: 30, assessed: 0, themes: 0, perspectives: 0 },
       providers: {
         freellmapi: { success: 0, failure: 4, breakerTrips: 1 },
         groq: { success: 0, failure: 2, breakerTrips: 0 },
@@ -80,7 +80,7 @@ test("evaluateOps: all providers failed and LLM steps are zero → blackout", ()
 test("evaluateOps: any provider success → no blackout (per-isolate humility)", () => {
   const alerts = evaluateOps(
     hb({
-      steps: { briefing: 30, enriched: 0, themes: 0, perspectives: 0 },
+      steps: { briefing: 30, assessed: 0, themes: 0, perspectives: 0 },
       providers: {
         freellmapi: { success: 0, failure: 4, breakerTrips: 1 },
         groq: { success: 1, failure: 0, breakerTrips: 0 },
@@ -96,7 +96,25 @@ test("evaluateOps: any provider success → no blackout (per-isolate humility)",
 test("evaluateOps: deterministic trends do NOT mask a blackout", () => {
   const alerts = evaluateOps(
     hb({
-      steps: { briefing: 30, enriched: 0, themes: 0, perspectives: 0, trends: 12 },
+      steps: { briefing: 30, assessed: 0, themes: 0, perspectives: 0, trends: 12 },
+      providers: { freellmapi: { success: 0, failure: 6, breakerTrips: 2 } },
+    }),
+    [{ geo: "global", generatedAt: NOW - HOUR }],
+    1,
+    NOW,
+  );
+  assert.deepEqual(codes(alerts), ["llm-blackout"]);
+});
+
+/**
+ * The watchdog is rotation-aware: synthesis now runs one heavy LLM step per
+ * tick, so "ideas/themes/perspectives missing" means "not scheduled", not
+ * "produced nothing". A blackout is every LLM step that RAN yielding zero.
+ */
+test("evaluateOps: rotation slot with no synthesis steps → still detects blackout from assessed alone", () => {
+  const alerts = evaluateOps(
+    hb({
+      steps: { briefing: 30, assessed: 0, phase: "themes" },
       providers: { freellmapi: { success: 0, failure: 6, breakerTrips: 2 } },
     }),
     [{ geo: "global", generatedAt: NOW - HOUR }],
@@ -109,7 +127,7 @@ test("evaluateOps: deterministic trends do NOT mask a blackout", () => {
 test("evaluateOps: LLM steps produced output → no blackout even with failures", () => {
   const alerts = evaluateOps(
     hb({
-      steps: { briefing: 30, enriched: 3, themes: 0, perspectives: 0 },
+      steps: { briefing: 30, assessed: 3, themes: 0, perspectives: 0 },
       providers: { freellmapi: { success: 2, failure: 6, breakerTrips: 2 } },
     }),
     [{ geo: "global", generatedAt: NOW - HOUR }],
@@ -176,7 +194,7 @@ test("evaluateOps: combined failure stacks alerts, all with messages", () => {
   const alerts = evaluateOps(
     hb({
       at: NOW - 4 * HOUR,
-      steps: { briefing: 30, enriched: 0, themes: 0, perspectives: 0 },
+      steps: { briefing: 30, assessed: 0, themes: 0, perspectives: 0 },
       providers: { freellmapi: { success: 0, failure: 9, breakerTrips: 3 } },
     }),
     [{ geo: "gb", generatedAt: NOW - 20 * HOUR }],

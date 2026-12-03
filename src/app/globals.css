@@ -127,6 +127,44 @@ body {
   font-feature-settings: "ss01", "cv01";
 }
 
+/* Phones: the page must never scroll sideways.
+   `clip` rather than `hidden`, because `hidden` on the root makes the document
+   a scroll container and silently breaks position: sticky on the nav. Long
+   words and unbreakable strings are broken instead of pushing the layout. */
+@media (max-width: 640px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  body * { min-width: 0; }
+  h1, h2, h3, p, li, td, th { overflow-wrap: anywhere; }
+}
+
+/* A display strip too wide for a phone — section rails, tape cells, desk
+   lists. Wraps into a mess at 390px, so it scrolls sideways instead, with
+   snap points and no visible scrollbar. */
+.rail-strip {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rail-strip::-webkit-scrollbar { display: none; }
+.rail-strip > * {
+  scroll-snap-align: start;
+  flex: 0 0 auto;
+}
+@media (min-width: 641px) {
+  .rail-strip {
+    display: flex;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .rail-strip > * { flex: 0 0 auto; }
+}
+
 .font-serif-display {
   font-family: var(--font-serif), ui-serif, Georgia, "Times New Roman", serif;
   letter-spacing: -0.018em;
@@ -135,6 +173,38 @@ body {
 
 .text-balance { text-wrap: balance; }
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* ---- The tape (the trends desk) ----
+   A quote band under the trends masthead. Paper in reverse: dark in every
+   theme, because a tape is a different object from the page it sits on, and a
+   band that inverted with the room would stop reading as a live wire. Cells
+   are separated by dashed rules, and the left cap holds its place while the
+   tape scrolls sideways. */
+.tape-band {
+  position: relative;
+  background: linear-gradient(180deg, #16233c 0%, #0c172b 100%);
+  color: #e8e6df;
+  border-top: 1px solid rgba(214, 177, 106, 0.38);
+  border-bottom: 1px solid rgba(214, 177, 106, 0.38);
+}
+.tape-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(214, 177, 106, 0.12) 0 1px,
+    transparent 1px 26px
+  );
+  pointer-events: none;
+}
+.tape-cap {
+  background: linear-gradient(180deg, #16233c 0%, #0c172b 100%);
+  box-shadow: 8px 0 14px -8px rgba(0, 0, 0, 0.75);
+}
+.tape-cell + .tape-cell {
+  border-left: 1px dashed rgba(232, 230, 223, 0.2);
+}
 
 /* ---- The broadsheet (visual plan Phase 4 — the Briefing Room) ----
    The daily report set as a reading room: a drop cap on the lede, engraved

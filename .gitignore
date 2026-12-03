@@ -55,4 +55,5 @@ avatar-gen.log
 
 # editor/agent-local config
 .cursor/
+.freebuff/
 scripts/oracle-vm-retry.log

@@ -47,6 +47,9 @@ export const RATE_LIMITS = {
   // 5 attempts burst, then ~1/minute sustained. Failure streaks stack extra
   // backoff on top (see loginFailureBackoff).
   login: { capacity: 5, refillPerMinute: 1 } as RateLimitConfig,
+  // Newsletter signup: a person may correct a typo a few times, but nobody
+  // needs to add six addresses a minute.
+  subscribe: { capacity: 5, refillPerMinute: 1 } as RateLimitConfig,
 } as const;
 
 /** Failure-streak backoff for the login route (token-bucket alone is too lenient). */

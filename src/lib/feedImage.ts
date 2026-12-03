@@ -1,5 +1,6 @@
 import { feedText } from "./rights";
 import { normalizeImageUrl } from "./imageUrl";
+import { isWeakStoryImage } from "./storyImageQuality";
 import type { RawEvent } from "./types";
 
 const IMAGE_FILE = /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i;
@@ -58,6 +59,7 @@ function isLikelyImage(url: string, mime = ""): boolean {
 function isDecorative(url: string): boolean {
   const lower = url.toLowerCase();
   return (
+    isWeakStoryImage(url) ||
     lower.includes("logo") ||
     lower.includes("icon") ||
     lower.includes("sprite") ||
@@ -212,7 +214,12 @@ export function imageFromFeedItem(item: Record<string, unknown>): string | undef
     if (fromHtml) found.push(fromHtml);
   }
 
-  return found.map(decodeFeedUrl).map((url) => normalizeImageUrl(url)).find((url): url is string => !!url);
+  // Publisher chrome (logos, social cards, OG defaults) is worse than no image
+  // at all — it renders as a blank tile — so the studio gets the story instead.
+  return found
+    .map(decodeFeedUrl)
+    .map((url) => normalizeImageUrl(url))
+    .find((url): url is string => !!url && !isWeakStoryImage(url));
 }
 
 function firstImgInHtml(html: string): string | undefined {
@@ -310,7 +317,7 @@ export async function hydrateImagelessEvents(events: { id: string; url: string; 
   await Promise.all(
     events.map(async (event) => {
       const current = normalizeImageUrl(event.imageUrl) ?? event.imageUrl;
-      if (current && (await imageLooksReachable(current))) {
+      if (current && !isWeakStoryImage(current) && (await imageLooksReachable(current))) {
         if (current !== event.imageUrl) found.push({ id: event.id, imageUrl: current });
         return;
       }
@@ -321,7 +328,7 @@ export async function hydrateImagelessEvents(events: { id: string; url: string; 
         publishedAt: 0,
         contentBasis: "title-only",
       });
-      if (imageUrl) found.push({ id: event.id, imageUrl });
+      if (imageUrl && !isWeakStoryImage(imageUrl)) found.push({ id: event.id, imageUrl });
     }),
   );
   return found;

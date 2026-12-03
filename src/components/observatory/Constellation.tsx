@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 
 export type ConstellationStar = {
@@ -310,11 +311,38 @@ export function Constellation({
   }, [stars, edges, positions]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden
-      className="block h-[340px] w-full cursor-crosshair sm:h-[420px]"
-      style={{ background: "#0a1322" }}
-    />
+    <div className="relative h-[340px] w-full overflow-hidden sm:h-[420px]">
+      <canvas
+        ref={canvasRef}
+        aria-hidden
+        className="block h-full w-full cursor-crosshair"
+        style={{ background: "#0a1322" }}
+      />
+      <div className="pointer-events-none absolute inset-0">
+        {stars.slice(0, 8).map((s, i) => {
+          const p = positions[i];
+          if (!p) return null;
+          const slug = s.topic.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+          return (
+            <Link
+              key={s.topic}
+              href={`/topics/${slug}`}
+              prefetch={false}
+              style={{
+                left: `${(p.x * 100).toFixed(2)}%`,
+                top: `${((1 - p.y) * 100).toFixed(2)}%`,
+              }}
+              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-[140%] whitespace-nowrap rounded-sm border border-white/15 bg-[#0a1322]/85 px-1.5 py-0.5 text-[10px] font-medium text-[#e8e6df] backdrop-blur-sm transition hover:border-gold hover:text-gold"
+            >
+              <span
+                className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
+                style={{ background: s.color }}
+              />
+              {s.topic} <span className="tnum text-[#b8bdc9]">{s.momentum.toFixed(1)}×</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
   );
 }

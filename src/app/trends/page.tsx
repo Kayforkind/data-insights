@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
-import { PostedDate } from "@/components/PostedDate";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { Dial } from "@/components/observatory/Dial";
 import { InstrumentFrame } from "@/components/observatory/InstrumentFrame";
 import { ObservatoryToggle } from "@/components/observatory/ObservatoryToggle";
+import { BoardInstruments } from "@/components/trends/BoardInstruments";
+import { ChannelDesks } from "@/components/trends/ChannelDesks";
+import { MomentumLedger } from "@/components/trends/MomentumLedger";
+import { SectionIndex } from "@/components/trends/SectionIndex";
+import { StoryBoard } from "@/components/trends/StoryBoard";
+import { TrendTape } from "@/components/trends/TrendTape";
 import { TrendingNow } from "@/components/trends/TrendingNow";
 import { GeoSwitcher } from "@/components/trends/GeoSwitcher";
+import { RankTimeline, TopicVolumeTimeline } from "@/components/viz/RankTimeline";
 import { geoById } from "@/lib/trendGeos";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { ensureStories } from "@/lib/report-server";
-import { computeTrends, type TrendEntry } from "@/lib/trends";
+import { computeTrends } from "@/lib/trends";
 import { readThemes } from "@/lib/themeStore";
+import { readTrendBoard, readTrendHistory } from "@/lib/trendPulseStore";
+import { dailySeries, rankTimeline } from "@/lib/signalViz";
 import { topicColor } from "@/components/report/TopicBadge";
 import { categoryColor } from "@/lib/categories";
 import type { NewsCategory, Topic } from "@/lib/types";
@@ -21,69 +29,46 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Trends — Navigators Insights",
-  description: "Which topics are accelerating right now, and what the stories mean together.",
+  description:
+    "What is accelerating across news, products, developer attention, social platforms and research — with the charts behind the claim.",
+  alternates: { canonical: "/trends" },
 };
 
-function MomentumBar({ momentum }: { momentum: number }) {
-  const pct = Math.min(100, Math.round((momentum / 5) * 100));
-  const hot = momentum >= 3;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-3">
-        <span
-          className={`block h-full rounded-full ${hot ? "bg-gradient-to-r from-amber-500 to-red-500" : "bg-gradient-to-r from-indigo to-gold"}`}
-          style={{ width: `${Math.max(6, pct)}%` }}
-        />
-      </span>
-      <span className={`tnum text-xs font-semibold ${hot ? "text-red-600" : "text-ink-soft"}`}>
-        {momentum.toFixed(1)}×
-      </span>
-    </span>
-  );
-}
+/**
+ * The trends desk, set as one document.
+ *
+ * The page has a masthead, a live tape of every tracked topic, then a contents
+ * rail beside a mosaic of sections — the board, the wire, the channels, the
+ * momentum ledger, the themes, the history. Nothing is stacked full-width at
+ * equal weight: the size of a tile follows the weight of the question it
+ * answers, and the rail keeps a long page navigable.
+ *
+ * The board (01) leads with real stories and their own facts rather than with
+ * charts about topics: a reader arrives asking what happened, and the measured
+ * numbers — momentum, corroboration, board place — sit inside the story they
+ * describe. The aggregate instruments that remain live down in 04, beside the
+ * ledger, where they answer a question the stories have already raised.
+ *
+ * Every number on the page is computed here or in `signalViz` from the same
+ * archive read, so no two charts on the page can disagree.
+ */
 
-function TrendRow({ entry, kind }: { entry: TrendEntry; kind: "topic" | "category" }) {
-  const color = kind === "topic" ? topicColor(entry.topic as Topic) : categoryColor(entry.topic as NewsCategory);
-  const searchHref = `/search?q=${encodeURIComponent(entry.topic)}`;
-  return (
-    <article className="paper-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={kind === "topic" ? `/topics/${entry.topic.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : searchHref}
-          className="inline-flex items-center gap-2 font-serif-display text-lg font-semibold text-ink transition hover:text-indigo"
-        >
-          <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-          {entry.topic}
-        </Link>
-        <MomentumBar momentum={entry.momentum} />
-      </div>
-      <p className="mt-1.5 text-[12px] text-muted">
-        <span className="tnum font-semibold text-ink-soft">{entry.recent}</span> stories in the last
-        24h vs a baseline of{" "}
-        <span className="tnum">{entry.baseline.toFixed(1)}</span>/day —{" "}
-        {entry.momentum >= 3
-          ? "running hot"
-          : entry.momentum >= 1.5
-            ? "accelerating"
-            : "steady"}
-      </p>
-      <div className="mt-2.5 space-y-1">
-        {entry.topStories.map((s) => (
-          <Link
-            key={s.id}
-            href={`/story/${s.id}`}
-            className="block truncate text-[13px] text-ink-soft transition hover:text-indigo"
-            title={s.title}
-          >
-            ▸ {s.title}{" "}
-            <span className="text-muted">
-              · <PostedDate at={s.publishedAt} />
-            </span>
-          </Link>
-        ))}
-      </div>
-    </article>
-  );
+const SECTIONS = [
+  { id: "board", kicker: "The board", title: "The day, story by story" },
+  { id: "wire", kicker: "The wire", title: "Trending now" },
+  { id: "channels", kicker: "The channels", title: "Where the signal comes from" },
+  { id: "momentum", kicker: "In detail", title: "Momentum, observed" },
+  { id: "themes", kicker: "Synthesis", title: "Cross-story themes" },
+  { id: "history", kicker: "Over time", title: "How the board has moved" },
+];
+
+/**
+ * The desk's clock, named so it is read once per render pass — the same
+ * explicit-read pattern the trends components use instead of burying a clock
+ * call inside a filter.
+ */
+function deskClock(): number {
+  return Date.now();
 }
 
 type Props = { searchParams: Promise<{ geo?: string }> };
@@ -93,23 +78,61 @@ export default async function TrendsPage({ searchParams }: Props) {
   const geoId = geoParam?.toLowerCase() ?? "global";
   const geo = geoById(geoId);
   const activeGeo = geo?.id ?? "global";
+
   await ensureStories();
-  const [stories, themes] = await Promise.all([readArchiveStories(), readThemes()]);
+  const [stories, themes, board, history] = await Promise.all([
+    readArchiveStories(),
+    readThemes(),
+    readTrendBoard(activeGeo),
+    readTrendHistory(activeGeo, 12),
+  ]);
   const { topics, categories } = computeTrends(stories);
   const hot = topics[0];
 
-  // The constellation's data — computed here, honestly. Stars: the top
-  // tracked topics with their real momentum. Edges: topic pairs that really
-  // co-occur in the same archived stories (>=2 shared stories).
-  const starTopics = topics.slice(0, 12).map((t) => ({
-    topic: t.topic,
-    momentum: t.momentum,
-    color: topicColor(t.topic as Topic),
+  // Every chart reads its colours from the same place, so a topic keeps one
+  // colour across the tape, the quadrant, the ledger and the themes.
+  const colouredTopics = topics.map((entry) => ({
+    ...entry,
+    color: topicColor(entry.topic as Topic),
   }));
-  const starIndex = new Map(starTopics.map((s, i) => [s.topic, i]));
+  const colouredCategories = categories.map((entry) => ({
+    ...entry,
+    color: categoryColor(entry.topic as NewsCategory),
+  }));
+
+  const snapshot = board ? [board, ...history] : history;
+  const timeline = rankTimeline(snapshot, board?.items ?? []);
+  const activeTimelineSeries = timeline.series.filter((line) => line.ranks.some((r) => r !== null));
+  const hasMultiPointRank = activeTimelineSeries.some(
+    (line) => line.ranks.filter((r) => r !== null).length >= 2,
+  );
+  const storyCount = stories.length;
+  const now = deskClock();
+  const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
+  const topicVolumeSeries = colouredTopics.slice(0, 5).map((entry) => ({
+    topic: entry.topic,
+    color: entry.color,
+    values: dailySeries(stories, 7, (s) => s.topics.includes(entry.topic as Topic), now),
+  }));
+  const shownThemes = themes.slice(0, 5);
+  // Distinct stories in the window. Summing the topics' own 24h counts would
+  // double-count every story filed under more than one topic, which is most of
+  // them — the masthead's number has to be stories, not topic filings.
+  const inWindow = stories.filter((story) => now - story.publishedAt < 24 * 3_600_000).length;
+  const filings = colouredTopics.reduce((sum, entry) => sum + entry.recent, 0);
+
+  // The constellation's data — computed here, honestly. Stars: the top tracked
+  // topics with their real momentum. Edges: topic pairs that really co-occur in
+  // the same archived stories (2+ shared stories).
+  const starTopics = colouredTopics.slice(0, 12).map((entry) => ({
+    topic: entry.topic,
+    momentum: entry.momentum,
+    color: entry.color,
+  }));
+  const starIndex = new Map(starTopics.map((star, index) => [star.topic, index]));
   const coOccurrence = new Map<string, number>();
   for (const story of stories) {
-    const present = (story.topics ?? []).filter((tp) => starIndex.has(tp));
+    const present = (story.topics ?? []).filter((topic) => starIndex.has(topic));
     for (let a = 0; a < present.length; a++) {
       for (let b = a + 1; b < present.length; b++) {
         const key = `${present[a]}|${present[b]}`;
@@ -118,180 +141,360 @@ export default async function TrendsPage({ searchParams }: Props) {
     }
   }
   const constellationEdges: [number, number][] = [...coOccurrence.entries()]
-    .filter(([, n]) => n >= 2)
+    .filter(([, count]) => count >= 2)
     .sort((x, y) => y[1] - x[1])
     .slice(0, 24)
-    .map(([k]) => k.split("|").map((tp) => starIndex.get(tp)!) as [number, number]);
+    .map(([key]) => key.split("|").map((topic) => starIndex.get(topic)!) as [number, number]);
 
   return (
     <main className="min-h-full bg-background">
       <SiteNav />
-      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
-        {/* The Wire — the client-facing trending board (4h cadence, FreeLLMAPI
-            synthesis, country editions). Above the Observatory's internal
-            instruments because a visitor asks "what's trending in the world"
-            before "what's moving in our archive". */}
-        <GeoSwitcher active={activeGeo} />
-        <div className="mt-5">
-          <TrendingNow geo={activeGeo} geoMeta={geo} />
-        </div>
 
-        <div className="mt-12 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
-          <span className="h-px w-8 bg-gold" />
-          The Observatory · signal detection
-        </div>
-        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="font-serif-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            What is accelerating
-          </h1>
-          <p className="text-xs text-muted">
-            Momentum = last 24h ÷ the previous 6-day daily baseline. Computed fresh on every load.
-          </p>
-        </div>
-
-        {hot ? (
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_auto]">
-            <InstrumentFrame caption="Hottest signal right now" className="p-5">
-              <div className="pt-3">
-                <div className="text-[10px] uppercase tracking-[0.2em] text-gold">Hottest signal</div>
-                <p className="mt-1.5 font-serif-display text-2xl text-ink">
-                  {hot.topic} — {hot.recent} stories today, {hot.momentum.toFixed(1)}× its baseline
-                </p>
+      <header className="border-b border-rule bg-surface/40">
+        <div className="mx-auto max-w-7xl px-5 pb-7 pt-10 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
+                <span className="h-px w-8 bg-gold" />
+                Trends desk
               </div>
-            </InstrumentFrame>
+              <h1 className="mt-2 font-serif-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+                What the world is moving on
+              </h1>
+              <p className="mt-2 max-w-3xl text-[13.5px] leading-6 text-ink-soft">
+                Not just the news: launches, developer attention, social platforms and research, side
+                by side. Every chart below is drawn from {storyCount.toLocaleString()} archived
+                stories and the stored trend boards — nothing is estimated.
+              </p>
+            </div>
+            <div className="text-right">
+              <GeoSwitcher active={activeGeo} />
+            </div>
+          </div>
 
-            {/* The instrument board: one dial per leading topic. The numeral is
-                the real momentum; the needle is its real place on the 0–5×
-                scale the whole page uses. A dial exists only where a real
-                number backs it. */}
-            {topics.length > 0 ? (
-              <InstrumentFrame caption="The instrument board" className="p-3">
-                <div className="grid grid-cols-2 divide-x divide-rule sm:grid-cols-4">
-                  {topics.slice(0, 4).map((t) => (
-                    <Dial
-                      key={t.topic}
-                      value={t.momentum}
-                      max={5}
-                      decimals={1}
-                      suffix="×"
-                      label={t.topic}
-                      sub={`${t.recent} stories / 24h`}
-                    />
-                  ))}
+          {/* The masthead's own reading: what the desk knows right now, before
+              any chart. The leading signal is named because it is the answer a
+              reader came for — the charts below explain it. */}
+          <dl className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-rule pt-4">
+            {hot ? (
+              <div className="flex items-baseline gap-2">
+                <dt className="text-[10px] uppercase tracking-[0.2em] text-gold">Leading signal</dt>
+                <dd className="font-serif-display text-[18px] font-semibold text-ink">
+                  {hot.topic}
+                  <span className="tnum ml-2 text-[13px] font-normal text-ink-soft">
+                    {hot.momentum.toFixed(1)}× baseline
+                  </span>
+                </dd>
+              </div>
+            ) : null}
+            <div className="flex items-baseline gap-2">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-muted">In the window</dt>
+              <dd className="tnum text-[13px] font-semibold text-ink-soft">
+                {inWindow} stories / 24h
+                <span className="ml-2 font-normal text-muted">({filings} topic filings)</span>
+              </dd>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-muted">Topics tracked</dt>
+              <dd className="tnum text-[13px] font-semibold text-ink-soft">
+                {colouredTopics.length} · {colouredCategories.length} sections
+              </dd>
+            </div>
+            {geo && activeGeo !== "global" ? (
+              <div className="flex items-baseline gap-2">
+                <dt className="text-[10px] uppercase tracking-[0.2em] text-gold">Edition scope</dt>
+                <dd className="text-[12.5px] text-ink-soft">
+                  {geo.flag} {geo.label} drives The Wire &amp; History · Board &amp; Momentum show global archive
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      </header>
+
+      {/* The tape: every tracked topic, fastest first, edge to edge. */}
+      <TrendTape topics={colouredTopics} stories={stories} board={board ?? undefined} />
+
+      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+        <div className="grid gap-10 xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-12">
+          <SectionIndex
+            items={SECTIONS}
+            stats={[
+              { label: "Archived", value: storyCount.toLocaleString(), note: "stories" },
+              {
+                label: "Live board",
+                value: board ? `#${board.boardNumber}` : "—",
+                note: board ? `${board.items.length} items` : "not compiled",
+              },
+              {
+                label: "Tracked",
+                value: `${colouredTopics.length} / ${colouredCategories.length}`,
+                note: "topics / sections",
+              },
+              {
+                label: "Window",
+                value: `${inWindow}`,
+                note: "distinct stories / 24h",
+              },
+            ]}
+          />
+
+          <div className="min-w-0 space-y-14">
+            {/* 1 — the board: the day's real stories, each with its own facts.
+                Ranked by one documented weight (momentum, reinforced by
+                channel corroboration, plus a live-board bonus) and capped at
+                two stories per topic, so one running story cannot fill it. */}
+            <section id="board" className="scroll-mt-24">
+              <SectionHead
+                index="01"
+                kicker={SECTIONS[0].kicker}
+                title={SECTIONS[0].title}
+                note="One real story per card, with its picture and its own facts: what happened, the concrete points, why it matters — then the measured reasons it is here. At most two stories from any one topic."
+              />
+              <div className="mt-5">
+                <StoryBoard stories={stories} topics={colouredTopics} board={board} />
+              </div>
+            </section>
+
+            {/* 2 — the wire, set as a front page. TrendingNow brings its own
+                header (board number, age, countdown), so no section head. */}
+            <section id="wire" className="scroll-mt-24">
+              <TrendingNow geo={activeGeo} geoMeta={geo} />
+            </section>
+
+            {/* 3 — the channels: products, social, code and research as
+                first-class desks, tiles sized by the day's real volume. */}
+            <section id="channels" className="scroll-mt-24">
+              <SectionHead
+                index="03"
+                kicker={SECTIONS[2].kicker}
+                title={SECTIONS[2].title}
+                note="Five fixed channels, one story each, so nothing is counted twice — and the busiest desk takes the widest tile."
+              />
+              <div className="mt-5">
+                <ChannelDesks stories={stories} />
+              </div>
+            </section>
+
+            {/* 4 — momentum in detail: the instruments the stories cannot say,
+                then the instrument strip, then the ledger. */}
+            <section id="momentum" className="scroll-mt-24">
+              <SectionHead
+                index="04"
+                kicker={SECTIONS[3].kicker}
+                title={SECTIONS[3].title}
+                note="Each row is one topic or desk: today against its usual day, on one shared ruler."
+              />
+
+              <div className="mt-5">
+                <BoardInstruments stories={stories} topics={colouredTopics} boards={snapshot} geo={activeGeo} />
+              </div>
+
+              {colouredTopics.length > 0 ? (
+                <div className="mt-5">
+                  <InstrumentFrame caption="The instrument board" className="p-3">
+                    <div className="grid grid-cols-2 gap-y-4 divide-x divide-rule pt-4 sm:grid-cols-4">
+                      {colouredTopics.slice(0, 4).map((entry) => (
+                        <Dial
+                          key={entry.topic}
+                          value={entry.momentum}
+                          max={5}
+                          decimals={1}
+                          suffix="×"
+                          label={entry.topic}
+                          sub={`${entry.recent} stories / 24h`}
+                        />
+                      ))}
+                    </div>
+                  </InstrumentFrame>
                 </div>
-              </InstrumentFrame>
+              ) : null}
+
+              <div className="mt-5">
+                <ObservatoryToggle
+                  stars={starTopics}
+                  edges={constellationEdges}
+                  list={
+                    <MomentumLedger topics={colouredTopics} categories={colouredCategories} />
+                  }
+                />
+              </div>
+            </section>
+
+            {/* 5 — cross-story themes: one headline can't say it, a thesis can. */}
+            <section id="themes" className="scroll-mt-24">
+              <SectionHead
+                index="05"
+                kicker={SECTIONS[4].kicker}
+                title={SECTIONS[4].title}
+                note="When several live stories point at the same shift, the desk writes the thesis."
+              />
+              {shownThemes.length > 0 ? (
+                <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                  {/* Featured thesis, then complete rows of two — when total is even
+                      (2 or 4), span the last card full-width too so there is never an
+                      orphan empty half-row beside it. */}
+                  {shownThemes.map((theme, index) => {
+                    const spanFull =
+                      index === 0 || (shownThemes.length % 2 === 0 && index === shownThemes.length - 1);
+                    return (
+                    <article
+                      key={theme.key}
+                      className={`paper-card p-5 ${spanFull ? "lg:col-span-2" : ""}`}
+                    >
+                      <div
+                        className={`${spanFull ? "grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""}`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="inline-flex items-center gap-2 font-serif-display text-lg font-semibold text-ink">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ background: topicColor(theme.topic as Topic) }}
+                              />
+                              {theme.topic}
+                            </h3>
+                            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted">
+                              {theme.storyIds.length} stories ·{" "}
+                              {theme.model === "deterministic" ? "assembled" : "synthesized"}
+                            </span>
+                          </div>
+                          <p
+                            className={`mt-2.5 leading-6 text-ink ${spanFull ? "text-[15.5px]" : "text-[14px]"}`}
+                          >
+                            {theme.thesis}
+                          </p>
+                          {spanFull ? null : (
+                            <ThemeLinks storyIds={theme.storyIds} titles={storyTitleById} />
+                          )}
+                        </div>
+                        <div>
+                          {theme.implications.length > 0 ? (
+                            <ul className="space-y-1.5">
+                              {theme.implications.map((implication, i) => (
+                                <li key={i} className="flex gap-2 text-[13px] leading-5 text-ink-soft">
+                                  <span className="text-gold">◆</span>
+                                  <span>{implication}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {theme.watchScenario ? (
+                            <p className="mt-3 rounded-sm border border-dashed border-gold/50 bg-gold/[0.06] p-3 text-[12.5px] leading-5 text-ink">
+                              <span className="font-semibold uppercase tracking-[0.12em] text-gold">
+                                Watch:{" "}
+                              </span>
+                              {theme.watchScenario}
+                            </p>
+                          ) : null}
+                          {spanFull ? <ThemeLinks storyIds={theme.storyIds} titles={storyTitleById} /> : null}
+                        </div>
+                      </div>
+                    </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-5 rounded-md border border-dashed border-rule bg-surface p-6 text-sm text-muted">
+                  No themes synthesized yet — the engine writes one whenever 2+ recent stories share
+                  a primary section. It runs automatically after each ingest tick.
+                </p>
+              )}
+            </section>
+
+            {/* 6 — the history: how the board itself has moved (or 7d topic trajectories). */}
+            {(hasMultiPointRank && timeline.boards > 1) || topicVolumeSeries.length > 0 ? (
+              <section id="history" className="scroll-mt-24">
+                <SectionHead
+                  index="06"
+                  kicker={SECTIONS[5].kicker}
+                  title={SECTIONS[5].title}
+                  note={
+                    hasMultiPointRank
+                      ? "One line per current entry, drawn from the stored board snapshots."
+                      : "Daily volume trajectories for the top accelerating topics across the last 7 days."
+                  }
+                />
+                <div className="mt-5 space-y-5">
+                  {hasMultiPointRank && timeline.boards > 1 ? (
+                    <InstrumentFrame
+                      caption={`Rank across the last ${timeline.boards} boards`}
+                      className="p-5"
+                    >
+                      <div className="pt-4">
+                        <RankTimeline series={activeTimelineSeries} boards={timeline.boards} />
+                      </div>
+                    </InstrumentFrame>
+                  ) : (
+                    <InstrumentFrame caption="7-day topic volume trajectory" className="p-5">
+                      <div className="pt-4">
+                        <TopicVolumeTimeline series={topicVolumeSeries} />
+                      </div>
+                    </InstrumentFrame>
+                  )}
+                </div>
+              </section>
             ) : null}
           </div>
-        ) : null}
-
-        {/* Cross-story themes — the synthesis layer */}
-        <section className="mt-10">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-serif-display text-2xl font-semibold text-ink">
-              Cross-story themes
-            </h2>
-            <p className="text-xs text-muted">
-              When several live stories point at the same shift, one headline can&apos;t say it — a
-              thesis can.
-            </p>
-          </div>
-          {themes.length > 0 ? (
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              {themes.slice(0, 6).map((theme) => (
-                <article key={theme.key} className="paper-card p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="inline-flex items-center gap-2 font-serif-display text-lg font-semibold text-ink">
-                      <span className="h-2 w-2 rounded-full" style={{ background: topicColor(theme.topic as Topic) }} />
-                      {theme.topic}
-                    </h3>
-                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted">
-                      {theme.storyIds.length} stories · {theme.model === "deterministic" ? "assembled" : "synthesized"}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-[14px] leading-6 text-ink">{theme.thesis}</p>
-                  {theme.implications.length > 0 ? (
-                    <ul className="mt-3 space-y-1.5">
-                      {theme.implications.map((imp, i) => (
-                        <li key={i} className="flex gap-2 text-[13px] leading-5 text-ink-soft">
-                          <span className="text-gold">◆</span>
-                          <span>{imp}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {theme.watchScenario ? (
-                    <p className="mt-3 rounded-sm border border-dashed border-gold/50 bg-gold/[0.06] p-3 text-[12.5px] leading-5 text-ink">
-                      <span className="font-semibold uppercase tracking-[0.12em] text-gold">Watch: </span>
-                      {theme.watchScenario}
-                    </p>
-                  ) : null}
-                  <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-rule pt-3">
-                    {theme.storyIds.map((id) => (
-                      <Link
-                        key={id}
-                        href={`/story/${id}`}
-                        className="text-[12px] text-indigo underline decoration-gold/40 underline-offset-4 transition hover:text-gold"
-                      >
-                        source story →
-                      </Link>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-4 rounded-md border border-dashed border-rule bg-surface p-6 text-sm text-muted">
-              No themes synthesized yet — the engine writes one whenever 2+ recent stories share a
-              primary section. It runs automatically after each ingest tick.
-            </p>
-          )}
-        </section>
-
-        {/* Topic + category momentum — instruments by default, the same data
-            as the sky on toggle. */}
-        <section className="mt-10">
-          <h2 className="font-serif-display text-2xl font-semibold text-ink">Momentum, observed</h2>
-          <div className="mt-4">
-            <ObservatoryToggle
-              stars={starTopics}
-              edges={constellationEdges}
-              list={
-                <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                  <div>
-                    <h3 className="font-serif-display text-2xl font-semibold text-ink">Topic momentum</h3>
-                    {topics.length > 0 ? (
-                      <div className="mt-4 space-y-3">
-                        {topics.map((t) => (
-                          <TrendRow key={t.topic} entry={t} kind="topic" />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-4 rounded-md border border-dashed border-rule bg-surface p-6 text-sm text-muted">
-                        Not enough history yet — trends need at least a few stories in the last 24 hours.
-                        Press Refresh or wait for the next scheduler tick.
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="font-serif-display text-2xl font-semibold text-ink">Section momentum</h3>
-                    {categories.length > 0 ? (
-                      <div className="mt-4 space-y-3">
-                        {categories.map((c) => (
-                          <TrendRow key={c.topic} entry={c} kind="category" />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-4 rounded-md border border-dashed border-rule bg-surface p-6 text-sm text-muted">
-                        No section data yet.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              }
-            />
-          </div>
-        </section>
+        </div>
       </div>
     </main>
+  );
+}
+
+function ThemeLinks({
+  storyIds,
+  titles,
+}: {
+  storyIds: readonly string[];
+  titles: ReadonlyMap<string, string>;
+}) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-rule pt-3">
+      {storyIds.map((id) => {
+        const raw = titles.get(id);
+        const label = raw ? (raw.length > 48 ? `${raw.slice(0, 47)}…` : raw) : "source story";
+        return (
+          <Link
+            key={id}
+            href={`/story/${id}`}
+            prefetch={false}
+            title={raw ?? id}
+            className="text-[12px] text-indigo underline decoration-gold/40 underline-offset-4 transition hover:text-gold"
+          >
+            {label} →
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function SectionHead({
+  index,
+  kicker,
+  title,
+  note,
+}: {
+  index: string;
+  kicker: string;
+  title: string;
+  note: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-rule pb-3">
+      <div className="flex items-baseline gap-3">
+        <span className="tnum font-serif-display text-[22px] font-semibold leading-none text-gold/60">
+          {index}
+        </span>
+        <div>
+          <div className="text-[10.5px] uppercase tracking-[0.24em] text-gold">{kicker}</div>
+          <h2 className="mt-1 font-serif-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            {title}
+          </h2>
+        </div>
+      </div>
+      <p className="max-w-xl text-[11.5px] leading-5 text-muted">{note}</p>
+    </div>
   );
 }

@@ -27,7 +27,6 @@ export function Dial({
   suffix?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -35,7 +34,6 @@ export function Dial({
     if (!el) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) {
-      setShown(value);
       setRevealed(true);
       return;
     }
@@ -45,31 +43,22 @@ export function Dial({
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
         setRevealed(true);
-        // Count up on the object clock: 560ms, ease-out.
-        const start = performance.now();
-        const tick = (now: number) => {
-          const t = Math.min(1, (now - start) / 560);
-          const eased = 1 - Math.pow(1 - t, 3);
-          setShown(value * eased);
-          if (t < 1) requestAnimationFrame(tick);
-          else setShown(value);
-        };
-        requestAnimationFrame(tick);
       },
       { rootMargin: "-40px" },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [value]);
+  }, []);
 
   // Needle: the value's real position on the declared scale, mapped onto
-  // a -70deg..+70deg sweep. Clamped, never decorative.
+  // a -70deg..+70deg sweep. Clamped, never decorative. Numeric readout is
+  // always exact on SSR and first paint; only the needle sweeps on reveal.
   const angle = -70 + Math.min(1, Math.max(0, value / max)) * 140;
 
   return (
     <div ref={ref} className="flex flex-col items-center px-3 py-4 text-center">
       <div className="font-serif-display text-[30px] font-semibold leading-none text-ink tnum">
-        {shown.toFixed(decimals)}
+        {value.toFixed(decimals)}
         {suffix ? <span className="text-[18px] text-ink-soft">{suffix}</span> : null}
       </div>
       {/* The needle arc */}
@@ -83,7 +72,13 @@ export function Dial({
           const y2 = 30 - Math.cos(rad) * 42;
           return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--gold)" strokeWidth="1" opacity="0.55" />;
         })}
-        <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: "50px 30px", transition: revealed ? "none" : undefined }}>
+        <g
+          style={{
+            transform: `rotate(${revealed ? angle : -70}deg)`,
+            transformOrigin: "50px 30px",
+            transition: "transform 560ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        >
           <line x1="50" y1="30" x2="50" y2="6" stroke="var(--gold)" strokeWidth="2" />
           <circle cx="50" cy="30" r="2.5" fill="var(--gold)" />
         </g>

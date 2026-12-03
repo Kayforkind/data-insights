@@ -13,11 +13,16 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        // CSP starts report-only so violations surface in the console without
-        // breaking anything. After a quiet week, flip enforceCsp to true.
-        ...(process.env.ENFORCE_CSP === "1"
-          ? [csp(false)]
-          : [csp(true)]),
+        // Enforced CSP by default; set REPORT_ONLY_CSP=1 to fall back to report-only.
+        ...(process.env.REPORT_ONLY_CSP === "1"
+          ? [csp(true)]
+          : [csp(false)]),
+      ],
+    },
+    {
+      source: "/trends",
+      headers: [
+        { key: "Cache-Control", value: "public, s-maxage=60, stale-while-revalidate=300" },
       ],
     },
   ],

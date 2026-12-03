@@ -66,11 +66,13 @@ export async function POST(req: Request) {
     if (!geo) {
       return NextResponse.json({ error: `unknown geo '${body.geo}'` }, { status: 400 });
     }
-    // Single-edition run: temporarily pin the effective list.
+    // Single-edition run: temporarily pin the effective list. Forced, because
+    // an operator naming an edition means "rebuild this one", not "rebuild this
+    // one if its cadence has expired".
     const prev = process.env.TRENDS_GEOS;
     process.env.TRENDS_GEOS = geo.id;
     try {
-      const result = await runTrendPulseCycle();
+      const result = await runTrendPulseCycle({ force: true });
       return NextResponse.json(result, { status: result.ok ? 200 : 500 });
     } finally {
       if (prev === undefined) delete process.env.TRENDS_GEOS;
@@ -78,7 +80,10 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = await runTrendPulseCycle();
+  // "Run every edition" from the admin panel is an explicit override, so it
+  // ignores cadence the way the single-edition button does. The scheduler
+  // never takes this path — it is due-driven or it is rebaking fresh boards.
+  const result = await runTrendPulseCycle({ force: true });
   return NextResponse.json(
     { ...result, editions: all.map((g) => g.id) },
     { status: result.ok ? 200 : 500 },

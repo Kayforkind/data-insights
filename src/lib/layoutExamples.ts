@@ -1,8 +1,9 @@
 import { readArchiveStories } from "@/lib/storyArchive";
 import { loadDailyReport } from "@/lib/report-server";
 import { portalCard, type PortalCardData } from "@/lib/rights";
-import { NEWS_CATEGORIES, primaryCategory, topNews } from "@/lib/categories";
+import { NEWS_CATEGORIES, primaryCategory } from "@/lib/categories";
 import { categoryColor } from "@/lib/categories";
+import { buildFounderBoard, splitBoard } from "@/lib/founderBoard";
 
 /**
  * Shared data for the four homepage layout examples (/layouts/*).
@@ -17,6 +18,10 @@ export interface LayoutExampleData {
   secondary: PortalCardData[];
   top: PortalCardData[];
   latest: PortalCardData[];
+  /** Ranked cards the desk rooms may use — disjoint from `top` by id. */
+  remainder: PortalCardData[];
+  /** How many raw archive stories the board was folded down from. */
+  clustered: number;
   sections: { id: string; label: string; color: string; stories: PortalCardData[] }[];
   briefing: {
     date: string;
@@ -38,19 +43,27 @@ export interface LayoutExampleData {
 
 export async function loadLayoutExampleData(): Promise<LayoutExampleData> {
   const [report, allStories] = await Promise.all([loadDailyReport(), readArchiveStories()]);
-  const cards = allStories.map(portalCard);
-  const top = topNews(cards, 14);
-  const lead = top[0] ?? cards[0];
-  const secondary = top.slice(1, 4);
-  const latest = cards.slice(0, 30);
-  const photoCount = cards.slice(0, 90).filter((c) => c.imageUrl).length;
+  const raw = allStories.map(portalCard);
 
+  // Clustered and relevance-ranked in one shared pass — see `founderBoard`,
+  // which the river uses too, so the two surfaces cannot disagree about what
+  // belongs on a founder's morning or which cards duplicate one another.
+  const board = buildFounderBoard(raw, { now: report.generatedAt });
+  const { hero: top, remainder } = splitBoard(board.ranked, 20);
+  const ranked = board.ranked;
+  const lead = top[0] ?? ranked[0] ?? raw[0];
+  const secondary = top.slice(1, 4);
+  const latest = ranked.slice(0, 30);
+  const photoCount = cardsWithImages(ranked).slice(0, 90).length;
+
+  // A desk room draws from the remainder, never from the hero — a story that
+  // appears three times on one page is the thing this pass exists to stop.
   const sections = NEWS_CATEGORIES.filter((c) => c.id !== "Top News")
     .map((c) => ({
       id: c.id,
       label: c.label,
       color: c.color,
-      stories: cards
+      stories: remainder
         .filter((card) => primaryCategory(card.categories) === c.id)
         .slice(0, 5),
     }))
@@ -61,6 +74,8 @@ export async function loadLayoutExampleData(): Promise<LayoutExampleData> {
     secondary,
     top,
     latest,
+    remainder,
+    clustered: board.clustered,
     sections,
     briefing: {
       date: new Date(report.generatedAt).toLocaleDateString("en-US", {
@@ -86,6 +101,10 @@ export async function loadLayoutExampleData(): Promise<LayoutExampleData> {
       sources: report.sourcesUsed.length,
     },
   };
+}
+
+function cardsWithImages(cards: PortalCardData[]): PortalCardData[] {
+  return cards.filter((card) => Boolean(card.imageUrl));
 }
 
 export { categoryColor, primaryCategory };

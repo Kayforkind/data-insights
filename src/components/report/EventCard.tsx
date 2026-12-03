@@ -77,15 +77,17 @@ export function EventCard({ event }: { event: ReportEvent }) {
         </p>
       ) : null}
 
-      {/* 5W1H exhibit table */}
+      {/* 5W1H exhibit table — only the fields we genuinely filled. A row that
+          reads "How: Outbound link only. No licensed full text." taught
+          readers to skim past the whole table, so empty rows are dropped
+          rather than padded with the rights notice. */}
       <table className="report-table mt-4 w-full text-[12.5px]">
         <tbody>
           <Row k="Who" v={event.who} />
           <Row k="What" v={event.what} />
           <Row k="When" v={formatPostedAt(event.publishedAt)} />
           <Row k="Where" v={event.where} />
-          <Row k="Why" v={event.why} />
-          <Row k="How" v={event.how} last />
+          <Row k="Why" v={event.why} last />
         </tbody>
       </table>
 

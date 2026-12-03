@@ -1,4 +1,5 @@
 import type { NewsCategory, SourceId } from "./types";
+import { hasDecisiveFounderSignal, isConsumerFluff } from "./relevance";
 
 /**
  * Broad news-section categories (newspaper-style), layered on top of the
@@ -32,6 +33,13 @@ export const NEWS_CATEGORIES: { id: NewsCategory; label: string; color: string }
   { id: "Other", label: "Other", color: "#758093" },
 ];
 
+/**
+ * Desks that consumer product content must never occupy. Named rather than
+ * derived, because the audit was specific: how-tos in AI, Windows tips in
+ * Software & Dev, and device advice in Climate & Energy.
+ */
+const CONSUMER_INTRUDES_ON: NewsCategory[] = ["AI", "Software & Dev", "Climate & Energy"];
+
 const CATEGORY_COLOR: Record<NewsCategory, string> = Object.fromEntries(
   NEWS_CATEGORIES.map((c) => [c.id, c.color]),
 ) as Record<NewsCategory, string>;
@@ -61,7 +69,8 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       "breach", "vulnerab", "exploit", "malware", "ransomware", "phishing",
       "zero-day", "0day", "cve", "backdoor", "botnet", "data leak",
       "encryption", "spyware", "ddos", "hacker", "cyber", "stealer",
-      "security research", "password",
+      "security research", "password", "rce", "patch tuesday",
+      "security patch", "openssh",
     ],
   },
   {
@@ -130,9 +139,10 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       "programming", "software", "linux", "kernel", " api", "dns",
       "sdk", " cli", "library", "framework", "deploy", "devops",
       "database", " ros2", "compiler", "self-host",
-      " rust", "rust ", "htmx", " key-value", "linux", "windows 7",
-      "windows 11", " windows ", " gui", "guis ", "distro", "kernel",
-      "twelve-factor", " dram",
+      " rust", "rust ", "htmx", " key-value",
+      "distro", "twelve-factor",
+      // "windows", " gui" and " dram" used to live here, which is how the
+      // Windows Media Creation Tool became a developer story.
     ],
   },
   {
@@ -182,8 +192,12 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       " ai ", "ai-", " ai,", " ai.", " ai's", "a.i.", "artificial intelligence",
       " llm", "llm ", "gpt", "openai", "anthropic", "claude", "gemini",
       "copilot", "machine learning", "deep learning", "neural network",
-      "chatbot", "foundation model", " model", "agent", "qwen",
-      "glm", "open-weight", "open weight", "llama", "grok",
+      "chatbot", "foundation model", "language model", "agentic",
+      "open-weight", "open weight", "llm", "qwen",
+      "glm", "llama", "grok",
+      // The bare tokens " model" and "agent" are gone: they matched "Model S",
+      // "business model" and "travel agent", and "Galaxy AI" was enough to file
+      // a Samsung phone review under AI.
     ],
   },
   {
@@ -215,7 +229,11 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
  */
 function defaultCategoryForSource(source: SourceId): NewsCategory {
   switch (source) {
+    // Hacker News is general interest with a technical readership, not a
+    // developer feed: "no lexicon match" there was being filed as Developer
+    // Tools, which put unrelated stories on the wrong desk every hour.
     case "hackernews":
+      return "Other";
     case "github":
       return "Software & Dev";
     case "producthunt":
@@ -271,6 +289,22 @@ export function classifyCategories(
   }
   if (out.length === 0) {
     out.push(source ? defaultCategoryForSource(source) : "Other");
+  }
+
+  // Desk gate. A phone review containing "Galaxy AI" was landing in the AI
+  // rail, and a Windows tips post in Software & Dev, because one keyword beat
+  // the whole story. Those three desks are the ones the audit named; a games
+  // console review stays in Gaming, and a genuinely news-bearing headline —
+  // "how to patch the OpenSSH RCE" — keeps its real desk.
+  if (isConsumerFluff(title, excerpt) && !hasDecisiveFounderSignal(title, excerpt)) {
+    const polluted = out.filter((c) => CONSUMER_INTRUDES_ON.includes(c));
+    if (polluted.length > 0) {
+      const honest = out.filter((c) => !CONSUMER_INTRUDES_ON.includes(c));
+      return honest.length > 0 ? honest : ["Consumer Tech"];
+    }
+    // An unclassified consumer how-to should not default to a research or
+    // unknown desk just because its source usually files elsewhere.
+    if (out.length === 1 && out[0] === "Other") return ["Consumer Tech"];
   }
   return out;
 }

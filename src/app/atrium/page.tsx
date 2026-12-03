@@ -5,8 +5,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "The Atrium — Navigators Insights",
-  description: "The live news river: latest stories, desks, and themes worth watching.",
+  title: "The River — today's founder-relevant stories — Navigators Insights",
+  description:
+    "The live river: founder-relevant stories ranked by substance rather than arrival, with near-duplicates folded into one card that names every source.",
+  alternates: { canonical: "/atrium" },
 };
 
 type Props = {

@@ -1,5 +1,5 @@
-import { readArchiveStories, updateStoryEnrichment } from "@/lib/storyArchive";
-import { analyzeStory, ASSESSMENT_VERSION } from "@/lib/enrich";
+import { readArchiveStories, readArchiveStoriesRaw, updateStoryEnrichment } from "@/lib/storyArchive";
+import { analyzeStory, ASSESSMENT_VERSION, CHAIN_VERSION, isRealAssessment } from "@/lib/enrich";
 import { readPeople } from "@/lib/inspiration/store";
 import { ensurePortrait } from "@/lib/inspiration/portraits";
 
@@ -105,7 +105,14 @@ export function startBackfill(
     try {
       // ---- Phase 1: assessments -------------------------------------
       const stories = (await readArchiveStories()).filter(
-        (story) => !story.enrichment || (story.enrichment.assessmentVersion ?? 1) < ASSESSMENT_VERSION,
+        (story) =>
+          !story.enrichment ||
+          (story.enrichment.assessmentVersion ?? 1) < ASSESSMENT_VERSION ||
+          // A stub written by an older chain is unfinished business, not a
+          // result: without this, a repair leaves the visible board saying
+          // "From the publisher" for six more hours.
+          (!isRealAssessment(story.enrichment) &&
+            (story.enrichment.chainVersion ?? 1) < CHAIN_VERSION),
       );
       s.assessmentsTotal = stories.length;
       s.assessmentsDone = 0;
@@ -161,16 +168,16 @@ export function startBackfill(
       if (wantImages && !s.stop) {
         s.phase = "images";
         const { runStoryImagePass } = await import("@/lib/storyImages");
-        // Paint until the archive has no imageless stories left (or the job
-        // is stopped). Each iteration re-derives the candidate list, so
-        // progress is honest even when some paints fail.
+        const { storyArtWorklist } = await import("@/lib/storyImageQuality");
+        // Illustrate until no story still needs a picture (or the job is
+        // stopped). The queue is read from the RAW archive so briefed-but-
+        // unpainted stories are included — otherwise a pass with nothing left
+        // to brief would break out and leave them on plates forever.
         for (;;) {
           if (s.stop) break;
-          const remaining = (await readArchiveStories()).filter(
-            (story) => !story.imageUrl && !story.storyImagePrompt,
-          );
-          s.imagesTotal = s.imagesDone + remaining.length;
-          if (remaining.length === 0) break;
+          const { items } = storyArtWorklist(await readArchiveStoriesRaw());
+          s.imagesTotal = s.imagesDone + items.length;
+          if (items.length === 0) break;
           const result = await runStoryImagePass(4);
           if (result.briefed === 0 && result.painted === 0 && result.found === 0) break; // stalled
           s.imagesDone += result.painted + result.found;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { PerspectivesAdmin } from "@/components/perspectives/PerspectivesAdmin";
 import { isAdminSession } from "@/lib/adminAuth";
 import { AdminGate } from "@/components/admin/AdminGate";

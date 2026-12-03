@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SearchClient } from "@/components/search/SearchClient";
 
 export const metadata: Metadata = {
   title: "Search the archive — Navigators Insights",
   description: "Full-text search over every archived live story, assessment, entity and topic.",
+  alternates: { canonical: "/search" },
+  // A search results page is not a destination: indexing it fills an index with
+  // query fragments.
+  robots: { index: false, follow: true },
 };
 
 export default function SearchPage() {

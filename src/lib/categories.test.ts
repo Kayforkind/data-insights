@@ -42,9 +42,35 @@ test("zero-signal Product Hunt items default to Startups & Products", () => {
   assert.deepEqual(classifyCategories("Pluto", undefined, "producthunt"), ["Startups & Products"]);
 });
 
-test("zero-signal GitHub and Hacker News items default to Software & Dev", () => {
+test("zero-signal GitHub defaults to Software & Dev, HN does not", () => {
   assert.deepEqual(classifyCategories("some-repo", undefined, "github"), ["Software & Dev"]);
-  assert.deepEqual(classifyCategories("Xylophone quarterly results", undefined, "hackernews"), ["Software & Dev"]);
+  // Hacker News is general interest with a technical readership, not a
+  // developer feed — defaulting it to Developer Tools filed unrelated stories
+  // on the wrong desk every hour.
+  assert.deepEqual(classifyCategories("Xylophone quarterly results", undefined, "hackernews"), ["Other"]);
+});
+
+test("consumer product content is kept out of the founder desks", () => {
+  // The audit's exact examples: a Galaxy phone with "Galaxy AI" in the AI rail,
+  // a Windows tips post in Software & Dev.
+  assert.deepEqual(
+    classifyCategories("Samsung Galaxy S24 review: Galaxy AI grows up"),
+    ["Consumer Tech"],
+  );
+  assert.deepEqual(
+    classifyCategories("How to use the Windows Media Creation Tool"),
+    ["Consumer Tech"],
+  );
+  // …while a specific desk the story genuinely belongs to survives the gate,
+  // and a how-to that carries real news keeps its news desk.
+  assert.equal(
+    primaryCategory(classifyCategories("Nintendo Switch 2 review: handheld gaming gets serious")),
+    "Gaming",
+  );
+  assert.equal(
+    primaryCategory(classifyCategories("How to patch the OpenSSH RCE in your fleet")),
+    "Cybersecurity",
+  );
 });
 
 test("zero-signal Verge items default to Consumer Tech", () => {
@@ -92,7 +118,9 @@ test("every intake source has an assessment and a desk default", () => {
       `missing assessment: ${id}`,
     );
     const desk = classifyCategories("Xylophone zzzz", undefined, id)[0];
-    if (id === "reddit") assert.equal(desk, "Other");
+    // Sources with no reliable desk signal are allowed to say so rather than
+    // force a story onto a desk it does not belong to.
+    if (id === "reddit" || id === "hackernews") assert.equal(desk, "Other");
     else assert.notEqual(desk, "Other", `${id} should not default to Other`);
   }
 });

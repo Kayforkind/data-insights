@@ -4,6 +4,7 @@ import type { StoryFingerprint } from "./incremental";
 import { classifyCategories } from "./categories";
 import { decodeEntities } from "./rights";
 import { normalizeImageUrl } from "./imageUrl";
+import { applyStoryImagePlan } from "./storyImageQuality";
 import { findCanonicalDuplicate, titleKey } from "./dedup";
 
 /**
@@ -179,12 +180,24 @@ export async function mergeStoriesIntoArchive(events: ReportEvent[]): Promise<nu
   return run;
 }
 
-/** All archived stories, newest first, with news categories guaranteed. */
-export async function readArchiveStories(): Promise<ReportEvent[]> {
+/** Ground truth: every archived story, newest first, exactly as stored. */
+export async function readArchiveStoriesRaw(): Promise<ReportEvent[]> {
   const archive = await readArchive();
   return Object.values(archive.stories)
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .map((s) => backfillCategories(s));
+}
+
+/**
+ * Stories as readers see them: same order, but every card carries a real,
+ * un-shared picture. Publisher chrome (logos, social/OG defaults) and images
+ * already shown on a newer story are dropped here, so the card falls back to
+ * commissioned art (or its typographic plate) instead of a blank-looking
+ * tile. The stored rows are untouched — writers, the studio and the archive
+ * itself use readArchiveStoriesRaw for ground truth.
+ */
+export async function readArchiveStories(): Promise<ReportEvent[]> {
+  return applyStoryImagePlan(await readArchiveStoriesRaw());
 }
 
 export async function readStory(id: string): Promise<ReportEvent | null> {

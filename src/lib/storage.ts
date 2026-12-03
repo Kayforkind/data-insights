@@ -27,6 +27,8 @@ export interface DocStore {
   read(name: string): Promise<string | null>;
   /** Persist a raw document body (atomic per document). */
   write(name: string, body: string): Promise<void>;
+  /** Remove a document completely (avoiding empty tombstone keys in KV). */
+  delete?(name: string): Promise<void>;
   /** Names starting with the prefix, sorted (daily/weekly report lists). */
   list(prefix: string): Promise<string[]>;
   /**
@@ -34,9 +36,11 @@ export interface DocStore {
    * When present, `readDoc` keeps a validated parse cache — the multi-MB
    * story/idea/perspective archives were being re-parsed on every request,
    * which was the site's largest latency cost. Stores without stat (KV,
-   * memory) simply skip the cache.
+   * memory) use a short-TTL isolate parse cache when `ttlCacheMs` is set.
    */
   stat?(name: string): Promise<string | null>;
+  /** Optional short-TTL in-isolate parse cache window (ms) for KV stores. */
+  ttlCacheMs?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -59,6 +63,13 @@ export function fileDocStore(dir: string = DATA_DIR): DocStore {
       const tmp = `${file}.tmp`;
       await fs.writeFile(tmp, body, "utf8");
       await fs.rename(tmp, file);
+    },
+    async delete(name) {
+      try {
+        await fs.unlink(filePath(name));
+      } catch {
+        // already gone
+      }
     },
     async list(prefix) {
       try {
@@ -88,7 +99,12 @@ export function fileDocStore(dir: string = DATA_DIR): DocStore {
 export interface KVNamespaceLike {
   get(key: string, type?: "text"): Promise<string | null>;
   put(key: string, value: string): Promise<void>;
-  list(options?: { prefix?: string }): Promise<{ keys: { name: string }[] }>;
+  delete?(key: string): Promise<void>;
+  list(options?: { prefix?: string; cursor?: string }): Promise<{
+    keys: { name: string }[];
+    list_complete?: boolean;
+    cursor?: string;
+  }>;
 }
 
 /** In-memory KV for tests and local dry runs of the cloud path. */
@@ -100,6 +116,9 @@ export function memoryKvDocStore(seed?: Record<string, string>): DocStore {
     },
     async write(name, body) {
       map.set(name, body);
+    },
+    async delete(name) {
+      map.delete(name);
     },
     async list(prefix) {
       return [...map.keys()].filter((k) => k.startsWith(prefix)).sort().reverse();
@@ -199,6 +218,7 @@ export function docStore(): DocStore {
 
 export function kvDocStore(kv: KVNamespaceLike): DocStore {
   return {
+    ttlCacheMs: 20_000,
     async read(name) {
       try {
         return await kv.get(name, "text");
@@ -209,14 +229,29 @@ export function kvDocStore(kv: KVNamespaceLike): DocStore {
     async write(name, body) {
       await kv.put(name, body);
     },
+    async delete(name) {
+      if (typeof kv.delete === "function") {
+        await kv.delete(name);
+      } else {
+        await kv.put(name, "");
+      }
+    },
     async list(prefix) {
       try {
-        const res = await kv.list({ prefix: `${prefix}` });
-        return res.keys
-          .map((k) => k.name)
-          .filter((n) => n.startsWith(prefix) && n.endsWith(".json"))
-          .sort()
-          .reverse();
+        const collected: string[] = [];
+        let cursor: string | undefined;
+        // Walk up to 5 cursor pages so >1,000 keys never silently truncate.
+        for (let page = 0; page < 5; page++) {
+          const res = await kv.list(cursor ? { prefix: `${prefix}`, cursor } : { prefix: `${prefix}` });
+          for (const k of res.keys) {
+            if (k.name.startsWith(prefix) && k.name.endsWith(".json")) {
+              collected.push(k.name);
+            }
+          }
+          if (res.list_complete !== false || !res.cursor) break;
+          cursor = res.cursor;
+        }
+        return collected.sort().reverse();
       } catch {
         return [];
       }
@@ -224,14 +259,15 @@ export function kvDocStore(kv: KVNamespaceLike): DocStore {
   };
 }
 
-/** Parse cache: per store instance → doc name → { token, value }. */
-const docParseCache = new WeakMap<DocStore, Map<string, { token: string; value: unknown }>>();
+/** Parse cache: per store instance → doc name → { token, at, value }. */
+const docParseCache = new WeakMap<DocStore, Map<string, { token: string; at: number; value: unknown }>>();
 
 /** Read + parse a JSON document, or null when absent/corrupt.
  *  Backed by a change-token-validated parse cache when the store supports
- *  stat — a 6MB archive parse per request was the site's biggest latency
- *  cost. `fresh: true` bypasses the cache for multi-writer hot ledgers
- *  (quota books, locks) where cross-process read-your-writes matters. */
+ *  stat (files) or a short-TTL isolate cache on KV — a 6MB archive parse per
+ *  request was the site's biggest latency cost. `fresh: true` bypasses the
+ *  cache for multi-writer hot ledgers (quota books, locks) where cross-process
+ *  read-your-writes matters. */
 export async function readDoc<T>(
   name: string,
   opts: { fresh?: boolean } = {},
@@ -255,7 +291,28 @@ export async function readDoc<T>(
     } catch {
       return null;
     }
-    cache.set(name, { token, value });
+    cache.set(name, { token, at: Date.now(), value });
+    return value;
+  }
+  if (store.ttlCacheMs && !opts.fresh) {
+    let cache = docParseCache.get(store);
+    if (!cache) {
+      cache = new Map();
+      docParseCache.set(store, cache);
+    }
+    const hit = cache.get(name);
+    if (hit && Date.now() - hit.at < store.ttlCacheMs) {
+      return hit.value as T;
+    }
+    const raw = await store.read(name);
+    if (raw === null) return null;
+    let value: T;
+    try {
+      value = JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+    cache.set(name, { token: "ttl", at: Date.now(), value });
     return value;
   }
   const raw = await store.read(name);
@@ -274,8 +331,23 @@ export async function writeDoc(name: string, value: unknown): Promise<void> {
   if (store.stat) {
     const token = await store.stat(name);
     const cache = docParseCache.get(store);
-    if (token !== null && cache) cache.set(name, { token, value });
+    if (token !== null && cache) cache.set(name, { token, at: Date.now(), value });
+  } else if (store.ttlCacheMs) {
+    let cache = docParseCache.get(store);
+    if (!cache) {
+      cache = new Map();
+      docParseCache.set(store, cache);
+    }
+    cache.set(name, { token: "ttl", at: Date.now(), value });
   }
+}
+
+/** Delete a document if supported and invalidate any cached parse entry. */
+export async function deleteDoc(name: string): Promise<void> {
+  const store = docStore();
+  if (store.delete) await store.delete(name);
+  else await store.write(name, "");
+  docParseCache.get(store)?.delete(name);
 }
 
 /** Read + parse + write back one document without ever touching the parse
@@ -285,9 +357,10 @@ export async function updateDoc<T>(
   fallback: T,
   mutate: (value: T) => T | void | Promise<T | void>,
 ): Promise<T> {
+  const store = docStore();
   const current =
     (await (async () => {
-      const raw = await docStore().read(name);
+      const raw = await store.read(name);
       if (raw === null) return fallback;
       try {
         return JSON.parse(raw) as T;
@@ -297,7 +370,8 @@ export async function updateDoc<T>(
     })()) ?? fallback;
   const mutated = await mutate(current);
   const next = (mutated ?? current) as T;
-  await docStore().write(name, JSON.stringify(next, null, 2));
+  await store.write(name, JSON.stringify(next, null, 2));
+  docParseCache.get(store)?.delete(name);
   return next;
 }
 

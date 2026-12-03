@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { SOURCES } from "@/lib/types";
 import type { SourceId } from "@/lib/types";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { DeskStories } from "@/components/news/DeskStories";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { readLikes } from "@/lib/likes";
@@ -27,6 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lead = leadDesk(groupByPrimaryDesk(stories));
   return {
     title: lead ? `${lead} — Navigators Insights` : "Our desks — Navigators Insights",
+    description: `Everything we have archived from this source, with the desk it lands on and how often it is read.`,
+    alternates: { canonical: `/sources/${id}` },
   };
 }
 

@@ -4,8 +4,11 @@ import "./globals.css";
 import { AmbientLayer } from "@/components/AmbientLayer";
 import { DoorWipe } from "@/components/DoorWipe";
 import { MobileTabBar } from "@/components/MobileTabBar";
+import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
+import { siteUrl } from "@/lib/siteUrl";
+import { navRooms } from "@/lib/navRooms";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,10 +26,26 @@ const serif = Source_Serif_4({
   display: "swap",
 });
 
+/**
+ * `metadataBase` is what makes a relative `alternates.canonical` legal — before
+ * it existed every room inherited the same home-page metadata, so /report,
+ * /trends and /weekly all told a crawler they were the front page.
+ */
 export const metadata: Metadata = {
-  title: "Navigators Insights — Intelligence Platform for Founders & Innovators",
+  metadataBase: new URL(siteUrl()),
+  title: "Navigators Insights — the overnight Scout Report for technical founders",
   description:
-    "Live source registry, theme taxonomy, and daily synthesized scout reports for founders and innovators — structured with 5W1H and forward-looking impact analysis.",
+    "A daily decision brief built from public signals: what moved for builders, why it matters within 90 days, and an explicit list of what we skipped.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "Navigators Insights",
+    title: "Navigators Insights",
+    description:
+      "A daily decision brief built from public signals: what moved for builders, why it matters within 90 days, and what we skipped.",
+    url: "/",
+  },
+  twitter: { card: "summary", title: "Navigators Insights" },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   appleWebApp: {
@@ -43,7 +62,7 @@ export const viewport: Viewport = {
   themeColor: "#0c172b",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -51,6 +70,8 @@ export default function RootLayout({
   // Pre-launch the front page is the splash, so the room tabs must not leak
   // there. After LAUNCH_MODE=1, "/" is the atrium and the tabs return.
   const launched = process.env.LAUNCH_MODE === "1";
+  // Which rooms exist right now (the Hall of Fame is gated on dossiers).
+  const { showInspiration } = await navRooms();
   return (
     <html
       lang="en"
@@ -65,10 +86,13 @@ export default function RootLayout({
           {/* The building's shell: one lamp pool + one grain, under every room */}
           <AmbientLayer />
           {children}
+          {/* Attribution + trust links on every public surface (hidden on the
+              operator desks by the gate inside). */}
+          <SiteFooter />
           {/* Walking between rooms: View Transitions door-wipe (visual plan Phase 0) */}
           <DoorWipe />
           {/* App-style bottom navigation on phones */}
-          <MobileTabBar hideOnSplash={!launched} />
+          <MobileTabBar hideOnSplash={!launched} showInspiration={showInspiration} />
         </ThemeProvider>
       </body>
     </html>

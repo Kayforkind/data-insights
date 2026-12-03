@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
 import { InspirationAdmin } from "@/components/inspiration/InspirationAdmin";
 import { BackfillCard } from "@/components/admin/BackfillCard";
@@ -39,9 +39,12 @@ export default async function InspirationAdminPage() {
             forums, talks, code — and builds their daily dossier. Switch to auto mode to let
             popularity decide who&apos;s next.
           </p>
-          <a href="/agents" className="mt-3 inline-flex text-[12.5px] font-semibold text-gold-soft hover:text-gold">
+          <Link href="/agents" className="mt-3 inline-flex text-[12.5px] font-semibold text-gold-soft hover:text-gold">
             The Engine Room — agent roster &amp; output stats →
-          </a>
+          </Link>
+          <Link href="/admin/story-images" className="mt-3 ml-4 inline-flex text-[12.5px] font-semibold text-gold-soft hover:text-gold">
+            Story image desk — paint the picture backlog →
+          </Link>
         </div>
       </header>
       <InspirationAdmin

@@ -2,13 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SmartImage } from "@/components/SmartImage";
 import { ReactionsBar } from "@/components/ReactionsBar";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { readCommentsForStory } from "@/lib/comments";
 import { readStory, readArchiveStories } from "@/lib/storyArchive";
-import { ensureEnriched } from "@/lib/enrich";
+import { isWeakStoryImage } from "@/lib/storyImageQuality";
+import { ensureEnriched, isRealAssessment } from "@/lib/enrich";
+import {
+  basisLabel,
+  storyMetaDescription,
+  storyMetaTitle,
+} from "@/lib/metaCopy";
 import { readIdeasForStory } from "@/lib/ideaStore";
 import { readReactionsFor } from "@/lib/reactions";
 import { relatedStories } from "@/lib/related";
@@ -34,9 +40,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const story = await readStory(id);
   if (!story) return { title: "Story not found — Navigators Insights" };
-  const description = (story.summary || story.what || story.title).slice(0, 300);
+  // The description is built from our assessment only when we truly have one,
+  // and otherwise from the publisher's teaser or a neutral dateline — never
+  // from the classifier's dek, which could read
+  // "Our take: … Headline only; not an article body." and turned every social
+  // card into an advertisement for the article we did not have.
+  const description = storyMetaDescription({
+    title: story.title,
+    sourceLabel: SOURCES[story.source]?.label ?? story.source,
+    publishedAt: story.publishedAt,
+    excerpt: story.excerpt,
+    assessmentSummary: story.enrichment?.summary,
+    hasAssessment: isRealAssessment(story.enrichment),
+  });
+  // Social previews skip the same publisher chrome the cards reject.
+  const previewImage = isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl;
   return {
-    title: `${story.title} — Navigators Insights`,
+    title: storyMetaTitle(story.title),
     description,
     alternates: { canonical: `/story/${story.id}` },
     openGraph: {
@@ -46,24 +66,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `/story/${story.id}`,
       publishedTime: new Date(story.publishedAt).toISOString(),
       siteName: "Navigators Insights",
-      ...(story.imageUrl ? { images: [{ url: `/api/img?url=${encodeURIComponent(story.imageUrl)}` }] } : {}),
+      ...(previewImage ? { images: [{ url: `/api/img?u=${encodeURIComponent(previewImage)}` }] } : {}),
     },
     twitter: {
-      card: story.imageUrl ? "summary_large_image" : "summary",
+      card: previewImage ? "summary_large_image" : "summary",
       title: story.title,
       description,
-      ...(story.imageUrl ? { images: [`/api/img?url=${encodeURIComponent(story.imageUrl)}`] } : {}),
+      ...(previewImage ? { images: [`/api/img?u=${encodeURIComponent(previewImage)}`] } : {}),
     },
   };
 }
 
-const FIVE_W1H: { key: keyof ReportEvent; label: string }[] = [
+/**
+ * The factual half of 5W1H. Who/What/When/Where are extracted from the
+ * headline and the feed, and are as reliable as the headline is. "Why it
+ * matters" is a judgment that belongs in the assessment panel, next to the
+ * text it was drawn from — printing it here produced the audit's
+ * "Why: ai, ev signal(s) detected from Engadget."
+ */
+const FACTS: { key: keyof ReportEvent; label: string }[] = [
   { key: "who", label: "Who" },
   { key: "what", label: "What" },
   { key: "when", label: "When" },
   { key: "where", label: "Where" },
-  { key: "why", label: "Why it matters" },
-  { key: "how", label: "How" },
 ];
 
 export default async function StoryPage({ params }: Props) {
@@ -71,9 +96,11 @@ export default async function StoryPage({ params }: Props) {
   const story = await readStory(id);
   if (!story) notFound();
 
-  const meta = SOURCES[story.source];
+  const meta = SOURCES[story.source] ?? { label: story.source, accent: "#394f7d" };
   const contributor = contributorForCategories(story.categories);
   const all = await readArchiveStories();
+  // Cards drop brand marks and repeated images; the hero follows the same rule.
+  const heroImage = all.find((s) => s.id === story.id)?.imageUrl;
   const related = relatedStories(story, all, 4);
   const others = related.length > 0 ? related.map((r) => r.story) : all.filter((s) => s.id !== story.id).slice(0, 4);
   const perspective = await readPerspective(story.id);
@@ -88,7 +115,7 @@ export default async function StoryPage({ params }: Props) {
       <header className="relative overflow-hidden bg-navy-deep text-white">
         <div className="absolute inset-0 opacity-45">
           <SmartImage
-            src={story.imageUrl}
+            src={heroImage}
             alt=""
             className="h-full w-full object-cover"
             fallbackLabel={primaryCategory(story.categories)}
@@ -163,10 +190,11 @@ export default async function StoryPage({ params }: Props) {
       <div className="mx-auto max-w-4xl px-5 py-10 sm:px-8">
         {/* Rights notice */}
         <p className="rounded-sm border border-rule bg-surface p-4 text-xs leading-5 text-ink-soft">
-          <strong className="text-ink">About this page.</strong> {UNLICENSED_NOTICE} The
-          editorial assessment below is written in our own words by a rotating house contributor
-          using a language model as a research assistant, after reading the article — the
-          publisher&apos;s text itself is never stored or republished.
+          <strong className="text-ink">About this page.</strong> {UNLICENSED_NOTICE} When we
+          publish an assessment it is written in our own words, from whatever text was
+          publicly available to us, with a language model as a research assistant — the
+          publisher&apos;s article is never stored or republished. Each story says which text that
+          was.
         </p>
 
         {/* Editorial assessment — streams in while the contributor researches the article */}
@@ -191,13 +219,21 @@ export default async function StoryPage({ params }: Props) {
           </blockquote>
         ) : null}
 
-        {/* 5W1H grid */}
+        {/* The factual fields we can stand behind, plus what we actually held */}
         <section className="mt-8">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
-            Our 5W1H classification
-          </h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {FIVE_W1H.map(({ key, label }) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+              The facts of this story
+            </h2>
+            <span
+              className="rounded-full border border-rule bg-surface px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] text-muted"
+              title="How much of the article we held while classifying it."
+            >
+              {basisLabel(story.contentBasis)}
+            </span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {FACTS.map(({ key, label }) => (
               <div key={key} className="paper-card p-4">
                 <div className="text-[10px] uppercase tracking-[0.15em] text-muted">{label}</div>
                 <p className="mt-1.5 text-[13px] leading-5 text-ink">
@@ -411,6 +447,14 @@ async function AssessmentPanel({ storyId, contributor }: { storyId: string; cont
   const fresh = await readStory(storyId);
   if (!fresh) return null;
   const enrichment = await ensureEnriched(fresh);
+  // The deterministic fallback is a placeholder stored under the *current*
+  // schema version, so every "do we have an assessment?" check answers yes.
+  // Only a real model result may be printed as our reading of the story —
+  // this is the story page's half of the bug the trends board had, where
+  // placeholder text was labelled "our assessment".
+  if (!isRealAssessment(enrichment)) {
+    return <AssessmentPending story={fresh} contributor={contributor} />;
+  }
   const isAI = enrichment.model !== "deterministic";
   void contributor;
 
@@ -494,8 +538,51 @@ async function AssessmentPanel({ storyId, contributor }: { storyId: string; cont
       ) : null}
 
       <p className="mt-4 border-t border-rule pt-3 text-[10px] uppercase tracking-[0.14em] text-muted">
-        Generated {new Date(enrichment.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · our own words, based on the full article
+        Generated {new Date(enrichment.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · our own words, from the {basisLabel(fresh.contentBasis).toLowerCase()} we held
       </p>
+    </section>
+  );
+}
+
+/**
+ * No real assessment yet. Says so, shows what we do have, and links out —
+ * instead of dressing the classifier's placeholder up as a finding.
+ */
+function AssessmentPending({
+  story,
+  contributor,
+}: {
+  story: ReportEvent;
+  contributor: ReturnType<typeof contributorForCategories>;
+}) {
+  return (
+    <section className="mt-6 rounded-md border border-dashed border-rule bg-surface p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+          <span aria-hidden>◇</span> Our assessment is queued
+        </h2>
+        <span className="rounded-full bg-surface-3 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+          {basisLabel(story.contentBasis)}
+        </span>
+      </div>
+      <p className="mt-4 font-serif-display text-lg leading-8 text-ink">
+        {story.excerpt
+          ? story.excerpt
+          : "We hold the publisher's headline and link, and nothing longer — there is not enough text here for an honest assessment yet."}
+      </p>
+      <p className="mt-3 text-[13px] leading-6 text-ink-soft">
+        {contributor.name} has not filed a brief on this story. The assessment desk runs on a
+        schedule and will fill this in once it has the text to work from; until then we would
+        rather show you nothing of ours than something we invented.
+      </p>
+      <a
+        href={story.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-5 inline-flex items-center gap-2 rounded-sm border border-rule px-4 py-2.5 text-[13px] font-medium text-indigo transition hover:border-gold hover:text-gold"
+      >
+        Read the original at {SOURCES[story.source]?.label ?? story.source} ↗
+      </a>
     </section>
   );
 }

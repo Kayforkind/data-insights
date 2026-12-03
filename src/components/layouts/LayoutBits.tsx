@@ -2,6 +2,27 @@ import Link from "next/link";
 import { PostedDate } from "@/components/PostedDate";
 import { categoryColor, primaryCategory } from "@/lib/categories";
 import type { PortalCardData } from "@/lib/rights";
+import { SOURCES } from "@/lib/types";
+
+/**
+ * Names the other outlets that ran the same event. Clustering happens at
+ * render time now, so this is the line that turns "the same story three times"
+ * into "one story, three desks" — which is information rather than repetition.
+ */
+export function AlsoOn({ card, className = "" }: { card: PortalCardData; className?: string }) {
+  const others = card.alsoOn ?? [];
+  if (others.length === 0) return null;
+  const labels = others.map((id) => SOURCES[id]?.label ?? id);
+  return (
+    <span
+      className={`text-[10px] uppercase tracking-[0.14em] text-muted ${className}`}
+      title={`${labels.join(", ")} ran the same story — counted once.`}
+    >
+      Also on {labels.slice(0, 3).join(", ")}
+      {labels.length > 3 ? ` +${labels.length - 3}` : ""}
+    </span>
+  );
+}
 
 /** Category dot + label, as a small museum-style chip. */
 export function CategoryChip({ card, className = "" }: { card: PortalCardData; className?: string }) {

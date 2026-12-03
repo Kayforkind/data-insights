@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { TOPICS } from "@/lib/types";
 import type { Topic } from "@/lib/types";
 import { TOPIC_TAXONOMY } from "@/lib/sourceAssessments";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { topicColor } from "@/components/report/TopicBadge";
 import { LaidOutStories } from "@/components/news/LaidOutStories";
 import { readArchiveStories } from "@/lib/storyArchive";
@@ -15,12 +15,6 @@ import { layoutFromSearchParam } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-export function generateStaticParams() {
-  return TOPICS.map((t) => ({
-    topic: t.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-  }));
-}
 
 // Topic-specific analysis questions (extends the brainstormer).
 const TOPIC_QUESTIONS: Record<Topic, string[]> = {
@@ -111,7 +105,11 @@ export async function generateMetadata({
     (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slug,
   );
   if (!topic) return { title: "Topic not found — Navigators Insights" };
-  return { title: `${topic} — Navigators Insights` };
+  return {
+    title: `${topic} — Navigators Insights`,
+    description: `The ${topic} stories we have archived, ranked by founder relevance, each labelled with the text our own assessment was written from.`,
+    alternates: { canonical: `/topics/${slug}` },
+  };
 }
 
 export default async function TopicDetailPage({

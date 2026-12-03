@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "./InspirationHero";
 import { PortraitLamp } from "./PortraitLamp";
 import { Reveal } from "./Reveal";

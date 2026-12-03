@@ -100,6 +100,33 @@ export interface SourceHealthSummary {
   failingSources: { id: SourceId; consecutiveFailures: number; lastError: string | null }[];
 }
 
+/**
+ * A record with the idle time resolved.
+ *
+ * Assembled here, not in the component, because reading the clock during a
+ * render is impure — and because "how long since this source last answered"
+ * is a fact about the health store, not about the view that prints it.
+ */
+export interface SourceHealthView extends SourceHealthRecord {
+  /** ms since the last success, or null when it has never succeeded. */
+  lastSuccessAgeMs: number | null;
+}
+
+export interface SourceHealthBoard {
+  summary: SourceHealthSummary;
+  records: SourceHealthView[];
+  /** Read at assembly time; the caller prints it rather than "now". */
+  readAt: number;
+}
+
+export function sourceHealthBoard(now = Date.now()): SourceHealthBoard {
+  const records = getSourceHealthAll().map((rec) => ({
+    ...rec,
+    lastSuccessAgeMs: rec.lastSuccessAt === null ? null : Math.max(0, now - rec.lastSuccessAt),
+  }));
+  return { summary: sourceHealthSummary(), records, readAt: now };
+}
+
 /** Compact view for /api/health. A source is "untried" until its first attempt. */
 export function sourceHealthSummary(): SourceHealthSummary {
   const all = getSourceHealthAll();

@@ -1,4 +1,5 @@
 import { NEWS_CATEGORIES } from "./categories";
+import { isOffTopicTrend } from "./trendHygiene";
 import { chatJSON, HOUSE_VOICE } from "./enrich";
 import { trendKey, type TrendItem, type TrendMomentum } from "./trendPulseStore";
 import type { TrendCandidate } from "./trendPulseCollect";
@@ -18,10 +19,11 @@ import type { ReportEvent } from "./types";
 const CATEGORY_IDS = new Set<string>(NEWS_CATEGORIES.map((c) => c.id));
 const MOMENTUM = new Set<string>(["breaking", "surging", "rising"]);
 
-const SYSTEM = `You are the trends editor for Navigators Insights, a technology-and-world briefing site.
+const SYSTEM = `You are the trends editor for Navigators Insights, a technology-and-world briefing site for technical founders and builders.
 ${HOUSE_VOICE}
 You receive candidate topics with per-source mention weights (Google Trends, Google News, Wikipedia pageviews, Hacker News, Reddit, YouTube, Product Hunt / GitHub / Steam hot lists, and the site's own archive).
-Pick and rank the items most worth a busy reader's attention RIGHT NOW, and explain each in exactly two sentences, in a factual briefing voice: open on the concrete fact, no throat-clearing.
+Pick and rank the items most worth a busy builder's attention RIGHT NOW, and explain each in exactly two sentences, in a factual briefing voice: open on the concrete fact, no throat-clearing.
+Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, and major market or policy shifts. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
 Each source is a different kind of attention (developer community, mass search, encyclopedia interest, builder launches). The board must reflect that mix: never draw more than 8 of 12 items from a single source, and when a source's top items are newsworthy, include them.
 Hard rules:
 - Only use the provided candidates. Never invent a topic, number, or event.
@@ -54,6 +56,12 @@ export function validateLlmItem(
   const sentences = (raw.summary ?? "").split(/(?<=[.!?])\s+/).filter((s) => s.trim());
   const summary = sentences.slice(0, 2).join(" ").trim();
   if (!summary) return null;
+  const whyNow = raw.whyNow?.trim().slice(0, 240) || undefined;
+  // Post-synthesis hygiene: bare Wikipedia names ("Michael Caine") only reveal
+  // they are celebrity obituaries/filmographies once the model explains them.
+  if (isOffTopicTrend(candidate.title, `${summary} ${whyNow ?? ""} ${candidate.hint ?? ""}`)) {
+    return null;
+  }
   return {
     key,
     rank: 0,
@@ -62,7 +70,7 @@ export function validateLlmItem(
     summary,
     momentum,
     mentions: mentionsFor(candidate),
-    whyNow: raw.whyNow?.trim().slice(0, 240) || undefined,
+    whyNow,
     storyIds: [],
   };
 }
@@ -125,11 +133,24 @@ function candidateBlock(candidates: TrendCandidate[]): string {
       if (picked.length >= 60) break;
     }
   }
+  const bySourceMax = new Map<string, number>();
+  for (const [src, list] of bySource.entries()) {
+    bySourceMax.set(src, Math.max(1, list[0]?.weight ?? 1));
+  }
+  const normalizedCandidateScore = (c: TrendCandidate): number => {
+    let best = 0;
+    for (const [src, raw] of Object.entries(c.bySource)) {
+      const cap = bySourceMax.get(src) ?? Math.max(1, raw);
+      const norm = (Math.log10(Math.max(1, raw) + 1) / Math.log10(cap + 1)) * 100;
+      if (norm > best) best = norm;
+    }
+    return best + Math.max(0, c.sources.length - 1) * 35;
+  };
   return [...picked]
-    .sort((a, b) => b.weight - a.weight)
+    .sort((a, b) => normalizedCandidateScore(b) - normalizedCandidateScore(a))
     .map(
       (c, i) =>
-        `${i + 1}. ${c.title} — sources: ${c.sources.join(", ")}; combined weight ${c.weight}${c.hint ? `; context: "${c.hint}"` : ""}`,
+        `${i + 1}. ${c.title} — sources: ${c.sources.join(", ")}; score ${Math.round(normalizedCandidateScore(c))}/100 (raw weight ${c.weight})${c.hint ? `; context: "${c.hint}"` : ""}`,
     )
     .join("\n");
 }
@@ -139,10 +160,17 @@ function candidateBlock(candidates: TrendCandidate[]): string {
  * which model produced them; null model = deterministic fallback was used.
  */
 export async function synthesizeBoard(
-  candidates: TrendCandidate[],
+  incoming: TrendCandidate[],
   stories: ReportEvent[],
   geo?: TrendGeo,
 ): Promise<{ items: TrendItem[]; model: string | null }> {
+  // Hygiene first, before the model sees anything. Google Trends and Wikipedia
+  // pageviews answer "what did people search for", which on any given day
+  // includes tennis fixtures, celebrity ages and Wikipedia housekeeping — the
+  // audit found all three sitting in "what the world is moving on". Filtering
+  // here rather than at render time also stops the collector's candidate window
+  // from being spent on subjects no founder brief should carry.
+  const candidates = incoming.filter((c) => !isOffTopicTrend(c.title, c.hint));
   const pool = new Map(candidates.map((c) => [c.key, c]));
   if (candidates.length === 0) return { items: [], model: null };
 
@@ -201,7 +229,12 @@ export function deterministicBoard(
   candidates: TrendCandidate[],
   stories: ReportEvent[],
 ): TrendItem[] {
-  const ranked = [...candidates].sort((a, b) => b.weight - a.weight).slice(0, 12);
+  // Belt and braces: the fallback board is also reachable from paths that did
+  // not pass through the pool filter above.
+  const ranked = candidates
+    .filter((c) => !isOffTopicTrend(c.title, c.hint))
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 12);
   return ranked.map((c, i) => {
     const item: TrendItem = {
       key: c.key,

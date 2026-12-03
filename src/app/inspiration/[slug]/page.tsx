@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
 import { Reveal } from "@/components/inspiration/Reveal";
 import { StudyRing } from "@/components/inspiration/StudyRing";

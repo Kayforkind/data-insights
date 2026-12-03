@@ -3,14 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RefreshButton } from "@/components/portal/RefreshButton";
 
 /**
  * The operator's key (visual plan: the nav's service entrance).
  *
- * Locked: a small brass lock linking to the sign-in page.
- * Unlocked: a lit gold key linking to the admin desk, with a sign-out that
- * clears the cookie and re-locks. Renders nothing until probed, so SSR
- * markup stays honest (no flash of the wrong state).
+ * Signed in: a lit gold key linking to the admin desk, with a sign-out that
+ * clears the cookie and re-locks. Signed out: nothing at all — the badge used
+ * to show a brass lock pointing at /admin/login on every public page, which
+ * made "how do I get into this thing" a question the front page asked before
+ * it had explained what it was. Operators navigate to /admin/login directly;
+ * the lock glyph stays for that route's own nav, not the reader's.
+ *
+ * Renders nothing until probed, so SSR markup stays honest (no flash of the
+ * wrong state).
  */
 export function AdminNavBadge() {
   const [state, setState] = useState<"unknown" | "locked" | "open">("unknown");
@@ -45,16 +51,7 @@ export function AdminNavBadge() {
   }
 
   if (state === "locked") {
-    return (
-      <Link
-        href="/admin/login"
-        title="Operator sign-in — admin"
-        aria-label="Admin sign-in"
-        className="relative rounded-sm px-2 py-2 text-white/50 transition hover:text-gold"
-      >
-        <LockGlyph />
-      </Link>
-    );
+    return null;
   }
 
   return (
@@ -75,6 +72,7 @@ export function AdminNavBadge() {
       >
         <KeyGlyph />
       </Link>
+      <RefreshButton compact />
       <button
         onClick={signOut}
         title="Sign out of admin"
@@ -84,15 +82,6 @@ export function AdminNavBadge() {
         ⏻
       </button>
     </span>
-  );
-}
-
-function LockGlyph() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden className="inline-block">
-      <rect x="3" y="7" width="10" height="7" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
   );
 }
 

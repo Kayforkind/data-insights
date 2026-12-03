@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
 import { readIdeas } from "@/lib/ideaStore";
@@ -9,8 +9,9 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Idea Engine — Navigators Insights",
+  alternates: { canonical: "/ideas" },
   description:
-    "Problem-first product and startup ideas, distilled by the assessment engine from the highest-signal stories.",
+    "Problem-first product and startup ideas, distilled by the assessment engine from the highest-signal stories — each one traced back to the text it was read from.",
 };
 
 const STEPS = [
@@ -22,7 +23,7 @@ const STEPS = [
   {
     n: "02",
     title: "Assessment",
-    body: "The engine reads the full article and scores impact, sentiment, and what to watch next.",
+    body: "The engine scores impact, sentiment, and what to watch next from the publisher's teaser — the article body is never stored. Each story says which text it was read from.",
   },
   {
     n: "03",
@@ -30,6 +31,14 @@ const STEPS = [
     body: "Each assessment is distilled into problem-first ideas that trace back to a concrete story detail.",
   },
 ];
+
+/**
+ * How many ideas the first HTML response carries. The page used to render the
+ * whole archive — ~13.5 MB on the live data — so the reader paid for every idea
+ * to read the first screen. The header counts still describe the whole archive;
+ * the board loads the rest on request (see IdeaExplorer).
+ */
+const FIRST_PAGE = 24;
 
 export default async function IdeasPage() {
   const ideas = await readIdeas();
@@ -65,7 +74,7 @@ export default async function IdeasPage() {
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-white/80 sm:text-base">
                 Every idea below is sparked by a real story, led by the problem it solves, and
-                grounded in what the assessment engine actually read — never generic trends.
+                grounded in the publisher text the engine actually held — never generic trends.
               </p>
             </div>
           </div>
@@ -103,7 +112,7 @@ export default async function IdeasPage() {
           <span className="h-px w-8 bg-gold" />
           The idea board — {ideas.length} sparked
         </div>
-        <IdeaExplorer ideas={ideas} />
+        <IdeaExplorer ideas={ideas.slice(0, FIRST_PAGE)} total={ideas.length} />
       </section>
     </main>
   );

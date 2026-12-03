@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
-import { CategoryChip } from "@/components/layouts/LayoutBits";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { AlsoOn, CategoryChip } from "@/components/layouts/LayoutBits";
 import { SmartImage } from "@/components/SmartImage";
 import { PostedDate } from "@/components/PostedDate";
 import { StorySlider } from "@/components/layouts/StorySlider";
@@ -37,25 +37,52 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
           </h1>
         </div>
         <div className="mx-auto mt-4 max-w-7xl border-y border-rule px-5 sm:px-8">
-          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1 py-2">
-            <a href="#fs-lead" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+          {/* On a phone this rail is wider than the screen: it scrolls
+              sideways and snaps instead of wrapping into four ragged rows. */}
+          <nav className="rail-strip justify-center gap-x-5 gap-y-1 py-2 sm:flex-wrap sm:justify-center">
+            <a href="#fs-lead" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               The Lead
             </a>
             {sections.slice(0, 8).map((s) => (
               <a
                 key={s.id}
                 href={`#fs-${s.id}`}
-                className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink"
+                className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink"
               >
                 {s.label}
               </a>
             ))}
-            <a href="#fs-wall" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+            <a href="#fs-wall" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               Picture Wall
             </a>
           </nav>
         </div>
       </header>
+
+      {/* Above the fold, the artifact: the brief, what it is for, and where to
+          read it. The page used to sell a layout before it sold a product. */}
+      <section className="border-b border-rule bg-surface-2">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
+              Today&apos;s scout report · {briefing.date}
+            </p>
+            <p className="mt-1.5 max-w-3xl font-serif-display text-[17px] leading-6 text-ink sm:text-[19px]">
+              {firstSentence(briefing.executiveSummary)}
+            </p>
+            <p className="mt-1.5 text-[12px] text-muted">
+              {briefing.storyCount} signals from {briefing.sourceCount} sources — ranked for builders,
+              with what we skipped written down.
+            </p>
+          </div>
+          <Link
+            href="/report"
+            className="gold-gradient shrink-0 self-start rounded-sm px-5 py-3 text-sm font-semibold text-navy-deep transition hover:-translate-y-0.5 md:self-auto"
+          >
+            Open today&apos;s report →
+          </Link>
+        </div>
+      </section>
 
       {/* The story slider — modern hero over the day's top stories */}
       <StorySlider stories={sliderStories} />
@@ -72,6 +99,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
             <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-muted">
               {lead.source} · <PostedDate at={lead.publishedAt} />
             </p>
+            <AlsoOn card={lead} className="mt-1 block" />
           </Link>
           <div className="mt-5 grid gap-x-6 gap-y-4 border-t border-rule pt-4 sm:grid-cols-2">
             {secondary.map((card) => (
@@ -175,6 +203,12 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
   );
 }
 
+/** The lead sentence only: the banner is a doorway, not the room. */
+function firstSentence(text: string): string {
+  const match = text.match(/^[\s\S]*?[.!?](?=\s|$)/);
+  return match ? match[0].trim() : text;
+}
+
 function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
   return (
     <article className="group border border-rule bg-surface transition hover:border-gold/60 hover:shadow-md">
@@ -210,6 +244,7 @@ function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
         <p className="mt-1 text-[9px] uppercase tracking-wider text-muted">
           {card.source} · <PostedDate at={card.publishedAt} />
         </p>
+        <AlsoOn card={card} className="mt-0.5 block" />
       </div>
     </article>
   );
@@ -259,6 +294,7 @@ function WallTile({
         <p className="mt-1 text-[10px] uppercase tracking-wider text-muted">
           {card.source} · <PostedDate at={card.publishedAt} />
         </p>
+        <AlsoOn card={card} className="mt-0.5 block" />
       </div>
     </article>
   );

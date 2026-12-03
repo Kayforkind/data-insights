@@ -62,17 +62,17 @@ export function RefreshButton({
         disabled={busy}
         className={
           compact
-            ? "inline-flex items-center border border-gold/50 px-3 py-2 text-xs font-medium text-gold transition hover:bg-gold hover:text-navy-deep disabled:opacity-50"
+            ? "inline-flex items-center gap-1.5 rounded-sm border border-gold/50 px-3 py-1.5 text-xs font-medium text-gold transition hover:bg-gold hover:text-navy-deep disabled:opacity-50"
             : "inline-flex items-center gap-2 rounded-sm bg-gold px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-navy-deep shadow-lg transition hover:-translate-y-0.5 hover:bg-gold-soft disabled:opacity-50"
         }
       >
         <span
           aria-hidden
-          className={`inline-block h-3 w-3 rounded-full border-2 border-current border-t-transparent ${busy ? "animate-spin" : ""}`}
+          className={`inline-block h-3 w-3 shrink-0 rounded-full border-2 border-current border-t-transparent ${busy ? "animate-spin" : ""}`}
         />
         {busy ? "Refreshing…" : "Refresh"}
       </button>
-      {error ? <span className="text-[11px] text-red-700">{error}</span> : null}
+      {error ? <span className="text-[11px] text-red-400">{error}</span> : null}
     </span>
   );
 }

@@ -82,7 +82,10 @@ export function SmartImage({
                 "radial-gradient(circle at 85% 15%, rgba(255,255,255,0.20), transparent 34%), radial-gradient(circle at 12% 88%, rgba(12,23,43,0.16), transparent 40%)",
             }}
           />
-          <div className="relative flex flex-col items-center gap-2 px-4 text-center">
+          {/* w-full matters: without it this column is shrink-to-fit, so the
+              label's max-width resolves against its own text and a short
+              word truncates to "ENGAD…" even with the room to show it. */}
+          <div className="relative flex w-full flex-col items-center gap-2 px-4 text-center">
             <span
               className="flex h-12 w-12 items-center justify-center rounded-sm border font-serif-display text-lg font-semibold"
               style={{
@@ -94,7 +97,7 @@ export function SmartImage({
               {monogramOf(fallbackLabel)}
             </span>
             <span
-              className="max-w-[85%] truncate text-[10px] font-semibold uppercase tracking-[0.18em]"
+              className="max-w-full truncate text-[10px] font-semibold uppercase tracking-[0.18em]"
               style={{ color: fallbackAccent }}
             >
               {fallbackLabel}

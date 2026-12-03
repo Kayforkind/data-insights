@@ -57,8 +57,15 @@ async function tick(): Promise<void> {
     );
 
     const { enrichTopStories } = await import("./enrich");
-    const enriched = await enrichTopStories(6);
-    if (enriched > 0) console.log(`[scheduler] enriched ${enriched} stories`);
+    const pass = await enrichTopStories(6);
+    if (pass.assessed > 0) console.log(`[scheduler] assessed ${pass.assessed} stories`);
+    // A stub is a visible failure, not a quiet success: every fallback means
+    // no model answered and the board will show "From the publisher".
+    if (pass.fellBack > 0) {
+      console.warn(
+        `[scheduler] ${pass.fellBack} of ${pass.attempted} assessments fell back to the stub — no provider answered`,
+      );
+    }
 
     // Distill ideas from the freshest assessments (problem-first, story-linked).
     const { generateIdeasBatch } = await import("./ideaEngine");
@@ -127,15 +134,17 @@ async function tick(): Promise<void> {
       }
     }
 
-    // Story art pass: brief + paint illustrations for imageless recent
-    // stories (lib/storyImages.ts). Bounded, best-effort — the same pass the
-    // edge tick runs.
+    // Story art pass: give every story that still lacks a real picture one —
+    // a found photo first, an illustration second (lib/storyImages.ts).
+    // Bounded, best-effort; the same pass the edge tick runs.
     if (process.env.STORY_IMAGES_ENABLED !== "0") {
       try {
-        const { runStoryImagePass } = await import("./storyImages");
-        const art = await runStoryImagePass(Number(process.env.STORY_IMAGES_PER_TICK) || 3);
-        if (art.painted > 0 || art.briefed > 0) {
-          console.log(`[scheduler] story images: ${art.painted} painted, ${art.briefed} briefed`);
+        const { runStoryImagePass, imagesPerTick } = await import("./storyImages");
+        const art = await runStoryImagePass(imagesPerTick());
+        if (art.found > 0 || art.painted > 0 || art.briefed > 0) {
+          console.log(
+            `[scheduler] story images: ${art.found} found, ${art.painted} painted, ${art.briefed} briefed`,
+          );
         }
       } catch (err) {
         console.warn("[scheduler] story-images pass failed:", err instanceof Error ? err.message : err);

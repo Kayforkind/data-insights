@@ -1,4 +1,4 @@
-import { docStore, readDoc, writeDoc } from "./storage";
+import { deleteDoc, docStore, readDoc, writeDoc } from "./storage";
 
 /**
  * TrendPulse — the client-facing "Trending now" board (Obsidian: Trends/00 plan).
@@ -155,7 +155,7 @@ function historyDocName(geo: string, now: number): string {
   const iso = new Date(now).toISOString().replace(/[:.]/g, "-");
   return `${historyPrefix(geo)}${iso}.json`;
 }
-export const TREND_HISTORY_KEEP = 90; // ~15 days at the default 4h cadence
+export const TREND_HISTORY_KEEP = 24; // ~4 days at the default 4h cadence (keeps KV lean)
 
 export async function readTrendBoard(geo = "global"): Promise<TrendBoard | null> {
   return readDoc<TrendBoard>(currentDoc(geo));
@@ -194,12 +194,11 @@ export async function saveTrendBoard(board: TrendBoard): Promise<void> {
       await writeDoc(historyDocName(board.geo, current.generatedAt), current);
     }
     await writeDoc(currentDoc(board.geo), board);
-    // Prune this edition's history: keep the newest KEEP snapshots.
+    // Prune this edition's history: delete snapshots beyond TREND_HISTORY_KEEP
+    // rather than leaving empty tombstone keys behind in KV.
     const names = await docStore().list(historyPrefix(board.geo));
     for (const name of names.slice(TREND_HISTORY_KEEP)) {
-      await docStore().write(name, "").catch(() => undefined);
-      // KV has no delete on this adapter; an empty body reads as corrupt →
-      // readDoc returns null and the snapshot is skipped everywhere.
+      await deleteDoc(name).catch(() => undefined);
     }
   });
 }

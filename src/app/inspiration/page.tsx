@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
 import { readPeople, readTodayPerson, readLatestReady, readSettings } from "@/lib/inspiration/store";
 import { ensureTodayFeature } from "@/lib/inspiration/pipeline";
@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: "Inspiration of the Day — Navigators Insights",
   description:
     "One person, every day — researched across the open web and distilled into an inspiring dossier of achievements, quotes, predictions, and lessons.",
+  alternates: { canonical: "/inspiration" },
 };
 
 export default async function InspirationPage() {
@@ -174,14 +175,14 @@ export default async function InspirationPage() {
           <div className="paper-card p-8 text-center">
             <p className="font-serif-display text-xl text-ink">No one featured yet</p>
             <p className="mt-2 text-sm text-muted">
-              Add a person from the admin panel — the engine will research them across the web
-              and build the dossier.
+              The Hall opens once the first dossiers clear research. The engine reads a
+              leader&apos;s public record, then a human checks it before anything is published here.
             </p>
             <Link
-              href="/admin/inspiration"
+              href="/ideas"
               className="gold-gradient mt-4 inline-flex rounded-sm px-5 py-2.5 text-sm font-semibold text-navy-deep"
             >
-              Open the admin panel →
+              Read the idea engine meanwhile →
             </Link>
           </div>
         </section>

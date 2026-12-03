@@ -24,12 +24,30 @@ import type { ReportEvent } from "./types";
  *   no rights risk. The prompt explicitly forbids real logos and faces.
  * - Generation is best-effort and capped per pass; on failure the story
  *   keeps its typographic plate and the brief stays for the next attempt.
- * - Source-supplied thumbnails still win: we only paint when imageUrl is empty.
+ * - Source-supplied thumbnails still win, but only when they are a real
+ *   picture: brand marks, social cards and photos already used on another
+ *   story count as no image (see storyImageQuality.ts).
  */
 
 const IMAGE_DIR = path.join(process.cwd(), ".data-insights", "story-images");
-/** Bytes painted per tick, max — image models are the slowest call we make. */
+/** Bytes painted per pass, max — image models are the slowest call we make. */
 export const IMAGES_PER_PASS = 3;
+
+/**
+ * Stories the scheduled tick illustrates per run.
+ *
+ * Bigger than a paint batch on purpose: most stories are settled by a FOUND
+ * image, which costs one pooled search (usually already paid for) rather
+ * than a generation. Measured on the real archive, roughly a dozen stories
+ * per half hour come out of ingest needing art — a budget of 3 let the queue
+ * grow all day while the front page kept showing plates and thumbnails.
+ * Override with STORY_IMAGES_PER_TICK.
+ */
+export function imagesPerTick(): number {
+  const configured = Number(process.env.STORY_IMAGES_PER_TICK);
+  if (Number.isFinite(configured) && configured > 0) return Math.min(20, Math.floor(configured));
+  return 8;
+}
 
 export interface StoryImageMeta {
   storyId: string;
@@ -183,7 +201,14 @@ export interface ImagePassResult {
   painted: number;
   /** Images found free (Wikipedia/Openverse) — zero credits spent. */
   found: number;
+  /** Searches this pass had to pay for (the rest came from the pool book). */
+  searched?: number;
 }
+
+/** New (uncached) searches allowed for one story before we give up and paint. */
+const SEARCH_BUDGET_PER_STORY = 3;
+/** Concept phrases tried for one story. */
+const PHRASES_PER_STORY = 5;
 
 /**
  * Persist one painted image everywhere it needs to live: disk (local dev,
@@ -224,16 +249,44 @@ async function persistImage(
 }
 
 /**
- * The scheduler pass: for up to `limit` imageless recent stories,
- * 1) write the brief to the DB (always), 2) paint + persist + patch the
- * archive row (best-effort). Source thumbnails still win — only stories
- * with NO imageUrl are considered.
+ * The scheduler pass: for up to `limit` stories that still need a picture,
+ * 1) take a found image from the concept pool book (free, rights-clean),
+ * 2) otherwise use the brief already stored on the row — or write one — and
+ * 3) paint + persist + patch the archive (best-effort).
+ *
+ * The queue is read from the RAW archive (ground truth), so it covers every
+ * story a reader would still see without a picture: missing, publisher chrome,
+ * an image already on another card, and stories that were briefed but never
+ * painted. A pass therefore always makes progress — it can't stall on a
+ * backlog of briefs the way a brief-only queue did.
  */
 export async function runStoryImagePass(limit = IMAGES_PER_PASS): Promise<ImagePassResult> {
-  const { readArchiveStories, patchStoryImages, patchStoryFoundImage } = await import("./storyArchive");
-  const stories = (await readArchiveStories())
-    .filter((s) => !s.imageUrl && !s.storyImagePrompt)
+  const {
+    readArchiveStoriesRaw,
+    patchStoryImages,
+    patchStoryFoundImage,
+    patchStoryImagePrompt,
+  } = await import("./storyArchive");
+  const { planStoryImages, storyArtWorklist, storyImageKey } = await import("./storyImageQuality");
+  const { resolveStoryImage, resetResolverState } = await import("./storyImageResolve");
+  const { readImagePools, freshPools, writeImagePools } = await import("./storyImagePools");
+
+  // A fresh pass starts optimistic about Wikimedia, then backs off if it 429s.
+  resetResolverState();
+
+  const stories = await readArchiveStoriesRaw();
+  // Images already shown by the archive: the resolver must never reuse one.
+  const usedKeys = new Set<string>();
+  for (const url of planStoryImages(stories).keep.values()) usedKeys.add(storyImageKey(url));
+
+  const byId = new Map(stories.map((story) => [story.id, story]));
+  const queue = storyArtWorklist(stories)
+    .items.map((item) => byId.get(item.id))
+    .filter((story): story is ReportEvent => Boolean(story))
     .slice(0, limit);
+
+  const pools = freshPools(await readImagePools());
+  const refreshed = new Set<string>();
 
   let briefed = 0;
   let painted = 0;
@@ -241,27 +294,39 @@ export async function runStoryImagePass(limit = IMAGES_PER_PASS): Promise<ImageP
   const patches: { id: string; imageUrl: string }[] = [];
   const foundPatches: { id: string; imageUrl: string; credit: string }[] = [];
 
-  for (const story of stories) {
+  for (const story of queue) {
     try {
-      // Tier 0 — FIND before we paint: Wikipedia/Openverse are free and
-      // instant. A hit costs zero credits and keeps rights-clean provenance.
-      const { resolveStoryImage } = await import("./storyImageResolve");
-      const foundImage = await resolveStoryImage(story);
+      // Tier 0 — FIND before we paint. The pool book means a search paid for
+      // by one story is free for the next; only new phrases cost a request.
+      const known = new Set(pools.keys());
+      const foundImage = await resolveStoryImage(story, {
+        usedKeys,
+        pools,
+        budget: SEARCH_BUDGET_PER_STORY,
+        maxPhrases: PHRASES_PER_STORY,
+      });
+      for (const phrase of pools.keys()) if (!known.has(phrase)) refreshed.add(phrase);
+
       if (foundImage) {
+        // Reserve it so the same picture never lands on a second story.
+        usedKeys.add(storyImageKey(foundImage.imageUrl));
         foundPatches.push({ id: story.id, imageUrl: foundImage.imageUrl, credit: foundImage.credit });
         found += 1;
         continue;
       }
 
-      // Stage 1 — the brief is the durable artifact; store it on the row.
-      const brief = await writeImageBrief(story);
-      await patchStoryImagePrompt(story.id, brief.imagePrompt);
-      briefed += 1;
+      // Stage 1 — the brief is the durable artifact; reuse the stored one.
+      let prompt = story.storyImagePrompt;
+      if (!prompt) {
+        prompt = (await writeImageBrief(story)).imagePrompt;
+        await patchStoryImagePrompt(story.id, prompt);
+        briefed += 1;
+      }
 
       // Stage 2 — paint (best-effort).
-      const bytes = await paint(brief.imagePrompt);
+      const bytes = await paint(prompt);
       if (!bytes || bytes.length < 1_000) continue;
-      await persistImage(story.id, bytes, brief.imagePrompt);
+      await persistImage(story.id, bytes, prompt);
       patches.push({ id: story.id, imageUrl: `/api/story-image/${encodeURIComponent(story.id)}` });
       painted += 1;
     } catch {
@@ -271,7 +336,8 @@ export async function runStoryImagePass(limit = IMAGES_PER_PASS): Promise<ImageP
 
   if (patches.length > 0) await patchStoryImages(patches);
   if (foundPatches.length > 0) await patchStoryFoundImage(foundPatches);
-  return { briefed, painted, found };
+  await writeImagePools(await readImagePools(), pools, refreshed);
+  return { briefed, painted, found, searched: refreshed.size };
 }
 
 /* ---------------------------------------------------------------------------

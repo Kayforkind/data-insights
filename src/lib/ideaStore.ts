@@ -75,6 +75,22 @@ export async function readIdeas(): Promise<GeneratedIdea[]> {
   return Object.values(archive.ideas).sort((a, b) => b.generatedAt - a.generatedAt);
 }
 
+/**
+ * One page of ideas, newest first.
+ *
+ * The board page server-rendered every idea it had, which on the live archive
+ * was ~13.5 MB of HTML for a list nobody scrolls past the top of. Paging is
+ * server-side so the payload is bounded by the page size, not the archive.
+ */
+export async function readIdeaPage(
+  limit = 24,
+  offset = 0,
+): Promise<{ ideas: GeneratedIdea[]; total: number }> {
+  const all = await readIdeas();
+  const start = Math.max(0, Math.min(offset, all.length));
+  return { ideas: all.slice(start, start + Math.max(0, limit)), total: all.length };
+}
+
 /** Ideas sparked by one specific story. */
 export async function readIdeasForStory(storyId: string): Promise<GeneratedIdea[]> {
   const all = await readIdeas();

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { isAdminSession } from "@/lib/adminAuth";
 import { AdminGate } from "@/components/admin/AdminGate";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { TrendsAdmin, type StatusPayload } from "@/components/trends/TrendsAdmin";
 import { trendPulseStatus } from "@/lib/trendPulse";
 import { effectiveGeos } from "@/lib/trendGeos";

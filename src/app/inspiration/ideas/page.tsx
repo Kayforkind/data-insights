@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
 import { CommunityIdeas, type AnchorOption } from "@/components/inspiration/CommunityIdeas";
 import { readPeople } from "@/lib/inspiration/store";
@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: "Ideas from Learnings — Navigators Insights",
   description:
     "Buildable ideas, tracked forecasts, and visitor builds derived from studying leaders across the Hall of Fame — inspired by their patterns, never endorsed by them.",
+  alternates: { canonical: "/inspiration/ideas" },
 };
 
 type LeaderIdea = {
@@ -279,10 +280,11 @@ export default async function IdeasPage() {
           <section className="paper-card mt-16 p-8 text-center">
             <p className="font-serif-display text-xl text-ink">No ideas generated yet</p>
             <p className="mt-2 text-sm text-muted">
-              Add leaders to the Hall of Fame — the engine will research them and generate ideas automatically.
+              Ideas appear here once the engine has researched leaders from the Hall of Fame. The
+              story-driven idea board is already live.
             </p>
-            <Link href="/admin/inspiration" className="gold-gradient mt-4 inline-flex rounded-sm px-5 py-2.5 text-sm font-semibold text-navy-deep">
-              Open the admin panel →
+            <Link href="/ideas" className="gold-gradient mt-4 inline-flex rounded-sm px-5 py-2.5 text-sm font-semibold text-navy-deep">
+              Open the idea engine →
             </Link>
           </section>
         )}

@@ -31,7 +31,11 @@ export function BriefingHero({ report }: { report: DailyReport }) {
               Founder &amp; innovator briefing
             </div>
             <h1 className="max-w-4xl font-serif-display text-4xl font-medium leading-[1.06] md:text-6xl">
-              The Scout Report
+              The Scout Report{" "}
+              {/* The space is load-bearing: with `display:block` the span starts a
+                  new line visually, but the DOM text — what a crawler, a screen
+                  reader, or a copy-paste sees — was "The Scout ReportWhat is
+                  moving now." */}
               <span className="block text-gold-soft">What is moving now.</span>
             </h1>
             <p className="drop-cap mt-5 max-w-3xl text-[15px] leading-7 text-white/65">

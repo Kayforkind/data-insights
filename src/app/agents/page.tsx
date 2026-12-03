@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { AdminGate } from "@/components/admin/AdminGate";
 import { TelegraphTape, type TapeEntry } from "@/components/engine/TelegraphTape";
 import { ALL_CONTRIBUTORS, type Contributor } from "@/lib/contributors";

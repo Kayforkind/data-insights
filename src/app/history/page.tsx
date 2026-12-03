@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { listDailyReports } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "The Archive — Navigators Insights",
+  description:
+    "Every brief we have published, dated: what the signals were, and what we said about them at the time.",
+  alternates: { canonical: "/history" },
+};
 
 export default async function HistoryPage() {
   const reports = await listDailyReports();

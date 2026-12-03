@@ -13,6 +13,8 @@ import {
   isDisallowedTrend,
   mergeCandidates,
   parseGoogleTrend,
+  parseGoogleTrendsRss,
+  parseGoogleNewsRss,
   parseHnRow,
   parseTraffic,
   parseWikipediaRow,
@@ -21,6 +23,7 @@ import {
   parseNewsnowBody,
   type TrendCandidate,
 } from "./trendPulseCollect";
+import { isEditionOverdue, orderDueGeos } from "./trendPulse";
 import type { ReportEvent } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -325,4 +328,164 @@ test("parseNewsnowBody: full response, rejects wrong shape and bad status", () =
   assert.deepEqual(parseNewsnowBody("not json", "newsnow"), []);
   assert.deepEqual(parseNewsnowBody(JSON.stringify({ status: "error" }), "newsnow"), []);
   assert.deepEqual(parseNewsnowBody(JSON.stringify({ status: "cache" }), "newsnow"), []);
+});
+
+// ---------------------------------------------------------------------------
+// Cycle selection — the edition-starvation rule
+//
+// The production symptom: the watchdog reported `trends-stale` for the last
+// editions of the list indefinitely, because every cycle iterated the full geo
+// list from the top. A tick that only fits a few editions rebuilt the same
+// fresh ones, so the tail was never reached. These tests pin the fix.
+// ---------------------------------------------------------------------------
+
+const NOW = Date.UTC(2026, 8, 15, 12, 0, 0);
+
+/** A board that came due `staleHours` ago. */
+const due = (staleHours: number) => ({
+  generatedAt: NOW - staleHours * 3_600_000,
+  nextRunAt: NOW - 3_600_000,
+});
+
+/** A board still inside its cadence. */
+const fresh = (generatedAt: number) => ({
+  generatedAt,
+  nextRunAt: NOW + 3_600_000,
+});
+
+const GEOS = ["global", "US", "IN", "GB", "PK", "NG", "BR", "CA", "AU", "DE"].map((id) => ({ id }));
+// The head editions are fresh; the tail is old — the real shape of the outage.
+const BOARD_STATE = [
+  fresh(NOW - 600_000),
+  fresh(NOW - 600_000),
+  fresh(NOW - 600_000),
+  fresh(NOW - 600_000),
+  fresh(NOW - 600_000),
+  due(10), // NG
+  due(9), // BR
+  due(14), // CA — the stalest
+  due(11), // AU
+  due(3), // DE
+];
+
+test("orderDueGeos: a bounded cycle takes the stalest editions, not the first", () => {
+  const picked = orderDueGeos(GEOS, BOARD_STATE, NOW, 2).map((g) => g.id);
+  // CA waited 14h and AU 11h: they go first, even though they sit at the tail.
+  assert.deepEqual(picked, ["CA", "AU"]);
+});
+
+test("orderDueGeos: successive bounded ticks sweep the whole list", () => {
+  // The regression this guards: if the order reversed, or the slice went away,
+  // these three passes would return the same editions over and over and the
+  // stale ones would never be reached.
+  const seen: string[] = [];
+  let remaining = BOARD_STATE.map((b) => (b.nextRunAt <= NOW ? b : fresh(NOW)));
+  for (let pass = 0; pass < 3; pass++) {
+    const picked = orderDueGeos(GEOS, remaining, NOW, 2);
+    seen.push(...picked.map((g) => g.id));
+    // Rebuilt editions are no longer due, exactly as the cycle would leave them.
+    remaining = GEOS.map((g, i) =>
+      picked.some((p) => p.id === g.id) ? fresh(NOW) : remaining[i],
+    );
+  }
+  assert.deepEqual(seen, ["CA", "AU", "NG", "BR", "DE"]);
+  // Every stale edition is reached; the fresh head is never rebuilt.
+  for (const id of ["CA", "AU", "NG", "BR", "DE"]) assert.ok(seen.includes(id), id);
+  for (const id of ["global", "US", "IN", "GB", "PK"]) assert.ok(!seen.includes(id), id);
+});
+
+test("orderDueGeos: an edition that was never generated is the most overdue", () => {
+  const picked = orderDueGeos(GEOS, [null, ...BOARD_STATE.slice(1)], NOW, 1).map((g) => g.id);
+  assert.deepEqual(picked, ["global"]);
+});
+
+test("orderDueGeos: nothing due means nothing to do", () => {
+  const allFresh = GEOS.map(() => fresh(NOW));
+  assert.deepEqual(orderDueGeos(GEOS, allFresh, NOW, 3), []);
+});
+
+test("orderDueGeos: an unlimited cycle still takes everything due", () => {
+  const allStale = GEOS.map((_, i) => due(i + 1));
+  assert.equal(orderDueGeos(GEOS, allStale, NOW).length, GEOS.length);
+  assert.equal(orderDueGeos(GEOS, allStale, NOW, 4).length, 4);
+  // Stalest first: the last geo has waited longest.
+  assert.deepEqual(
+    orderDueGeos(GEOS, allStale, NOW, 3).map((g) => g.id),
+    ["DE", "AU", "CA"],
+  );
+});
+
+test("isEditionOverdue: only a full missed interval drafts an ordinary tick", () => {
+  const H = 3_600_000;
+  // One cadence behind is a backlog the trends slot still owns: the sweep
+  // takes longer than a cadence, so an edition being ~5h old on a 4h cadence
+  // is normal operation, not an emergency.
+  assert.equal(isEditionOverdue(3 * H, 4), false);
+  assert.equal(isEditionOverdue(4 * H, 4), false);
+  assert.equal(isEditionOverdue(5 * H, 4), true);
+  // A never-generated edition is infinitely stale and must always qualify.
+  assert.equal(isEditionOverdue(Number.POSITIVE_INFINITY, 4), true);
+  // The threshold follows the configured cadence, not a hardcoded hour count.
+  assert.equal(isEditionOverdue(9 * H, 8), true);
+  assert.equal(isEditionOverdue(7 * H, 8), false);
+});
+
+test("validateLlmItem: post-synthesis off-topic hygiene rejects bare celebrity names explained as obituaries", () => {
+  const actorCand: TrendCandidate = {
+    key: "michael caine",
+    title: "Michael Caine",
+    weight: 420_000,
+    bySource: { wikipedia: 420_000 },
+    sources: ["wikipedia"],
+    firstSeen: Date.now(),
+  };
+  const pool = new Map([[actorCand.key, actorCand]]);
+  const rejected = validateLlmItem(
+    {
+      title: "Michael Caine",
+      category: "Other",
+      summary: "Veteran British actor Michael Caine died at 93, prompting global filmography tributes.",
+      whyNow: "Obituary and television series retrospectives trended overnight.",
+      momentum: "surging",
+    },
+    pool,
+  );
+  assert.equal(rejected, null);
+});
+
+test("parseGoogleTrendsRss: parses CDATA, entities, and ht:approx_traffic", () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  <rss xmlns:ht="https://trends.google.com/trending/rss">
+    <channel>
+      <title>Daily Search Trends</title>
+      <item>
+        <title><![CDATA[OpenAI &amp; Oracle [2026]]]></title>
+        <ht:approx_traffic>200K+</ht:approx_traffic>
+      </item>
+      <item>
+        <title>Quantum &apos;error&apos; correction</title>
+        <ht:approx_traffic>50,000+</ht:approx_traffic>
+      </item>
+    </channel>
+  </rss>`;
+  const rows = parseGoogleTrendsRss(xml);
+  assert.deepEqual(rows, [
+    { title: "OpenAI & Oracle [2026]", traffic: 200_000 },
+    { title: "Quantum 'error' correction", traffic: 50_000 },
+  ]);
+});
+
+test("parseGoogleNewsRss: handles CDATA, brackets, entities, publisher suffix, and channel boilerplate", () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  <rss><channel>
+    <title>Top stories - Google News</title>
+    <item><title><![CDATA[Chips &amp; Photonics [Exclusive] - Reuters]]></title></item>
+    <item><title>AI grid demand hits record - Financial Times</title></item>
+    <item><title>Google News</title></item>
+    <item><title>Top stories</title></item>
+  </channel></rss>`;
+  assert.deepEqual(parseGoogleNewsRss(xml), [
+    "Chips & Photonics [Exclusive]",
+    "AI grid demand hits record",
+  ]);
 });

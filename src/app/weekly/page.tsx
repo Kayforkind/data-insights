@@ -1,5 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { ReadingProgress } from "@/components/report/ReadingProgress";
 import { loadDailyReport } from "@/lib/report-server";
 import { buildWeeklyReport } from "@/lib/weekly";
@@ -16,6 +17,18 @@ import { TrendRetrospective } from "@/components/weekly/TrendRetrospective";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+/** The render clock, read once and injected — see the caller. */
+function nowMs(): number {
+  return Date.now();
+}
+
+export const metadata: Metadata = {
+  title: "The Weekly — seven days of signal — Navigators Insights",
+  description:
+    "The week's signals reduced to a thesis: what changed, the clusters that carried it, and the forecasts worth tracking.",
+  alternates: { canonical: "/weekly" },
+};
+
 const typeStyles = {
   opportunity: { label: "Opportunity", color: "#2e7d5b", icon: "↗" },
   risk: { label: "Risk", color: "#b04a4a", icon: "!" },
@@ -30,9 +43,12 @@ export default async function WeeklyPage() {
   // window (the weekly report reviews seven days, so elevation draws from the
   // same window — top stories by impact), not just today's briefing.
   const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  // One clock read for the whole render, so the window cannot shift between
+  // the filter and the sort beneath it.
+  const now = nowMs();
   const allStories = await readArchiveStories();
   const weekStories = allStories
-    .filter((s) => Date.now() - s.publishedAt < WEEK_MS)
+    .filter((s) => now - s.publishedAt < WEEK_MS)
     .sort((a, b) => (b.enrichment?.impactScore ?? 0) - (a.enrichment?.impactScore ?? 0) || b.publishedAt - a.publishedAt)
     .slice(0, 20)
     .map((e) => ({ id: e.id, title: e.title }));
@@ -60,7 +76,7 @@ export default async function WeeklyPage() {
           <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px] lg:items-end">
             <div>
               <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-gold-soft"><span className="h-px w-8 bg-gold" />Week in review</div>
-              <h1 className="mt-4 max-w-4xl font-serif-display text-5xl font-medium leading-[1.02] md:text-7xl">The signal surface<br /><span className="text-gold-soft">over seven days.</span></h1>
+              <h1 className="mt-4 max-w-4xl font-serif-display text-5xl font-medium leading-[1.02] md:text-7xl">The signal surface{" "}<br /><span className="text-gold-soft">over seven days.</span></h1>
               <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/65">{weekly.executiveThesis}</p>
             </div>
             <div className="border-l border-white/15 pl-6">

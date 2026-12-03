@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { GeoSwitcher } from "@/components/trends/GeoSwitcher";
 import { WorldReactions } from "@/components/perspectives/WorldReactions";
 import { readTrendBoard, readTrendHistory, trendPerspectiveId, trendPerspectiveIdParts, type TrendBoard, type TrendItem } from "@/lib/trendPulseStore";
@@ -55,6 +55,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${key.replace(/-/g, " ")} — what the world is saying — Navigators Insights`,
     description: "The trending topic's deep read: witness videos, public commentary by stance, and our coverage.",
+    // Indexable: these are real deep-reads, and the junk that used to fill the
+    // board is filtered at the collector now (see `trendHygiene`), which is a
+    // better place to fix it than a robots directive.
+    alternates: { canonical: `/trends/${raw}` },
   };
 }
 

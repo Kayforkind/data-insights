@@ -245,6 +245,11 @@ export interface StoryEnrichment {
   /** Schema/prompt version stamp — assessments older than the current
    * ASSESSMENT_VERSION (lib/enrich.ts) are re-run by the scheduler policy. */
   assessmentVersion?: number;
+  /** Which capability of the provider chain produced this (lib/enrich.ts
+   * CHAIN_VERSION). A *fallback* stamped by an older chain is retried
+   * immediately: it records a chain that could not answer, not a story that
+   * cannot be analyzed, so it must not wait out FALLBACK_RETRY_MS after a fix. */
+  chainVersion?: number;
   generatedAt: number;
 }
 
