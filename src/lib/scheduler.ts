@@ -67,6 +67,19 @@ async function tick(): Promise<void> {
       );
     }
 
+    // Push newly archived/assessed URLs to IndexNow + Google WebSub hub.
+    try {
+      const { notifyFreshInsightsContent } = await import("./instantIndex");
+      const indexed = await notifyFreshInsightsContent({ note: "local-tick", timeoutMs: 5500 });
+      if (indexed.submitted > 0) {
+        console.log(
+          `[scheduler] instant-index: pushed ${indexed.submitted} URL(s) (IndexNow ${indexed.indexNowStatus ?? "—"}, WebSub ${indexed.webSubStatus ?? "—"})`,
+        );
+      }
+    } catch (err) {
+      console.warn("[scheduler] instant-index pass failed:", err instanceof Error ? err.message : err);
+    }
+
     // Distill ideas from the freshest assessments (problem-first, story-linked).
     const { generateIdeasBatch } = await import("./ideaEngine");
     const ideas = await generateIdeasBatch(2);

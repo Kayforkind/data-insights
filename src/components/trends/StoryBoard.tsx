@@ -3,6 +3,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { formatPostedAt } from "@/lib/dates";
 import { SOURCES, type ReportEvent } from "@/lib/types";
 import { boardStories, type BoardStory, type StoryFact } from "@/lib/storyBoard";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import type { TrendBoard } from "@/lib/trendPulseStore";
 import type { TrendEntry } from "@/lib/trends";
 
@@ -191,6 +192,7 @@ const FACT_LABEL = "text-[10px] uppercase tracking-[0.18em] text-muted";
  */
 function Unevaluated({ row, tone }: { row: BoardStory; tone: "lead" | "card" }) {
   const lead = tone === "lead";
+  const brief = distillStoryBrief(row.story);
   return (
     <div className="min-w-0">
       <div className={FACT_LABEL}>From the publisher</div>
@@ -198,13 +200,19 @@ function Unevaluated({ row, tone }: { row: BoardStory; tone: "lead" | "card" }) 
         className={
           lead
             ? "mt-1.5 border-l-2 border-gold/50 pl-3 font-serif-display text-[15.5px] leading-7 text-ink"
-            : "mt-1.5 border-l-2 border-gold/40 pl-2.5 text-[12.5px] leading-5 text-ink-soft line-clamp-4"
+            : "mt-1.5 border-l-2 border-gold/40 pl-2.5 text-[12.5px] leading-5 text-ink-soft line-clamp-3"
         }
       >
         “{row.what.text}”
       </p>
+      <p className="mt-2 rounded-sm border-l-2 border-indigo/60 bg-indigo/[0.05] px-2.5 py-1.5 text-[12px] leading-5 text-ink-soft">
+        <span className="mr-1.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-indigo">
+          Desk lens
+        </span>
+        <span className={lead ? "" : "line-clamp-2"}>{brief.whyItMatters}</span>
+      </p>
       <p className="mt-1.5 text-[10px] uppercase tracking-[0.12em] text-muted">
-        {basisNote(row.basis)} · our own assessment is queued
+        {basisNote(row.basis)} · full AI assessment queued
       </p>
 
       <div className={`${lead ? "mt-3.5" : "mt-3"} flex flex-wrap items-center gap-1.5`}>

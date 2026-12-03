@@ -7,6 +7,8 @@ import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
 import { archiveCount } from "@/lib/storyArchive";
+import { readIndexLedger } from "@/lib/instantIndex";
+import { InstantIndexPanel } from "@/components/admin/InstantIndexPanel";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -20,11 +22,12 @@ export const metadata: Metadata = {
 export default async function AdminHubPage() {
   if (!(await isAdminSession())) return <AdminGate />;
 
-  const [subscribers, launches, contacts, storiesTotal] = await Promise.all([
+  const [subscribers, launches, contacts, storiesTotal, indexLedger] = await Promise.all([
     readSubscribers(),
     readAllLaunchesAdmin(),
     readContactMessages(),
     archiveCount(),
+    readIndexLedger(),
   ]);
 
   const rooms = [
@@ -113,6 +116,7 @@ export default async function AdminHubPage() {
             </Link>
           ))}
         </div>
+        <InstantIndexPanel initial={indexLedger} />
         <div className="mt-8 flex flex-wrap gap-3 text-xs text-muted">
           <Link href="/agents" className="underline decoration-gold/50 underline-offset-4 hover:text-gold">
             The Engine Room (/agents) →

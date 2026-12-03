@@ -8,6 +8,7 @@ import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { topicColor } from "@/components/report/TopicBadge";
 import { LaidOutStories } from "@/components/news/LaidOutStories";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { isRealAssessment } from "@/lib/rights";
 import { readLikes } from "@/lib/likes";
 import { groupByPrimaryDesk, storiesOnTopic } from "@/lib/archiveQuery";
 import { categorySlug } from "@/lib/themes";
@@ -138,7 +139,23 @@ export default async function TopicDetailPage({
   const tax = TOPIC_TAXONOMY.find((t) => t.topic === topic)!;
   const color = topicColor(topic);
   const [allStories, likes] = await Promise.all([readArchiveStories(), readLikes()]);
-  const topicEvents = storiesOnTopic(allStories, topic);
+  const rawTopicEvents = storiesOnTopic(allStories, topic);
+  // Deduplicate by normalized headline and prioritize AI-assessed stories first.
+  const seenTitles = new Set<string>();
+  const topicEvents = [...rawTopicEvents]
+    .sort((a, b) => {
+      const aReal = isRealAssessment(a.enrichment) ? 1 : 0;
+      const bReal = isRealAssessment(b.enrichment) ? 1 : 0;
+      if (aReal !== bReal) return bReal - aReal;
+      return b.publishedAt - a.publishedAt;
+    })
+    .filter((ev) => {
+      const key = ev.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (seenTitles.has(key)) return false;
+      seenTitles.add(key);
+      return true;
+    });
+  const assessedCount = topicEvents.filter((s) => isRealAssessment(s.enrichment)).length;
   const desks = groupByPrimaryDesk(topicEvents);
   const questions = TOPIC_QUESTIONS[topic] ?? [];
 
@@ -284,9 +301,14 @@ export default async function TopicDetailPage({
             likes={likes}
             initialLayout={initialLayout}
             heading={
-              <h2 className="font-serif-display text-2xl font-semibold text-ink">
-                Assessed stories
-              </h2>
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h2 className="font-serif-display text-2xl font-semibold text-ink">
+                  Stories &amp; insights on {topic}
+                </h2>
+                <span className="rounded-full border border-rule bg-surface px-2.5 py-0.5 text-[11px] text-muted tnum">
+                  {assessedCount} AI-assessed · {topicEvents.length} total
+                </span>
+              </div>
             }
             empty={
               <p className="text-[15px] leading-7 text-ink-soft">

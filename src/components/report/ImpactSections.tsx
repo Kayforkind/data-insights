@@ -1,4 +1,5 @@
-import type { DailyReport, ImpactDimension } from "@/lib/types";
+import type { DailyReport, ImpactDimension, ReportEvent } from "@/lib/types";
+import { buildScoutReport } from "@/lib/scoutReport";
 import { EventCard } from "./EventCard";
 
 const DIM_BLURB: Record<ImpactDimension, string> = {
@@ -13,11 +14,32 @@ const DIM_BLURB: Record<ImpactDimension, string> = {
 };
 
 /**
- * Impact sections: each dimension renders as a numbered section with a blurb
- * and a grid of EventCard exhibits.
+ * Impact sections: each story is assigned at most once across the entire
+ * exhibit grid (and avoids repeating top signals already expanded in the
+ * Scout Brief above when additional signals are available).
  */
 export function ImpactSections({ report }: { report: DailyReport }) {
-  const activeSections = report.byImpact.filter((section) => section.events.length > 0);
+  const scout = buildScoutReport(report.events, report.generatedAt);
+  const scoutSignalIds = new Set(scout.signals.map((s) => s.id));
+  const nonScoutCount = report.events.filter((e) => !scoutSignalIds.has(e.id)).length;
+
+  // Exclude already-expanded Scout Brief stories when enough remaining signals exist,
+  // and strictly deduplicate across impact dimensions so zero EventCards duplicate.
+  const seenIds = new Set<string>(nonScoutCount >= 4 ? scoutSignalIds : []);
+  const activeSections: { dimension: ImpactDimension; events: ReportEvent[] }[] = [];
+
+  for (const section of report.byImpact) {
+    const unique: ReportEvent[] = [];
+    for (const event of section.events) {
+      if (seenIds.has(event.id)) continue;
+      seenIds.add(event.id);
+      unique.push(event);
+    }
+    if (unique.length > 0) {
+      activeSections.push({ dimension: section.dimension, events: unique });
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
       {activeSections.map((section, i) => {

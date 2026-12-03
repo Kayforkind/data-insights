@@ -175,13 +175,17 @@ export function assertNoFullText(report: DailyReport): void {
 }
 
 export function portalCard(event: ReportEvent) {
+  const real = isRealAssessment(event.enrichment) ? event.enrichment! : null;
   return {
     id: event.id,
     source: event.source,
     title: event.title,
     url: event.url,
     publishedAt: event.publishedAt,
-    dek: event.summary,
+    dek: real?.summary || event.excerpt || event.summary,
+    insight: real?.significance || null,
+    impactScore: real ? real.impactScore : null,
+    hasAssessment: Boolean(real),
     excerpt: event.excerpt ?? null,
     imageUrl: event.imageUrl ?? null,
     contentBasis: event.contentBasis,

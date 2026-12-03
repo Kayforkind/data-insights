@@ -1,4 +1,4 @@
-import type { ReportEvent, StoryEnrichment } from "./types";
+import { SOURCES, type ReportEvent, type StoryEnrichment } from "./types";
 import { updateStoryEnrichment, readArchiveStories } from "./storyArchive";
 import { normalizeGatewayBase } from "./freellm";
 import { isBoilerplateAssessment, isRealAssessment } from "./rights";
@@ -57,11 +57,11 @@ export const HOUSE_VOICE = [
 ].join(" ");
 
 const SYSTEM_PROMPT = [
-  "You are a veteran beat reporter writing a 90-word brief for busy founders — precise, skeptical, concrete.",
+  "You are a veteran beat reporter and technical strategy editor writing a crisp 25-second brief for busy founders and engineers — precise, skeptical, concrete, zero fluff.",
   HOUSE_VOICE,
-  "Given a headline and the article text, respond with ONLY compact JSON (no markdown fences):",
-  '{"summary": "2-3 sentences in your own words, opening on the most concrete fact", "keyPoints": ["3-5 short concrete takeaways - facts, not adjectives"], "significance": "1-2 sentences on why this matters for founders and operators - say who specifically should care and what changes for them", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "low", "whatToWatch": ["2 concrete follow-up signals to monitor - name the event or filing to watch"]}',
-  "Never reproduce long verbatim passages from the article — paraphrase.",
+  "Given a headline, optional publisher feed teaser, and article text, respond with ONLY compact JSON (no markdown fences):",
+  '{"summary": "2-4 crisp sentences giving the complete factual story (who did what, concrete numbers, specs, funding, or versions, and immediate context)", "keyPoints": ["3-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "2 sharp sentences on why this matters over the next 90 days - name who specifically is affected and what build/buy/defend decision shifts", "builderMove": "1 concrete, practical action a technical founder or engineering lead should consider right now (what to test, benchmark, patch, audit, or build)", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2 specific verifiable follow-up milestones, releases, benchmarks, or filings to monitor"]}',
+  "Never reproduce long verbatim passages from the article — synthesize in your own words.",
 ].join(" ");
 
 interface Provider {
@@ -691,6 +691,9 @@ export function qualityGateReason(a: Partial<StoryEnrichment>): string | null {
   if (a.significance != null && typeof a.significance !== "string") {
     return "significance not a string";
   }
+  if (a.builderMove != null && typeof a.builderMove !== "string") {
+    return "builderMove not a string";
+  }
   if (isBoilerplateAssessment(a)) {
     return "boilerplate or unavailable-text meta-refusal";
   }
@@ -1000,18 +1003,24 @@ async function callLLM(
   title: string,
   sourceLabel: string,
   articleText: string,
+  excerpt?: string,
   budgetMs?: number,
 ): Promise<{ analysis: Partial<StoryEnrichment>; model: string } | null> {
   const userPrompt = [
     `Headline: ${title}`,
     `Source: ${sourceLabel}`,
+    excerpt ? `Publisher feed teaser: ${excerpt}` : null,
     articleText
       ? `Article text (may be truncated):\n${articleText}`
-      : "Article text unavailable — analyze from the headline alone; keep summary to 1-2 sentences and say less.",
-  ].join("\n\n");
+      : excerpt
+        ? "Full article text unavailable — synthesize strictly from the headline and publisher feed teaser above without inventing extra facts."
+        : "Article text unavailable — analyze from the headline alone; keep summary to 1-2 sentences and state clearly what is confirmed vs unknown.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const out = await chatJSON<StoryEnrichment>(SYSTEM_PROMPT, userPrompt, {
-    maxTokens: 700,
+    maxTokens: 800,
     temperature: 0.2,
     budgetMs,
     validate: passesQualityGate,
@@ -1059,13 +1068,16 @@ export async function analyzeStory(story: ReportEvent, budgetMs?: number): Promi
   // Recorded with the attempt it belongs to: a headline-only prompt is held to
   // the same gate as a full article, and that difference explains many falls.
   trace(`article for "${story.title.slice(0, 64)}" → ${articleText.length} chars of text`);
-  const llm = await callLLM(story.title, story.source, articleText, budgetMs);
+  const sourceLabel = SOURCES[story.source]?.label ?? story.source;
+  const llm = await callLLM(story.title, sourceLabel, articleText, story.excerpt, budgetMs);
   if (llm) {
     const a = llm.analysis;
+    const rawMove = typeof a.builderMove === "string" ? a.builderMove.trim().slice(0, 260) : "";
     return {
       summary: String(a.summary ?? story.summary).slice(0, 900),
       keyPoints: (a.keyPoints ?? []).slice(0, 5).map((k) => String(k).slice(0, 220)),
       significance: String(a.significance ?? story.why).slice(0, 500),
+      ...(rawMove ? { builderMove: rawMove } : {}),
       entities: (a.entities ?? []).slice(0, 8).map((e) => String(e).slice(0, 80)),
       sentiment: a.sentiment ?? "neutral",
       impactScore: a.impactScore ?? 50,
@@ -1160,6 +1172,11 @@ function assessmentQueue(
 export async function ensureEnriched(story: ReportEvent, budgetMs?: number): Promise<StoryEnrichment> {
   if (story.enrichment && !isStaleSchema(story.enrichment)) return story.enrichment;
   const enrichment = await analyzeStory(story, budgetMs);
+  // Never downgrade an existing real AI assessment to a deterministic stub
+  // if providers are temporarily throttled during a re-analysis attempt.
+  if (!isRealAssessment(enrichment) && isRealAssessment(story.enrichment)) {
+    return story.enrichment!;
+  }
   await updateStoryEnrichment(story.id, enrichment);
   return enrichment;
 }

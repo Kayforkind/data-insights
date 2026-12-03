@@ -7,6 +7,8 @@ import {
   submitProductLaunch,
 } from "@/lib/productLaunches";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { pingWebSubHub, pushIndexNow } from "@/lib/instantIndex";
+import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +80,23 @@ export async function POST(req: Request) {
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  // Push the new launch thread and feed to IndexNow + Google WebSub right away
+  // (strictly bounded to 3.5s so Worker isolate finishes it cleanly without delaying UX).
+  try {
+    await Promise.race([
+      Promise.all([
+        pushIndexNow(
+          [absUrl(`/launch/${result.launch.id}`), absUrl("/launch")],
+          { force: true, timeoutMs: 3000, note: "launch-post" },
+        ),
+        pingWebSubHub(absUrl("/feed.xml"), { timeoutMs: 3000 }),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 3500)),
+    ]);
+  } catch {
+    // Never fail launch submission if an indexing endpoint is slow or unreachable.
   }
 
   return NextResponse.json({ ok: true, launch: result.launch }, { status: 201 });

@@ -2,6 +2,7 @@ import { absUrl } from "@/lib/siteUrl";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { listPublicLaunches } from "@/lib/productLaunches";
 import { isSafePublicRecord } from "@/lib/contentSafety";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import { SOURCES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -25,15 +26,18 @@ export async function GET() {
     .filter((s) => isSafePublicRecord(s.title, s.summary, s.url))
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .slice(0, 50)
-    .map((s) => ({
-      title: s.title,
-      link: absUrl(`/story/${s.id}`),
-      guid: absUrl(`/story/${s.id}`),
-      pubDate: new Date(s.publishedAt).toUTCString(),
-      category: s.topics[0] ?? s.categories?.[0] ?? "Technology",
-      description: `${s.enrichment?.summary || s.summary} (Source: ${SOURCES[s.source]?.label ?? s.source})`,
-      sortAt: s.publishedAt,
-    }));
+    .map((s) => {
+      const brief = distillStoryBrief(s);
+      return {
+        title: s.title,
+        link: absUrl(`/story/${s.id}`),
+        guid: absUrl(`/story/${s.id}`),
+        pubDate: new Date(s.publishedAt).toUTCString(),
+        category: s.topics[0] ?? s.categories?.[0] ?? "Technology",
+        description: `${brief.storySummary} Why it matters: ${brief.whyItMatters} (Source: ${SOURCES[s.source]?.label ?? s.source})`,
+        sortAt: s.publishedAt,
+      };
+    });
 
   const launchItems = launches.slice(0, 10).map((l) => ({
     title: `${l.postType === "ask" ? "" : l.postType === "show" ? "Show NI: " : ""}${l.productName}`,
@@ -68,6 +72,7 @@ export async function GET() {
     <title>Navigators Insights — Daily Tech, AI, Security &amp; Founder Signals</title>
     <link>${escXml(absUrl("/"))}</link>
     <atom:link href="${escXml(absUrl("/feed.xml"))}" rel="self" type="application/rss+xml" />
+    <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <description>Synthesized daily intelligence briefs, live trend boards, startup ideas, and founder launches from NavigatorsLab.</description>
     <language>en-us</language>
     <lastBuildDate>${escXml(new Date().toUTCString())}</lastBuildDate>
@@ -80,7 +85,7 @@ ${itemsXml}
     status: 200,
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600",
+      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
     },
   });
 }

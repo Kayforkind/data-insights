@@ -7,6 +7,7 @@ import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { LiveTicker } from "@/components/LiveTicker";
 import { LaidOutStories } from "@/components/news/LaidOutStories";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { isRealAssessment } from "@/lib/rights";
 import { storiesFiledOnDesk } from "@/lib/archiveQuery";
 import { readLikes } from "@/lib/likes";
 import { NEWS_CATEGORIES } from "@/lib/categories";
@@ -73,8 +74,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const events = orderPhotosFirst(stories.slice(0, 60));
   const likeCounts = await readLikes();
 
-  // Engine snapshot over stories the background loop has already assessed.
-  const assessed = stories.filter((s) => s.enrichment && typeof s.enrichment.impactScore === "number");
+  // Engine snapshot over stories with real AI editorial assessments (not deterministic stubs).
+  const assessed = stories.filter((s) => isRealAssessment(s.enrichment));
   const avgImpact = assessed.length
     ? Math.round(assessed.reduce((n, s) => n + (s.enrichment?.impactScore ?? 0), 0) / assessed.length)
     : null;
@@ -89,6 +90,12 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const topImpacts = [...assessed]
     .sort((a, b) => (b.enrichment?.impactScore ?? 0) - (a.enrichment?.impactScore ?? 0))
     .slice(0, 3);
+  const topImpactIds = new Set(topImpacts.map((s) => s.id));
+  // Avoid repeating the top 3 Engine Radar stories immediately in the river below.
+  const riverEvents =
+    events.length > topImpacts.length
+      ? events.filter((e) => !topImpactIds.has(e.id))
+      : events;
 
   const tickerItems = events.slice(0, 10).map((c) => ({
     id: c.id,
@@ -211,7 +218,17 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 <h3 className="mt-2 line-clamp-2 font-serif-display text-[15px] font-semibold leading-snug text-ink">
                   {title}
                 </h3>
-                {enrichment?.whatToWatch[0] ? (
+                {enrichment?.summary ? (
+                  <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-ink-soft">
+                    {enrichment.summary}
+                  </p>
+                ) : null}
+                {enrichment?.significance ? (
+                  <p className="mt-2 border-l-2 border-gold/60 pl-2.5 line-clamp-2 text-[11.5px] leading-5 text-ink">
+                    <span className="font-semibold text-gold">◆ </span>
+                    {enrichment.significance}
+                  </p>
+                ) : enrichment?.whatToWatch[0] ? (
                   <p className="mt-2 line-clamp-2 text-[11.5px] leading-5 text-ink-soft">
                     <span className="font-semibold text-gold">Watch: </span>
                     {enrichment.whatToWatch[0]}
@@ -223,10 +240,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         </section>
       ) : null}
 
-      {/* Themed river */}
+      {/* Themed river (disjoint from Engine radar above) */}
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
         <LaidOutStories
-          events={events}
+          events={riverEvents}
           likes={likeCounts}
           quiet
           initialLayout={initialLayout}

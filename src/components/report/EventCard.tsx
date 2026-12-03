@@ -1,7 +1,9 @@
+import Link from "next/link";
 import type { ImpactDimension, ReportEvent } from "@/lib/types";
 import { SOURCES } from "@/lib/types";
 import { TopicBadge } from "./TopicBadge";
 import { formatPostedAt } from "@/lib/dates";
+import { distillStoryBrief } from "@/lib/storyBrief";
 
 const DIM_COLOR: Record<ImpactDimension, string> = {
   "Information Security": "#b3122d",
@@ -42,110 +44,106 @@ function SourceBadge({ source }: { source: ReportEvent["source"] }) {
 }
 
 /**
- * Event detail card with a printed-report 5W1H table and follow-up questions.
- * Dark glassmorphism aesthetic.
+ * Concise, zero-duplication Scout Exhibit card:
+ *  - Clickable headline linking to `/story/[id]`
+ *  - Factual story summary + optional non-duplicate publisher teaser
+ *  - High-signal "Why it matters" & "Builder move" insight block
+ *  - Concrete "What to watch" signals (never canned classifier stubs)
  */
 export function EventCard({ event }: { event: ReportEvent }) {
+  const brief = distillStoryBrief(event);
   return (
-    <article className="paper-card paper-card-hover animate-fade-up p-5">
-      <div className="flex items-start justify-between gap-3">
-        <SourceBadge source={event.source} />
-        {event.score ? (
-          <span className="tnum text-[11px] text-muted">▲ {event.score}</span>
-        ) : null}
+    <article className="paper-card paper-card-hover animate-fade-up flex flex-col p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <SourceBadge source={event.source} />
+          <span className="text-[11px] text-muted">{formatPostedAt(event.publishedAt)}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {brief.impactScore != null ? (
+            <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold tnum">
+              Impact {brief.impactScore}
+            </span>
+          ) : null}
+          {event.score ? (
+            <span className="tnum text-[11px] text-muted">▲ {event.score}</span>
+          ) : null}
+        </div>
       </div>
 
       <h3 className="mt-2 font-serif-display text-lg font-semibold leading-snug text-ink text-balance">
-        {event.title}
+        <Link href={`/story/${event.id}`} className="transition hover:text-gold">
+          {event.title}
+        </Link>
       </h3>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
         {event.impacts.map((d) => (
           <ImpactBadge key={d} dim={d} />
         ))}
-        {event.topics.map((t) => (
+        {event.topics.slice(0, 3).map((t) => (
           <TopicBadge key={t} topic={t} />
         ))}
       </div>
 
-      <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
-        {event.summary}
+      <p className="mt-3 text-[13.5px] leading-relaxed text-ink">
+        {brief.storySummary}
       </p>
-      {event.excerpt ? (
-        <p className="mt-3 border-l-2 border-rule pl-3 text-[12px] leading-relaxed text-muted">
-          Publisher excerpt: {event.excerpt}
+
+      {brief.publisherExcerpt ? (
+        <p className="mt-2.5 border-l-2 border-rule pl-3 text-[12px] leading-relaxed text-muted">
+          Publisher teaser: {brief.publisherExcerpt}
         </p>
       ) : null}
 
-      {/* 5W1H exhibit table — only the fields we genuinely filled. A row that
-          reads "How: Outbound link only. No licensed full text." taught
-          readers to skim past the whole table, so empty rows are dropped
-          rather than padded with the rights notice. */}
-      <table className="report-table mt-4 w-full text-[12.5px]">
-        <tbody>
-          <Row k="Who" v={event.who} />
-          <Row k="What" v={event.what} />
-          <Row k="When" v={formatPostedAt(event.publishedAt)} />
-          <Row k="Where" v={event.where} />
-          <Row k="Why" v={event.why} last />
-        </tbody>
-      </table>
-
-      {/* Forward-looking questions */}
-      <div className="mt-4 grid grid-cols-1 gap-4 border-t border-rule pt-4 sm:grid-cols-2">
-        <div>
-          <h4 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
-            Ideas worth exploring
-          </h4>
-          <ul className="mt-2 space-y-1.5">
-            {event.ideasWorthExploring.map((q, i) => (
-              <li key={i} className="text-[12.5px] leading-snug text-ink-soft">
-                <span className="mr-1 text-gold">→</span>
-                {q}
-              </li>
-            ))}
-          </ul>
+      <div className="mt-4 rounded-sm border-l-2 border-gold/70 bg-surface-2/70 p-3">
+        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold">
+          <span>◆ Why it matters</span>
+          <span className="font-normal text-muted">
+            {brief.hasAI ? "AI synthesis" : "Desk lens"}
+          </span>
         </div>
-        <div>
-          <h4 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-indigo">
+        <p className="mt-1 text-[12.5px] leading-5 text-ink-soft">{brief.whyItMatters}</p>
+        <p className="mt-2 border-t border-rule/70 pt-2 text-[12px] leading-5 text-ink">
+          <span className="font-semibold text-indigo">Builder move: </span>
+          {brief.builderMove}
+        </p>
+      </div>
+
+      {brief.watchSignals.length > 0 ? (
+        <div className="mt-3.5">
+          <h4 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
             What to watch
           </h4>
-          <ul className="mt-2 space-y-1.5">
-            {event.whatToWatch.map((q, i) => (
-              <li key={i} className="text-[12.5px] leading-snug text-ink-soft">
-                <span className="mr-1 text-indigo">▪</span>
+          <ul className="mt-1.5 space-y-1">
+            {brief.watchSignals.slice(0, 2).map((q, i) => (
+              <li key={i} className="text-[12px] leading-5 text-ink-soft">
+                <span className="mr-1.5 text-gold">▸</span>
                 {q}
               </li>
             ))}
           </ul>
         </div>
-      </div>
+      ) : null}
 
-      <div className="mt-4 flex items-center justify-between border-t border-rule pt-3 text-[11px]">
-        <a
-          href={event.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-indigo underline decoration-gold decoration-2 underline-offset-2 hover:text-gold"
-        >
-          Open source ↗
-        </a>
-        <span className="tnum text-muted">Ref: {event.id}</span>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between border-t border-rule pt-3 text-[11px]">
+          <Link
+            href={`/story/${event.id}`}
+            className="font-semibold text-gold underline decoration-gold/50 underline-offset-4 hover:text-ink"
+          >
+            Full brief &amp; insights →
+          </Link>
+          <a
+            href={event.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-indigo underline decoration-gold decoration-2 underline-offset-2 hover:text-gold"
+          >
+            Open source ↗
+          </a>
+        </div>
       </div>
     </article>
-  );
-}
-
-function Row({ k, v, last }: { k: string; v: string; last?: boolean }) {
-  return (
-    <tr className={last ? "" : ""}>
-      <th
-        scope="row"
-        className="museum-label w-16 py-1.5 pr-3 text-left align-top"
-      >
-        {k}
-      </th>
-      <td className="py-1.5 align-top text-ink-soft">{v}</td>
-    </tr>
   );
 }

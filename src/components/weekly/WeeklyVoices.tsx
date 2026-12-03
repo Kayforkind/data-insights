@@ -40,16 +40,25 @@ export type VoiceCard =
   | ({ kind: "story" } & ElevatedQuote)
   | ({ kind: "trend" } & ElevatedTrendQuote);
 
-export function WeeklyVoices({ quotes, trendQuotes = [] }: { quotes: ElevatedQuote[]; trendQuotes?: ElevatedTrendQuote[] }) {
+export function WeeklyVoices({
+  quotes,
+  trendQuotes = [],
+  sectionNumber = 3,
+}: {
+  quotes: ElevatedQuote[];
+  trendQuotes?: ElevatedTrendQuote[];
+  sectionNumber?: number;
+}) {
   if (quotes.length === 0 && trendQuotes.length === 0) return null;
   const provenance = quoteProvenance(quotes);
   const trendProv = trendQuoteProvenance(trendQuotes);
+  const num = String(sectionNumber).padStart(2, "0");
 
   return (
     <section className="section-wash border-b border-rule">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="max-w-2xl">
-          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">03 / Voices</div>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">{num} / Voices</div>
           <h2 className="mt-3 font-serif-display text-4xl font-semibold leading-tight text-ink md:text-5xl">
             What the world said this week
           </h2>

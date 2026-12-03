@@ -230,6 +230,8 @@ export interface StoryEnrichment {
   keyPoints: string[];
   /** Why it matters — significance for founders/operators. */
   significance: string;
+  /** Optional 1-line concrete action a technical founder/engineer should consider. */
+  builderMove?: string;
   /** Companies/people/orgs mentioned. */
   entities: string[];
   /** Tone of the event for operators. */

@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin", "/agents", "/command-center", "/api/"],
       },
     ],
-    sitemap: absUrl("/sitemap.xml"),
+    sitemap: [absUrl("/sitemap.xml"), absUrl("/news-sitemap.xml")],
     host: absUrl("/"),
   };
 }

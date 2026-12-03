@@ -240,6 +240,19 @@ export async function POST(req: Request) {
       });
     }
 
+    // Instant Search Indexing (IndexNow + Google WebSub): push newly ingested
+    // canonical URLs and notify Google's feed hub whenever content updated.
+    if (phaseRemaining() > 8_000) {
+      await step("instantIndex", async () => {
+        const { notifyFreshInsightsContent } = await import("@/lib/instantIndex");
+        const res = await notifyFreshInsightsContent({
+          note: "cron-tick",
+          timeoutMs: 5500,
+        });
+        return res.submitted;
+      });
+    }
+
     const alerts = await recordOps(true);
     return NextResponse.json({
       ok: true,

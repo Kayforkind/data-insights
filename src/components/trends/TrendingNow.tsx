@@ -100,7 +100,9 @@ export async function TrendingNow({
           <TrendCountdown nextRunAt={board.nextRunAt} />
           <p className="text-[11px] text-muted">
             board #{board.boardNumber} · generated {ageHours(board.generatedAt)} ·{" "}
-            {board.model ? `synthesized via ${board.model}` : "deterministic fallback"}
+            {board.model && board.model !== "deterministic"
+              ? "AI editorial synthesis"
+              : "desk ranker"}
             {board.degraded ? " · degraded (external sources unreachable)" : ""}
           </p>
         </div>

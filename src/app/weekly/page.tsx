@@ -10,7 +10,7 @@ import { readPerspectivesFor } from "@/lib/perspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { WeeklyVoices } from "@/components/weekly/WeeklyVoices";
 import { SOURCES } from "@/lib/types";
-import { weeklyTrendEntries, trendQuoteProvenance } from "@/lib/trendCrossLinks";
+import { weeklyTrendEntries } from "@/lib/trendCrossLinks";
 import { effectiveGeos } from "@/lib/trendGeos";
 import { TrendRetrospective } from "@/components/weekly/TrendRetrospective";
 
@@ -57,6 +57,14 @@ export default async function WeeklyPage() {
   );
   const start = new Date(weekly.weekStart).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const end = new Date(weekly.weekEnd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const hasVoices = elevated.length > 0 || trendQuotes.length > 0;
+  let seq = 2;
+  const voicesNum = hasVoices ? ++seq : 0;
+  const wireNum = ++seq;
+  const coverageNum = ++seq;
+  const focusNum = ++seq;
+  const carryNum = ++seq;
+  const fmtSeq = (n: number) => String(n).padStart(2, "0");
 
   return (
     <main className="min-h-full bg-background">
@@ -109,19 +117,21 @@ export default async function WeeklyPage() {
         </div>
       </section>
 
-      <WeeklyVoices quotes={elevated} trendQuotes={trendQuotes} />
+      {hasVoices ? (
+        <WeeklyVoices quotes={elevated} trendQuotes={trendQuotes} sectionNumber={voicesNum} />
+      ) : null}
 
       {/* The Wire over the week — trend boards read as one story (plan §13). */}
-      <TrendRetrospective />
+      <TrendRetrospective sectionNumber={wireNum} />
 
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 lg:grid-cols-2">
-          <div><SectionTitle eyebrow="05 / Coverage" title="Where evidence came from" description="A source-weighted view of this week's 7-day signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-10 text-right text-xs text-muted tnum">{s.count}</span></div>)}</div></div>
-          <div><SectionTitle eyebrow="06 / Focus" title="Topic distribution" description="The domains where the most 7-day activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-10 text-right text-xs text-muted tnum">{t.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow={`${fmtSeq(coverageNum)} / Coverage`} title="Where evidence came from" description="A source-weighted view of this week's 7-day signal surface." /><div className="mt-6 space-y-3">{weekly.sourceCoverage.map((s) => <div key={s.source} className="flex items-center gap-3"><span className="w-32 truncate text-sm text-ink">{SOURCES[s.source].label}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${Math.max(s.share, 3)}%`, background: SOURCES[s.source].accent }} /></div><span className="w-10 text-right text-xs text-muted tnum">{s.count}</span></div>)}</div></div>
+          <div><SectionTitle eyebrow={`${fmtSeq(focusNum)} / Focus`} title="Topic distribution" description="The domains where the most 7-day activity accumulated." /><div className="mt-6 space-y-3">{weekly.topicCoverage.slice(0, 9).map((t) => <div key={t.topic} className="flex items-center gap-3"><span className="w-44 truncate text-sm text-ink">{t.topic}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-indigo" style={{ width: `${Math.max((t.count / Math.max(weekly.totalSignals, 1)) * 100, 3)}%` }} /></div><span className="w-10 text-right text-xs text-muted tnum">{t.count}</span></div>)}</div></div>
         </div>
       </section>
 
-      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow="07 / Carry forward" title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="shrink-0 text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
+      <section className="section-wash"><div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><div className="grid gap-10 lg:grid-cols-[1fr_0.8fr]"><div><SectionTitle eyebrow={`${fmtSeq(carryNum)} / Carry forward`} title="Questions for next week" description="Prompts designed to turn observation into a better decision loop." /><ol className="mt-6 space-y-4">{weekly.carryForward.map((q, i) => <li key={q} className="flex gap-4 border-b border-rule pb-4 font-serif-display text-xl leading-snug text-ink"><span className="shrink-0 text-sm text-gold tnum">{String(i + 1).padStart(2, "0")}</span><span>{q}</span></li>)}</ol></div><div className="paper-card self-start bg-navy p-6 text-white"><div className="text-[11px] uppercase tracking-[0.2em] text-gold-soft">Methodology note</div><p className="mt-4 text-sm leading-6 text-white/65">{weekly.methodology}</p><Link href="/report" className="mt-6 inline-flex text-sm font-medium text-gold-soft underline decoration-gold underline-offset-4">Open the daily report →</Link></div></div></div></section>
     </main>
   );
 }

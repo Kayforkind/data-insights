@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReportEvent } from "@/lib/types";
+import { isRealAssessment } from "@/lib/rights";
 import { SmartImage } from "@/components/SmartImage";
 import { LikeButton } from "@/components/LikeButton";
 import { primaryCategory, categoryColor } from "@/lib/categories";
@@ -123,6 +124,8 @@ function HeroCard({
 }) {
   const contributor = contributorForCategories(event.categories);
   const desk = primaryCategory(event.categories);
+  const real = isRealAssessment(event.enrichment) ? event.enrichment! : null;
+  const blurb = real?.summary || event.excerpt;
   return (
     <article className="group relative min-h-[340px] overflow-hidden bg-navy-deep sm:min-h-[420px]">
       <Link href={storyHref(event)} className="absolute inset-0" aria-label={event.title}>
@@ -147,9 +150,15 @@ function HeroCard({
             {event.title}
           </Link>
         </h2>
-        {event.excerpt ? (
+        {blurb ? (
           <p className="title-shadow mt-3 max-w-2xl text-sm leading-6 text-white/85 line-clamp-2">
-            {event.excerpt}
+            {blurb}
+          </p>
+        ) : null}
+        {real?.significance ? (
+          <p className="title-shadow mt-2 max-w-2xl border-l-2 border-gold/80 pl-3 text-[12.5px] leading-5 text-gold-soft line-clamp-2">
+            <span className="font-semibold uppercase tracking-[0.1em] text-[10px] mr-1.5">◆ Insight</span>
+            {real.significance}
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -177,6 +186,8 @@ function FeatureCard({
   quiet: boolean;
 }) {
   const desk = primaryCategory(event.categories);
+  const real = isRealAssessment(event.enrichment) ? event.enrichment! : null;
+  const blurb = real?.summary || event.excerpt || event.summary;
   return (
     <article className="paper-card paper-card-hover group grid overflow-hidden sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <Link href={storyHref(event)} className="min-h-[180px] overflow-hidden sm:min-h-[220px]" tabIndex={-1} aria-hidden>
@@ -200,10 +211,14 @@ function FeatureCard({
             {event.title}
           </Link>
         </h3>
-        {event.excerpt ? (
-          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.excerpt}</p>
-        ) : event.summary ? (
-          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.summary}</p>
+        {blurb ? (
+          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{blurb}</p>
+        ) : null}
+        {real?.significance ? (
+          <p className="mt-2 border-l-2 border-gold/60 pl-2.5 text-[12px] leading-5 text-ink line-clamp-2">
+            <span className="font-semibold text-gold">◆ Insight: </span>
+            {real.significance}
+          </p>
         ) : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
           <Link href={storyHref(event)} className="text-[12px] font-semibold text-indigo">
@@ -302,6 +317,8 @@ function TileCard({
   quiet: boolean;
 }) {
   const desk = primaryCategory(event.categories);
+  const real = isRealAssessment(event.enrichment) ? event.enrichment! : null;
+  const blurb = real?.summary || event.excerpt;
   return (
     <article className="paper-card paper-card-hover group relative flex h-full flex-col overflow-hidden rounded-md">
       {quiet ? null : (
@@ -325,8 +342,14 @@ function TileCard({
             {event.title}
           </Link>
         </h3>
-        {event.excerpt ? (
-          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{event.excerpt}</p>
+        {blurb ? (
+          <p className="mt-2 text-[13px] leading-5 text-ink-soft line-clamp-3">{blurb}</p>
+        ) : null}
+        {real?.significance ? (
+          <p className="mt-2 border-l-2 border-gold/60 pl-2 text-[11.5px] leading-4 text-ink line-clamp-2">
+            <span className="font-semibold text-gold">◆ </span>
+            {real.significance}
+          </p>
         ) : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <Link

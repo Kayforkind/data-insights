@@ -21,7 +21,8 @@ const MOVE_STYLE: Record<string, string> = {
   new: "bg-sky-50 text-sky-700",
 };
 
-export async function TrendRetrospective() {
+export async function TrendRetrospective({ sectionNumber = 4 }: { sectionNumber?: number } = {}) {
+  const num = String(sectionNumber).padStart(2, "0");
   // History boards (newest first, excluding current) per edition.
   const { effectiveGeos } = await import("@/lib/trendGeos");
   const { readTrendHistory, readTrendBoard } = await import("@/lib/trendPulseStore");
@@ -44,7 +45,7 @@ export async function TrendRetrospective() {
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
           <div className="max-w-2xl">
-            <div className="text-[11px] uppercase tracking-[0.24em] text-gold">04 / The Wire over the week</div>
+            <div className="text-[11px] uppercase tracking-[0.24em] text-gold">{num} / The Wire over the week</div>
             <p className="mt-3 text-[14px] leading-6 text-ink-soft">
               No trend boards were compiled during this review window yet — the retrospective
               appears once the Wire has a few cycles behind it.
@@ -59,7 +60,7 @@ export async function TrendRetrospective() {
     <section className="border-b border-rule bg-surface">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="max-w-2xl">
-          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">04 / The Wire over the week</div>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-gold">{num} / The Wire over the week</div>
           <h2 className="mt-3 font-serif-display text-4xl font-semibold leading-tight text-ink md:text-5xl">
             What the boards said
           </h2>

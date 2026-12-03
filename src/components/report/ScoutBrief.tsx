@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { DailyReport } from "@/lib/types";
 import { buildScoutReport } from "@/lib/scoutReport";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import { basisLabel } from "@/lib/metaCopy";
 
 /**
@@ -14,6 +15,7 @@ import { basisLabel } from "@/lib/metaCopy";
 export function ScoutBrief({ report }: { report: DailyReport }) {
   const brief = buildScoutReport(report.events, report.generatedAt);
   const { coverage } = brief;
+  const eventById = new Map(report.events.map((e) => [e.id, e]));
 
   return (
     <section id="scout" className="border-t border-rule bg-surface-2">
@@ -111,15 +113,31 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
                   </span>
                   {signal.alsoOn.length > 0 ? <span>also on {signal.alsoOn.join(", ")}</span> : null}
                 </div>
-                <p className="mt-2 text-[13px] leading-6 text-ink-soft">
-                  {signal.why ?? (
-                    <span className="text-muted">
-                      Our assessment is queued — so far we hold only the{" "}
-                      {basisLabel(signal.basis).toLowerCase()}, so there is nothing of ours to print
-                      yet.
-                    </span>
-                  )}
-                </p>
+                {(() => {
+                  const sourceEvent = eventById.get(signal.id);
+                  const distilled = sourceEvent ? distillStoryBrief(sourceEvent) : null;
+                  if (signal.why) {
+                    return (
+                      <p className="mt-2 text-[13px] leading-6 text-ink-soft">
+                        {signal.why}
+                      </p>
+                    );
+                  }
+                  if (distilled) {
+                    return (
+                      <div className="mt-2 space-y-1.5 text-[13px] leading-6 text-ink-soft">
+                        <p className="text-ink">{distilled.storySummary}</p>
+                        <p className="border-l-2 border-gold/60 pl-3 text-[12.5px] text-ink-soft">
+                          <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-gold">
+                            Desk signal lens
+                          </span>
+                          {distilled.whyItMatters}
+                        </p>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
                 {signal.reasons.length > 0 ? (
                   <p className="mt-2 text-[11px] leading-5 text-muted">
                     Why it ranks here: {signal.reasons.join(" · ")}

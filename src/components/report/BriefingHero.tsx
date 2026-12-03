@@ -38,8 +38,9 @@ export function BriefingHero({ report }: { report: DailyReport }) {
                   moving now." */}
               <span className="block text-gold-soft">What is moving now.</span>
             </h1>
-            <p className="drop-cap mt-5 max-w-3xl text-[15px] leading-7 text-white/65">
-              A concise field note on the signals, technologies, risks, and opportunities most likely to shape the next operating cycle.
+            <p className="drop-cap mt-5 max-w-3xl text-[15px] leading-7 text-white/75">
+              {report.executiveSummary ||
+                "A concise field note on the signals, technologies, risks, and opportunities most likely to shape the next operating cycle."}
             </p>
             <div className="mt-5 flex flex-wrap gap-2 text-[11px] text-white/55">
               {report.topThemes.slice(0, 4).map((theme) => (
