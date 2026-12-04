@@ -92,9 +92,22 @@ export type SourceId =
   | "stat-news"
   | "defiant"
   | "spacenews"
-  | "fiercebiotech"
+  | "gen-biotech"
   | "youtube"
-  | "instagram";
+  | "instagram"
+  | "openai-news"
+  | "deepmind-blog"
+  | "huggingface-blog"
+  | "simon-willison"
+  | "cloudflare-blog"
+  | "github-blog"
+  | "lobsters"
+  | "cisa-kev"
+  | "krebs-security"
+  | "bleepingcomputer"
+  | "arstechnica"
+  | "mit-tech-review"
+  | "ftc-press";
 
 export interface SourceMeta {
   id: SourceId;
@@ -120,9 +133,22 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   "stat-news": { id: "stat-news", label: "STAT News", accent: "#0080a0" },
   defiant: { id: "defiant", label: "The Defiant", accent: "#9b59b6" },
   spacenews: { id: "spacenews", label: "SpaceNews", accent: "#1a3a5c" },
-  fiercebiotech: { id: "fiercebiotech", label: "Fierce Biotech", accent: "#005a7a" },
+  "gen-biotech": { id: "gen-biotech", label: "GEN Biotech", accent: "#005a7a" },
   youtube: { id: "youtube", label: "YouTube", accent: "#ff0000" },
   instagram: { id: "instagram", label: "Instagram", accent: "#e1306c" },
+  "openai-news": { id: "openai-news", label: "OpenAI News", accent: "#10a37f" },
+  "deepmind-blog": { id: "deepmind-blog", label: "Google DeepMind", accent: "#4285f4" },
+  "huggingface-blog": { id: "huggingface-blog", label: "Hugging Face", accent: "#ffb000" },
+  "simon-willison": { id: "simon-willison", label: "Simon Willison", accent: "#6366f1" },
+  "cloudflare-blog": { id: "cloudflare-blog", label: "Cloudflare Blog", accent: "#f38020" },
+  "github-blog": { id: "github-blog", label: "GitHub Blog", accent: "#8b5cf6" },
+  lobsters: { id: "lobsters", label: "Lobsters", accent: "#ac130d" },
+  "cisa-kev": { id: "cisa-kev", label: "CISA Advisories", accent: "#005ea2" },
+  "krebs-security": { id: "krebs-security", label: "Krebs on Security", accent: "#991b1b" },
+  bleepingcomputer: { id: "bleepingcomputer", label: "BleepingComputer", accent: "#1d4ed8" },
+  arstechnica: { id: "arstechnica", label: "Ars Technica", accent: "#ff4e00" },
+  "mit-tech-review": { id: "mit-tech-review", label: "MIT Tech Review", accent: "#d9232e" },
+  "ftc-press": { id: "ftc-press", label: "FTC Regulatory", accent: "#1e3a8a" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";
@@ -212,7 +238,7 @@ export interface ReportEvent {
 
 /** Compact audience signal copied from Reddit / YouTube / Instagram winners. */
 export interface SocialPulse {
-  platform: "reddit" | "youtube" | "instagram";
+  platform: "reddit" | "youtube" | "instagram" | "hackernews";
   score?: number;
   commentCount?: number;
   reactions: { author: string; text: string; score?: number }[];

@@ -37,12 +37,13 @@ export const FAMILIES: FamilyMeta[] = [
   {
     id: "news",
     label: "News desks",
-    blurb: "Trade and general press",
+    blurb: "Trade, security, regulatory & general press",
     color: "#394f7d",
     sources: [
       "techcrunch", "verge", "engadget", "ieee-spectrum", "thehackernews",
-      "spacenews", "endpoints", "stat-news", "fiercebiotech", "canary-media",
-      "carbon-brief", "defiant",
+      "spacenews", "endpoints", "stat-news", "gen-biotech", "canary-media",
+      "carbon-brief", "defiant", "openai-news", "cisa-kev", "krebs-security",
+      "bleepingcomputer", "arstechnica", "ftc-press",
     ],
   },
   {
@@ -55,9 +56,9 @@ export const FAMILIES: FamilyMeta[] = [
   {
     id: "code",
     label: "Developer attention",
-    blurb: "What builders are upvoting",
+    blurb: "What builders and engineering teams ship",
     color: "#6e40c9",
-    sources: ["hackernews", "github"],
+    sources: ["hackernews", "github", "cloudflare-blog", "github-blog", "lobsters", "simon-willison"],
   },
   {
     id: "social",
@@ -69,9 +70,9 @@ export const FAMILIES: FamilyMeta[] = [
   {
     id: "research",
     label: "Research",
-    blurb: "Preprints and engineering journals",
+    blurb: "Preprints, frontier labs & engineering journals",
     color: "#0891b2",
-    sources: ["arxiv-ai", "arxiv-robotics"],
+    sources: ["arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog", "mit-tech-review"],
   },
 ];
 

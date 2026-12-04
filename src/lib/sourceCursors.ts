@@ -62,15 +62,38 @@ export async function setSourceCursor(
   cursor: Pick<SourceCursor, "etag" | "lastModified">,
 ): Promise<void> {
   if (!cursor.etag && !cursor.lastModified) return;
+  return setSourceCursorsBatch({ [url]: cursor });
+}
+
+/**
+ * Flush multiple per-URL HTTP validators into `source-cursors.json` in one
+ * single KV write, avoiding Cloudflare KV's 1-write/sec/key 429 limit when
+ * dozens of sources finish concurrently inside `ingestAll()`.
+ */
+export async function setSourceCursorsBatch(
+  updates: Record<string, Pick<SourceCursor, "etag" | "lastModified">>,
+): Promise<void> {
+  const entries = Object.entries(updates).filter(
+    ([url, c]) => Boolean(url) && Boolean(c?.etag || c?.lastModified),
+  );
+  if (entries.length === 0) return;
   const run = queue.then(async () => {
     const store = await readStore();
-    store.urls[url] = {
-      etag: cursor.etag,
-      lastModified: cursor.lastModified,
-      fetchedAt: Date.now(),
-    };
+    const now = Date.now();
+    for (const [url, cursor] of entries) {
+      store.urls[url] = {
+        etag: cursor.etag,
+        lastModified: cursor.lastModified,
+        fetchedAt: now,
+      };
+    }
     await writeStore(store);
   });
   queue = run.catch(() => undefined);
   return run;
+}
+
+/** Test seam: reset the in-memory cursor cache when swapping DocStore in unit tests. */
+export function resetCursorCache(): void {
+  memory = null;
 }

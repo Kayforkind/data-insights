@@ -341,20 +341,20 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
     },
   },
   {
-    id: "fiercebiotech",
+    id: "gen-biotech",
     coverage: ["Biotech & Health", "Startups & Funding"],
     description:
-      "Fierce Biotech — biotech industry news covering drug development, clinical trials, deals, and biotech startups.",
+      "GEN (Genetic Engineering & Biotechnology News) — biotech & pharma trade coverage of therapeutics, clinical trials, genomics, and bioprocessing.",
     reliability: {
       type: "editorial",
-      bias: "Biotech-industry-trade perspective. Pro-innovation, pro-pharma; focused on business outcomes over patient advocacy.",
-      quality: "medium",
+      bias: "Biotech-industry-trade perspective focused on translational R&D, drug pipelines, and biopharma milestones.",
+      quality: "high",
       notes:
-        "Strong for deal-flow, clinical-trial milestones, and biotech-company tracking. Heavy on press-release-driven content. Good complement to STAT for breadth.",
+        "Edge-reliable primary RSS replacement for WAF-blocked Fierce Biotech. Complements STAT and Endpoints News cleanly.",
     },
     cadence: "hourly",
     access: {
-      method: "RSS 2.0 feed",
+      method: "RSS 2.0 feed (genengnews.com/feed/)",
       auth: "None (public)",
       rateLimit: "None documented",
       failureMode: "Feed unavailable — gracefully skipped.",
@@ -459,6 +459,266 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
     cadence: "daily",
     access: {
       method: "RSS 2.0 feed",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "openai-news",
+    coverage: ["Artificial Intelligence", "Research", "Developer Tools"],
+    description:
+      "OpenAI News — primary lab announcements covering frontier models, API releases, safety research, and enterprise deployments.",
+    reliability: {
+      type: "editorial",
+      bias: "First-party lab announcements; reflects OpenAI's framing. High primary-source accuracy for release specs and dates.",
+      quality: "high",
+      notes:
+        "Direct primary source that eliminates 2–6 hour secondary-press lag on major model and API shifts.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (openai.com/news/rss.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "deepmind-blog",
+    coverage: ["Artificial Intelligence", "Research", "Biotech & Health"],
+    description:
+      "Google DeepMind Blog — primary frontier AI research milestones, Gemini & AlphaFold advances, and technical releases.",
+    reliability: {
+      type: "peer-reviewed",
+      bias: "First-party research lab blog; emphasizes breakthrough capability milestones and peer-reviewed publications.",
+      quality: "high",
+      notes:
+        "High-conviction technical primary source for foundational AI, biology, robotics, and reasoning models.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (deepmind.google/blog/rss.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "huggingface-blog",
+    coverage: ["Artificial Intelligence", "Open Source", "Developer Tools"],
+    description:
+      "Hugging Face Blog — open-weight models, inference tooling, datasets, benchmarks, and applied ML engineering deep dives.",
+    reliability: {
+      type: "editorial",
+      bias: "Open-source ML ecosystem perspective; practitioner-focused with reproducible code and weights.",
+      quality: "high",
+      notes:
+        "Premier signal for open-weight model adoption, quantization, agents, and local inference wedges.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (huggingface.co/blog/feed.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "simon-willison",
+    coverage: ["Artificial Intelligence", "Developer Tools", "Open Source"],
+    description:
+      "Simon Willison's Weblog — high-signal practitioner engineering notes on LLMs, SQLite, browser tools, and AI security.",
+    reliability: {
+      type: "editorial",
+      bias: "Independent engineer perspective; pragmatic, skeptical, focused on real-world developer workflows.",
+      quality: "high",
+      notes:
+        "Consistently spots practical LLM capabilities, prompt-injection risks, and micro-tool patterns early.",
+    },
+    cadence: "daily",
+    access: {
+      method: "Atom feed (simonwillison.net/atom/everything/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "cloudflare-blog",
+    coverage: ["Developer Tools", "Cybersecurity", "Hardware & Chips"],
+    description:
+      "Cloudflare Blog — deep systems engineering, global Internet traffic telemetry, post-quantum cryptography, and edge infra releases.",
+    reliability: {
+      type: "editorial",
+      bias: "First-party infrastructure vendor blog, backed by empirical Internet-scale security and traffic data.",
+      quality: "high",
+      notes:
+        "Outstanding source for DDoS trends, BGP/DNS shifts, edge compute, and practical cryptography milestones.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (blog.cloudflare.com/rss/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "github-blog",
+    coverage: ["Open Source", "Developer Tools", "Cybersecurity"],
+    description:
+      "The GitHub Blog — official engineering, AI coding workflows, supply-chain security, and open-source ecosystem reports.",
+    reliability: {
+      type: "editorial",
+      bias: "First-party platform announcements plus ecosystem-wide engineering telemetry.",
+      quality: "high",
+      notes:
+        "Direct primary signal for CI/CD, Copilot/agentic coding, SBOMs, and software supply-chain shifts.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (github.blog/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "lobsters",
+    coverage: ["Open Source", "Developer Tools", "Cybersecurity"],
+    description:
+      "Lobsters — invite-only, tag-curated computing community focused on systems engineering, security, compilers, and infrastructure.",
+    reliability: {
+      type: "community-curated",
+      bias: "Senior systems-engineer readership; low hype, high technical rigor, strong preference for primary writeups.",
+      quality: "high",
+      notes:
+        "Edge-reliable developer community surface with consistently higher signal-to-noise than general social boards.",
+    },
+    cadence: "real-time",
+    access: {
+      method: "RSS 2.0 feed (lobste.rs/rss)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "cisa-kev",
+    coverage: ["Cybersecurity"],
+    description:
+      "CISA Known Exploited Vulnerabilities (KEV) — authoritative US government catalog of actively exploited CVEs with federal remediation deadlines.",
+    reliability: {
+      type: "editorial",
+      bias: "Official US cybersecurity agency catalog; zero hype, strictly confirmed active in-the-wild exploitation.",
+      quality: "high",
+      notes:
+        "Gold-standard primary feed for high-conviction B2B security, MSP patching, and compliance startup ideas.",
+    },
+    cadence: "daily",
+    access: {
+      method: "Official CISA JSON feed (known_exploited_vulnerabilities.json)",
+      auth: "None (public)",
+      rateLimit: "Cached via HTTP 304 conditional validators",
+      failureMode: "Timeout or upstream outage — gracefully skipped.",
+    },
+  },
+  {
+    id: "krebs-security",
+    coverage: ["Cybersecurity"],
+    description:
+      "Krebs on Security — investigative cybersecurity reporting covering breaches, cybercrime infrastructure, and enterprise defense.",
+    reliability: {
+      type: "editorial",
+      bias: "Independent investigative journalist; deep primary-source verification, zero vendor pay-to-play.",
+      quality: "high",
+      notes:
+        "Frequently breaks major enterprise breaches, identity-fraud rings, and supply-chain vulnerabilities first.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (krebsonsecurity.com/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "bleepingcomputer",
+    coverage: ["Cybersecurity", "Developer Tools"],
+    description:
+      "BleepingComputer — rapid operational reporting on ransomware groups, zero-days, enterprise patch alerts, and cloud incidents.",
+    reliability: {
+      type: "editorial",
+      bias: "Operational security desk; fast, concrete technical indicators for IT admins and security teams.",
+      quality: "high",
+      notes:
+        "Strong real-time coverage of active enterprise exploitation and patch advisories.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (bleepingcomputer.com/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "arstechnica",
+    coverage: ["Artificial Intelligence", "Cybersecurity", "Hardware & Chips", "Space Tech"],
+    description:
+      "Ars Technica — deeply reported technology, science, semiconductor, security, and tech-policy journalism.",
+    reliability: {
+      type: "editorial",
+      bias: "Technically literate editorial room; strong on court filings, telecom/AI regulation, and hardware architecture.",
+      quality: "high",
+      notes:
+        "Bridges technical depth with legal, antitrust, and policy analysis that directly impacts founders.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (feeds.arstechnica.com/arstechnica/index)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "mit-tech-review",
+    coverage: ["Artificial Intelligence", "Research", "Biotech & Health", "Climate Tech"],
+    description:
+      "MIT Technology Review — authoritative analysis of emerging AI, biotech, energy, and deep-tech commercialization.",
+    reliability: {
+      type: "editorial",
+      bias: "Research-and-commercialization lens; skeptical of vaporware, focused on multi-year structural shifts.",
+      quality: "high",
+      notes:
+        "High editorial bar for distinguishing real engineering breakthroughs from hype cycles.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (technologyreview.com/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "ftc-press",
+    coverage: ["Startups & Funding", "Cybersecurity", "Artificial Intelligence"],
+    description:
+      "US Federal Trade Commission (FTC) Press Releases — primary regulatory enforcement actions on antitrust, AI claims, data privacy, and SaaS billing.",
+    reliability: {
+      type: "editorial",
+      bias: "Official US federal regulatory announcements; primary legal record of enforcement priorities.",
+      quality: "high",
+      notes:
+        "Direct regulatory trigger feed that surfaces concrete compliance wedges and market shifts before commentary arrives.",
+    },
+    cadence: "daily",
+    access: {
+      method: "Official FTC RSS 2.0 feed (ftc.gov/feeds/press-release.xml)",
       auth: "None (public)",
       rateLimit: "None documented",
       failureMode: "Feed unavailable — gracefully skipped.",

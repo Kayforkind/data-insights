@@ -7,6 +7,7 @@ import {
   mapYoutubeWinner,
   parseEngagement,
   parseEpoch,
+  pulseFromAlgoliaHnItem,
   redditPostId,
   youtubeVideoId,
 } from "./socialTrends";
@@ -80,4 +81,23 @@ test("mapYoutubeWinner files the search onto the given desk", () => {
 test("parseEpoch treats unix seconds as milliseconds", () => {
   assert.equal(parseEpoch(1_700_000_000), 1_700_000_000_000);
   assert.ok(parseEpoch("3 days ago") < Date.now());
+});
+
+test("pulseFromAlgoliaHnItem strips HTML, drops deleted/short comments, and caps to 5 reactions", () => {
+  const pulse = pulseFromAlgoliaHnItem({
+    points: 412,
+    children: [
+      { author: "alice", text: "<p>We hit this exact OAuth token rotation failure in prod &amp; built a wrapper.</p>", points: 55 },
+      { author: "bob", text: "[deleted]" },
+      { author: "tiny", text: "nice!" },
+      { author: "carol", text: "<p>Biggest missing piece for small security teams is automated CVE remediation tracking.</p>" },
+    ],
+  });
+  assert.ok(pulse);
+  assert.equal(pulse.platform, "hackernews");
+  assert.equal(pulse.score, 412);
+  assert.equal(pulse.reactions.length, 2);
+  assert.equal(pulse.reactions[0]?.author, "alice");
+  assert.ok(pulse.reactions[0]?.text.includes("prod & built a wrapper"));
+  assert.ok(!pulse.reactions[0]?.text.includes("<p>"));
 });

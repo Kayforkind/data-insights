@@ -213,7 +213,19 @@ function classifyTopics(
   // Source-driven topic inference.
   if (source === "github" && !topics.includes("Open Source"))
     topics.push("Open Source");
-  if (source === "arxiv-ai" && !topics.includes("Artificial Intelligence"))
+  if (
+    (source === "cloudflare-blog" || source === "github-blog" || source === "lobsters") &&
+    !topics.includes("Developer Tools")
+  )
+    topics.push("Developer Tools");
+  if (
+    (source === "arxiv-ai" ||
+      source === "openai-news" ||
+      source === "deepmind-blog" ||
+      source === "huggingface-blog" ||
+      source === "simon-willison") &&
+    !topics.includes("Artificial Intelligence")
+  )
     topics.push("Artificial Intelligence");
   if (
     source === "arxiv-robotics" &&
@@ -221,12 +233,18 @@ function classifyTopics(
     !topics.includes("Research")
   )
     topics.push("Robotics");
-  if (source.startsWith("arxiv") && !topics.includes("Research"))
+  if ((source.startsWith("arxiv") || source === "mit-tech-review") && !topics.includes("Research"))
     topics.push("Research");
-  if (source === "thehackernews" && !topics.includes("Cybersecurity"))
+  if (
+    (source === "thehackernews" ||
+      source === "cisa-kev" ||
+      source === "krebs-security" ||
+      source === "bleepingcomputer") &&
+    !topics.includes("Cybersecurity")
+  )
     topics.push("Cybersecurity");
   if (
-    (source === "stat-news" || source === "endpoints" || source === "fiercebiotech") &&
+    (source === "stat-news" || source === "endpoints" || source === "gen-biotech") &&
     !topics.includes("Biotech & Health")
   )
     topics.push("Biotech & Health");

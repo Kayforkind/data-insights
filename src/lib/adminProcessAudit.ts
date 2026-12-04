@@ -1,5 +1,7 @@
-import { SOURCES, type SourceId, type Topic } from "./types";
+import { SOURCES, type GeneratedIdea, type ReportEvent, type SourceId, type Topic } from "./types";
 import { SOURCE_ASSESSMENTS } from "./sourceAssessments";
+import { ideaConvictionScore } from "./ideaQuality";
+import type { ReactionCounts } from "./reactions";
 import type { IngestionRunRecord } from "./rawLog";
 
 /**
@@ -59,10 +61,24 @@ export interface WireCollectorInfo {
 
 export interface SourceImprovementItem {
   priority: "P0" | "P1" | "P2" | "P3" | "P4";
+  status: "shipped" | "active";
   title: string;
   problem: string;
   fix: string;
   impact: string;
+}
+
+export interface SourceRoiRow {
+  id: SourceId;
+  label: string;
+  accent: string;
+  archivedStories: number;
+  corroborations: number;
+  highImpactStories: number;
+  ideasSparked: number;
+  highConvictionIdeas: number;
+  readerReactions: number;
+  roiScore: number;
 }
 
 export const PIPELINE_STAGES: readonly PipelineStage[] = [
@@ -72,10 +88,10 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     cadence: "Every 30 min (Cloudflare Cron)",
     modules: ["ingest.ts", "feedParse.ts", "sourceCursors.ts", "rights.ts"],
     summary:
-      "Polls 20 configured Story Archive sources (RSS 2.0, Atom, Firebase JSON, GitHub Search REST) using conditional ETag / Last-Modified HTTP 304 cursors plus 1 automatic retry per source.",
+      "Polls 33 configured Story Archive sources (primary AI labs, CISA KEV, FTC regulatory, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
     rulesAndGates: [
       "Zero stored article bodies — only headline, canonical URL, timestamp, engagement score, and a publisher feed teaser capped at 280 chars.",
-      "Every story receives an explicit Content Basis label: Publisher Excerpt, Publisher Metadata, or Headline Only.",
+      "All per-URL conditional cursors flush in one single atomic KV write per run (eliminating KV PUT 429 races).",
       "Each run writes an immutable telemetry snapshot into STORE_KV (raw/ingestion-runs.json, last 48 runs).",
     ],
     outputs: ["RawEvent[]", "raw/ingestion-runs.json", "source-cursors.json"],
@@ -214,48 +230,53 @@ export const TREND_WIRE_COLLECTORS: readonly WireCollectorInfo[] = [
 export const SOURCE_IMPROVEMENT_PLAN: readonly SourceImprovementItem[] = [
   {
     priority: "P0",
+    status: "shipped",
     title: "Repair 4 Edge-Dead Sources, Unthrottle ArXiv & Batch KV Cursors",
     problem:
-      "In the latest 48 Cloudflare Worker runs, 4 sources returned 0% (instagram: child_process.spawn unsupported on Workers; youtube: opencli unavailable; reddit: datacenter IP block; fiercebiotech: 403 WAF), arxiv-ai/robotics hit 403 on concurrent export.arxiv.org fetches, and parallel cursor writes triggered a KV PUT 429 on verge.",
+      "In prior Cloudflare Worker runs, 4 sources failed (instagram/youtube child_process.spawn, reddit IP block, fiercebiotech 403 WAF), concurrent export.arxiv.org fetches hit 403, and parallel cursor writes triggered KV PUT 429.",
     fix:
-      "Auto-disable opencli on Cloudflare Workers; replace YouTube CLI with keyless YouTube Channel Atom XML feeds (youtube.com/feeds/videos.xml?channel_id=...) for top AI/founder channels; swap datacenter-blocked Reddit JSON for OAuth2 client_credentials or Lobsters (lobste.rs/rss); switch ArXiv to staggered rss.arxiv.org/rss/cs.AI + cs.RO + cs.LG; replace fiercebiotech with FDA Press / BioSpace RSS; batch all source-cursors.json updates into 1 single KV write per ingest run.",
-    impact: "Lifts effective source availability from 14/20 (70%) to 20/20 (100%) and eliminates KV 429 write races.",
+      "Auto-disabled opencli on Cloudflare Workers; moved YouTube to 6 keyless Channel Atom XML feeds; added Reddit OAuth2 + clean edge skip; replaced WAF-blocked fiercebiotech with GEN Biotech; switched ArXiv to staggered rss.arxiv.org + Atom API fallback; switched HN to 1-request Algolia API; batched all source-cursors.json updates into 1 KV write per run.",
+    impact: "Eliminates edge failures and KV 429 write contention across the entire ingest fleet.",
   },
   {
     priority: "P1",
+    status: "shipped",
     title: "Add Primary Frontier AI Lab & Cloud Engineering Feeds",
     problem:
-      "We currently wait for TechCrunch, The Verge, or HN to echo major model releases, SDK changes, and infrastructure postmortems hours after primary publication.",
+      "Secondary press outlets introduced 2–6 hours of lag on primary frontier model releases, open-weight launches, and infrastructure engineering postmortems.",
     fix:
-      "Add direct keyless RSS/Atom feeds from OpenAI News, Anthropic, Google DeepMind / Google AI Blog, Hugging Face Blog & Daily Papers, Cloudflare Blog, AWS What's New, GitHub Blog, and Simon Willison.",
-    impact: "Cuts breaking-story latency by 2–6 hours and dramatically sharpens AI / Software & Dev briefs.",
+      "Added direct keyless RSS/Atom feeds from OpenAI News, Google DeepMind, Hugging Face Blog, Simon Willison, Cloudflare Blog, GitHub Blog, and Lobsters.",
+    impact: "Cuts breaking-story latency by 2–6 hours and sharpens AI & Software/Dev briefs.",
   },
   {
     priority: "P2",
+    status: "shipped",
     title: "Add Primary Security Advisories & Regulatory Feeds (High-Conviction Idea Fuel)",
     problem:
-      "Our highest-conviction (90+) startup ideas come from urgent compliance, governance, and exploit catalysts, yet we lack primary CVE, regulatory, and policy feeds.",
+      "Urgent CVE exploitation deadlines and regulatory enforcement actions spark our highest-conviction (90+) B2B SaaS ideas, yet we had no direct government or investigative security feeds.",
     fix:
-      "Ingest CISA Known Exploited Vulnerabilities (KEV) JSON feed, Krebs on Security, BleepingComputer, Ars Technica Policy/Tech, MIT Technology Review, and FTC / SEC / Federal Register tech press RSS.",
-    impact: "Feeds concrete regulatory deadlines and zero-day operational risks straight into /ideas and the /trends 90-Day Playbook.",
+      "Added official CISA Known Exploited Vulnerabilities (KEV) JSON catalog, Krebs on Security, BleepingComputer, Ars Technica, MIT Tech Review, and FTC Regulatory Press RSS.",
+    impact: "Feeds concrete remediation deadlines and policy triggers straight into /ideas and the /trends 90-Day Playbook.",
   },
   {
     priority: "P3",
-    title: "Authenticate GitHub Search & Upgrade Worker-Native Audience Pulse",
+    status: "shipped",
+    title: "GitHub Day-1 Breakouts & Worker-Native Algolia HN Social Pulse",
     problem:
-      "Unauthenticated GitHub Search is capped at 60 req/hr and only pulls cumulative high-star repos; socialPulse comment harvesting relies on local OpenCLI and sits idle on Cloudflare Workers.",
+      "GitHub search only tracked cumulative >500-star repos and OpenCLI socialPulse stayed idle on Cloudflare Workers.",
     fix:
-      "Add an optional read-only GITHUB_TOKEN (5,000 req/hr) plus a breakout-repo query (created:>7d stars:>150); fetch top HN comment demand signals directly via the keyless Algolia HN Items API for socialPulse on Workers.",
-    impact: "Catches fast-rising developer tools on day 1 and restores real audience tension quotes inside startup idea prompts.",
+      "Upgraded fetchGitHub with optional GITHUB_TOKEN auth + created:>7d stars:>80 Day-1 Breakout discovery, and added Worker-native Algolia HN comment extraction inside fetchSocialPulse().",
+    impact: "Surfaces day-1 open-source breakouts and feeds real practitioner pain quotes into Startup Idea generation.",
   },
   {
     priority: "P4",
+    status: "shipped",
     title: "Source ROI & Conviction Attribution Feedback Loop",
     problem:
-      "All sources are polled on the same 30-minute cadence regardless of how many high-impact stories or high-conviction startup ideas they actually produce.",
+      "Raw item volume masked which sources actually generated Impact 80+ stories and Conviction 85+ AI Venture Briefs.",
     fix:
-      "Surface per-source yield in /admin/manager (% of stories reaching Impact >= 80, AI Venture Briefs with Conviction >= 85, and reader reactions) so low-signal consumer feeds can be down-weighted and high-ROI primary sources prioritized.",
-    impact: "Focuses free LLM quota and reader attention on the exact feeds that earn repeat visits and future $25/mo Pro conversions.",
+      "Added computeSourceRoi() attribution in /admin/manager ranking every source by high-impact stories, high-conviction startup ideas, corroborations, and reader reactions.",
+    impact: "Gives the Site Manager live ROI visibility to tune desk weightings toward repeat visits and future $25/mo Pro demand.",
   },
 ];
 
@@ -346,4 +367,94 @@ export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): Sourc
     untriedCount: rows.filter((r) => r.status === "untried").length,
     rows,
   };
+}
+
+/**
+ * Attribute downstream editorial impact, startup-idea conviction, and reader
+ * engagement back to each source so the Site Manager sees true signal ROI.
+ */
+export function computeSourceRoi(
+  stories: readonly ReportEvent[],
+  ideas: readonly GeneratedIdea[],
+  reactions: Record<string, ReactionCounts>,
+): SourceRoiRow[] {
+  const storySource = new Map<string, SourceId>();
+  const stats = new Map<
+    SourceId,
+    {
+      archivedStories: number;
+      corroborations: number;
+      highImpactStories: number;
+      ideasSparked: number;
+      highConvictionIdeas: number;
+      readerReactions: number;
+    }
+  >();
+
+  const ensure = (id: SourceId) => {
+    let cur = stats.get(id);
+    if (!cur) {
+      cur = {
+        archivedStories: 0,
+        corroborations: 0,
+        highImpactStories: 0,
+        ideasSparked: 0,
+        highConvictionIdeas: 0,
+        readerReactions: 0,
+      };
+      stats.set(id, cur);
+    }
+    return cur;
+  };
+
+  for (const s of stories) {
+    if (!SOURCES[s.source]) continue;
+    storySource.set(s.id, s.source);
+    const cur = ensure(s.source);
+    cur.archivedStories += 1;
+    if ((s.enrichment?.impactScore ?? 0) >= 80) {
+      cur.highImpactStories += 1;
+    }
+    const r = reactions[s.id];
+    if (r) {
+      cur.readerReactions += (r.like ?? 0) + (r.insight ?? 0) + (r.spark ?? 0);
+    }
+    for (const alt of s.alsoOn ?? []) {
+      if (SOURCES[alt]) ensure(alt).corroborations += 1;
+    }
+  }
+
+  for (const idea of ideas) {
+    const src = storySource.get(idea.storyId);
+    if (!src) continue;
+    const cur = ensure(src);
+    cur.ideasSparked += 1;
+    if (ideaConvictionScore(idea) >= 85) {
+      cur.highConvictionIdeas += 1;
+    }
+  }
+
+  const rows: SourceRoiRow[] = (Object.keys(SOURCES) as SourceId[]).map((id) => {
+    const meta = SOURCES[id];
+    const st = ensure(id);
+    const roiScore =
+      st.highConvictionIdeas * 15 +
+      st.highImpactStories * 5 +
+      st.readerReactions * 8 +
+      st.corroborations * 3 +
+      Math.min(st.archivedStories, 40);
+    return {
+      id,
+      label: meta.label,
+      accent: meta.accent,
+      ...st,
+      roiScore,
+    };
+  });
+
+  return rows.sort((a, b) => {
+    if (b.roiScore !== a.roiScore) return b.roiScore - a.roiScore;
+    if (b.archivedStories !== a.archivedStories) return b.archivedStories - a.archivedStories;
+    return a.label.localeCompare(b.label);
+  });
 }

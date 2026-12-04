@@ -46,7 +46,16 @@ function truthyEnv(value: string | undefined): boolean {
   return flag === "1" || flag === "true" || flag === "yes" || flag === "on";
 }
 
+/** True when executing inside a Cloudflare Workers isolate where child_process.spawn is unavailable. */
+export function isCloudflareWorkersRuntime(): boolean {
+  return (
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined"
+  );
+}
+
 export function openCliEnabled(): boolean {
+  if (isCloudflareWorkersRuntime()) return false;
   const flag = process.env.OPENCLI_SOCIAL?.trim().toLowerCase();
   if (flag === "0" || flag === "false" || flag === "off") return false;
   return true;

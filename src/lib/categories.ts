@@ -235,7 +235,16 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "hackernews":
       return "Other";
     case "github":
+    case "cloudflare-blog":
+    case "github-blog":
+    case "lobsters":
+    case "arstechnica":
       return "Software & Dev";
+    case "openai-news":
+    case "deepmind-blog":
+    case "huggingface-blog":
+    case "simon-willison":
+      return "AI";
     case "producthunt":
       return "Startups & Products";
     case "youtube":
@@ -245,18 +254,24 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
       return "Consumer Tech";
     case "arxiv-ai":
     case "ieee-spectrum":
+    case "mit-tech-review":
       return "Research";
     case "arxiv-robotics":
       return "Robotics & Makers";
     case "thehackernews":
+    case "cisa-kev":
+    case "krebs-security":
+    case "bleepingcomputer":
       return "Cybersecurity";
+    case "ftc-press":
+      return "Politics";
     case "techcrunch":
       return "Business & Finance";
     case "canary-media":
     case "carbon-brief":
       return "Climate & Energy";
     case "stat-news":
-    case "fiercebiotech":
+    case "gen-biotech":
     case "endpoints":
       return "Biotech & Health";
     case "defiant":

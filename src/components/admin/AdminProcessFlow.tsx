@@ -308,15 +308,26 @@ export function AdminProcessFlow({ audit }: { audit: SourceAuditSummary }) {
               key={item.priority}
               className="rounded-md border border-rule bg-surface-2/40 p-5"
             >
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span
+                    className={`rounded-sm border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                      PRIORITY_BADGE[item.priority] ?? PRIORITY_BADGE.P4
+                    }`}
+                  >
+                    {item.priority}
+                  </span>
+                  <h3 className="font-serif-display text-lg font-semibold text-ink">{item.title}</h3>
+                </div>
                 <span
-                  className={`rounded-sm border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                    PRIORITY_BADGE[item.priority] ?? PRIORITY_BADGE.P4
+                  className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                    item.status === "shipped"
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-amber-500/15 text-amber-300"
                   }`}
                 >
-                  {item.priority}
+                  {item.status === "shipped" ? "✓ Shipped" : "In Progress"}
                 </span>
-                <h3 className="font-serif-display text-lg font-semibold text-ink">{item.title}</h3>
               </div>
               <div className="mt-3 grid gap-3 text-xs leading-5 md:grid-cols-3">
                 <div className="rounded-sm border border-rule/70 bg-surface/60 p-3">

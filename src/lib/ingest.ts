@@ -1,6 +1,7 @@
 import {
   capExcerpt,
   contentBasisFor,
+  feedText,
 } from "./rights";
 import { recordSourceFailure, recordSourceSuccess } from "./sourceHealth";
 import { buildRunRecord, recordIngestionRun } from "./rawLog";
@@ -15,7 +16,8 @@ import {
   conditionalRequestHeaders,
   cursorFromHttpHeaders,
   getSourceCursor,
-  setSourceCursor,
+  setSourceCursorsBatch,
+  type SourceCursor,
 } from "./sourceCursors";
 import {
   fetchInstagramWinners,
@@ -27,7 +29,7 @@ import { openCliEnabled } from "./opencli";
 import type { RawEvent, SourceId } from "./types";
 
 const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) data-insights-scout/1.0";
+  "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; +https://insights.navigatorslab.com)";
 
 type FeedBody =
   | { kind: "ok"; text: string; etag?: string; lastModified?: string }
@@ -38,6 +40,8 @@ type SourcePayload = { events: RawEvent[]; notModified?: boolean };
 type FetchResult =
   | { events: RawEvent[]; ok: true; latencyMs: number; notModified?: boolean }
   | { ok: false; error: string };
+
+type CursorBatch = Record<string, Pick<SourceCursor, "etag" | "lastModified">>;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -59,13 +63,15 @@ async function fetchFeed(
   url: string,
   timeoutMs = 8000,
   useCursor = true,
+  extraHeaders?: Record<string, string>,
 ): Promise<FeedBody> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const headers: Record<string, string> = {
       "User-Agent": UA,
-      Accept: "application/json,text/xml,*/*",
+      Accept: "application/json,application/rss+xml,application/atom+xml,text/xml,*/*",
+      ...extraHeaders,
     };
     if (useCursor) {
       Object.assign(headers, conditionalRequestHeaders(await getSourceCursor(url)));
@@ -90,14 +96,15 @@ async function fetchFeed(
   }
 }
 
-async function rememberCursor(
+function stageCursor(
+  batch: CursorBatch,
   url: string,
   body: Extract<FeedBody, { kind: "ok" }>,
   itemCount: number,
-): Promise<void> {
+): void {
   if (itemCount <= 0) return;
   if (!body.etag && !body.lastModified) return;
-  await setSourceCursor(url, { etag: body.etag, lastModified: body.lastModified });
+  batch[url] = { etag: body.etag, lastModified: body.lastModified };
 }
 
 /**
@@ -119,7 +126,7 @@ async function fetchSource(
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
       if (attempt === 0) {
-        await sleep(1_200);
+        await sleep(1_000);
         continue;
       }
     }
@@ -133,6 +140,7 @@ async function fetchRss(
   source: SourceId,
   tags: string[],
   limit: number,
+  cursors: CursorBatch,
 ): Promise<SourcePayload> {
   const body = await fetchFeed(url);
   if (body.kind === "not-modified") return { events: [], notModified: true };
@@ -140,7 +148,7 @@ async function fetchRss(
     .slice(0, limit)
     .map((item) => mapRssItem(source, item, tags))
     .filter((event) => event.title && event.url);
-  await rememberCursor(url, body, events.length);
+  stageCursor(cursors, url, body, events.length);
   return { events };
 }
 
@@ -149,6 +157,7 @@ async function fetchAtom(
   source: SourceId,
   tags: string[],
   limit: number,
+  cursors: CursorBatch,
 ): Promise<SourcePayload> {
   const body = await fetchFeed(url);
   if (body.kind === "not-modified") return { events: [], notModified: true };
@@ -156,11 +165,48 @@ async function fetchAtom(
     .slice(0, limit)
     .map((entry) => mapAtomEntry(source, entry, tags))
     .filter((event) => event.title && event.url);
-  await rememberCursor(url, body, events.length);
+  stageCursor(cursors, url, body, events.length);
   return { events };
 }
 
-async function fetchHackerNews(): Promise<SourcePayload> {
+/**
+ * Hacker News front page via 1-request Algolia API (saving 15 Workers
+ * subrequests per tick), with automatic fallback to Firebase topstories.
+ */
+async function fetchHackerNews(cursors: CursorBatch): Promise<SourcePayload> {
+  const algoliaUrl = "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=15";
+  try {
+    const body = await fetchFeed(algoliaUrl, 8000, false);
+    if (body.kind === "ok") {
+      const data = JSON.parse(body.text) as { hits?: Record<string, unknown>[] };
+      const hits = Array.isArray(data.hits) ? data.hits : [];
+      const events: RawEvent[] = [];
+      for (const h of hits) {
+        const title = typeof h.title === "string" ? h.title.trim() : "";
+        const objectID = typeof h.objectID === "string" ? h.objectID.trim() : "";
+        if (!title || !objectID) continue;
+        const url =
+          typeof h.url === "string" && h.url.startsWith("http")
+            ? h.url
+            : `https://news.ycombinator.com/item?id=${objectID}`;
+        const createdSec = Number(h.created_at_i ?? 0);
+        events.push({
+          source: "hackernews",
+          title,
+          url,
+          author: typeof h.author === "string" ? h.author : undefined,
+          publishedAt: createdSec > 0 ? createdSec * 1000 : Date.now(),
+          score: typeof h.points === "number" ? h.points : undefined,
+          contentBasis: "title-only",
+          tags: [],
+        });
+      }
+      if (events.length > 0) return { events };
+    }
+  } catch {
+    // Fall through to Firebase REST API
+  }
+
   const listUrl =
     "https://hacker-news.firebaseio.com/v0/topstories.json?limitToFirst=20&orderBy=%22%24key%22";
   const idsBody = await fetchFeed(listUrl);
@@ -192,18 +238,54 @@ async function fetchHackerNews(): Promise<SourcePayload> {
       // skip malformed
     }
   }
-  await rememberCursor(listUrl, idsBody, events.length);
+  stageCursor(cursors, listUrl, idsBody, events.length);
   return { events };
 }
 
-async function fetchGitHub(): Promise<SourcePayload> {
-  const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-  const url = `https://api.github.com/search/repositories?q=stars:%3E500+pushed:%3E${since}&sort=stars&order=desc&per_page=15`;
-  const body = await fetchFeed(url, 10000);
-  if (body.kind === "not-modified") return { events: [], notModified: true };
-  const j = JSON.parse(body.text);
-  const items: Record<string, unknown>[] = j?.items ?? [];
-  const events = items.map((repo) => {
+/**
+ * ArXiv preprints: poll the modern `rss.arxiv.org` host first (with stagger to
+ * avoid concurrent edge rate limits), automatically falling back to ArXiv's
+ * lightweight official Atom query API if RSS returns 403/5xx or empty.
+ */
+async function fetchArxiv(
+  category: "cs.AI" | "cs.RO",
+  source: SourceId,
+  tags: string[],
+  staggerMs: number,
+  cursors: CursorBatch,
+): Promise<SourcePayload> {
+  if (staggerMs > 0) await sleep(staggerMs);
+  const rssUrl = `https://rss.arxiv.org/rss/${category}`;
+  try {
+    const body = await fetchFeed(rssUrl, 10000);
+    if (body.kind === "not-modified") return { events: [], notModified: true };
+    const events = rssChannelItems(body.text)
+      .slice(0, 12)
+      .map((item) => mapRssItem(source, item, tags))
+      .filter((event) => event.title && event.url);
+    if (events.length > 0) {
+      stageCursor(cursors, rssUrl, body, events.length);
+      return { events };
+    }
+  } catch {
+    // Fall back to ArXiv official Atom API
+  }
+
+  const apiUrl = `https://export.arxiv.org/api/query?search_query=cat:${encodeURIComponent(
+    category,
+  )}&sortBy=submittedDate&sortOrder=descending&max_results=12`;
+  const apiBody = await fetchFeed(apiUrl, 10000);
+  if (apiBody.kind === "not-modified") return { events: [], notModified: true };
+  const events = atomEntries(apiBody.text)
+    .slice(0, 12)
+    .map((entry) => mapAtomEntry(source, entry, tags))
+    .filter((event) => event.title && event.url);
+  stageCursor(cursors, apiUrl, apiBody, events.length);
+  return { events };
+}
+
+function mapGitHubRepos(items: Record<string, unknown>[]): RawEvent[] {
+  return items.map((repo) => {
     const name = String(repo.full_name ?? repo.name ?? "");
     const stars = Number(repo.stargazers_count ?? 0);
     const desc = String(repo.description ?? "");
@@ -214,7 +296,7 @@ async function fetchGitHub(): Promise<SourcePayload> {
       title: name,
       url: String(repo.html_url ?? `https://github.com/${name}`),
       author: String((repo.owner as { login?: string } | undefined)?.login ?? ""),
-      publishedAt: Date.parse(String(repo.pushed_at ?? "")) || Date.now(),
+      publishedAt: Date.parse(String(repo.pushed_at ?? repo.created_at ?? "")) || Date.now(),
       score: stars,
       excerpt,
       imageUrl: githubOpenGraphImage(name),
@@ -222,25 +304,223 @@ async function fetchGitHub(): Promise<SourcePayload> {
       tags: ["opensource", lang.toLowerCase(), "github"].filter(Boolean),
     } satisfies RawEvent;
   });
-  await rememberCursor(url, body, events.length);
+}
+
+/**
+ * GitHub Search: combines active high-star leaders AND Day-1 breakout repos
+ * created within the last 7 days. Authenticates automatically when optional
+ * `GITHUB_TOKEN` is set (5,000 req/hr vs 60 req/hr unauthenticated).
+ */
+async function fetchGitHub(cursors: CursorBatch): Promise<SourcePayload> {
+  const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const token = process.env.GITHUB_TOKEN?.trim();
+  const authHeaders: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  const leadersUrl = `https://api.github.com/search/repositories?q=stars:%3E500+pushed:%3E${since}&sort=stars&order=desc&per_page=10`;
+  const breakoutUrl = `https://api.github.com/search/repositories?q=created:%3E${since}+stars:%3E80&sort=stars&order=desc&per_page=8`;
+
+  const [leadersRes, breakoutRes] = await Promise.allSettled([
+    fetchFeed(leadersUrl, 10000, true, authHeaders),
+    fetchFeed(breakoutUrl, 10000, true, authHeaders),
+  ]);
+
+  let notModifiedCount = 0;
+  let totalCalls = 0;
+  const collected: RawEvent[] = [];
+
+  for (const [url, res] of [
+    [leadersUrl, leadersRes],
+    [breakoutUrl, breakoutRes],
+  ] as const) {
+    if (res.status !== "fulfilled") continue;
+    totalCalls += 1;
+    if (res.value.kind === "not-modified") {
+      notModifiedCount += 1;
+      continue;
+    }
+    try {
+      const j = JSON.parse(res.value.text) as { items?: Record<string, unknown>[] };
+      const mapped = mapGitHubRepos(Array.isArray(j.items) ? j.items : []);
+      collected.push(...mapped);
+      stageCursor(cursors, url, res.value, mapped.length);
+    } catch {
+      // skip malformed payload
+    }
+  }
+
+  if (totalCalls > 0 && notModifiedCount === totalCalls) {
+    return { events: [], notModified: true };
+  }
+  const events = dedupeRawByUrl(collected);
+  if (events.length === 0 && leadersRes.status === "rejected") {
+    throw leadersRes.reason instanceof Error
+      ? leadersRes.reason
+      : new Error(String(leadersRes.reason));
+  }
   return { events };
 }
 
-async function fetchRedditJson(): Promise<SourcePayload> {
-  const subs = ["technology", "science", "netsec"];
+/**
+ * Pure parser for the official CISA Known Exploited Vulnerabilities JSON
+ * catalog (sorted newest `dateAdded` first). Exported for unit tests.
+ */
+export function parseCisaKevBody(text: string, limit = 10): RawEvent[] {
+  let parsed: { vulnerabilities?: Record<string, unknown>[] };
+  try {
+    parsed = JSON.parse(text) as { vulnerabilities?: Record<string, unknown>[] };
+  } catch {
+    return [];
+  }
+  const list = Array.isArray(parsed.vulnerabilities) ? parsed.vulnerabilities : [];
+  const sorted = [...list].sort((a, b) =>
+    String(b.dateAdded ?? "").localeCompare(String(a.dateAdded ?? "")),
+  );
   const out: RawEvent[] = [];
-  let sawBody = false;
+  for (const v of sorted.slice(0, limit)) {
+    const cve = String(v.cveID ?? "").trim();
+    const vendor = String(v.vendorProject ?? "").trim();
+    const product = String(v.product ?? "").trim();
+    const vulnName = String(v.vulnerabilityName ?? "").trim();
+    const desc = String(v.shortDescription ?? "").trim();
+    const due = String(v.dueDate ?? "").trim();
+    const added = String(v.dateAdded ?? "").trim();
+    if (!cve || (!vulnName && !product)) continue;
+    const prefix = [vendor, product].filter(Boolean).join(" ");
+    const title = `${cve}: ${prefix ? `${prefix} — ` : ""}${vulnName || desc.slice(0, 90)}`;
+    const excerpt = capExcerpt(
+      [desc, due ? `Federal remediation due ${due}.` : ""].filter(Boolean).join(" "),
+    );
+    const parsedTime = added ? Date.parse(`${added}T12:00:00Z`) : Number.NaN;
+    out.push({
+      source: "cisa-kev",
+      title,
+      url: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cve)}`,
+      author: "CISA",
+      publishedAt: Number.isFinite(parsedTime) ? parsedTime : Date.now(),
+      excerpt,
+      contentBasis: contentBasisFor("cisa-kev", excerpt, "api"),
+      tags: ["security", "cve", "kev", "advisory"],
+    });
+  }
+  return out;
+}
+
+async function fetchCisaKev(cursors: CursorBatch): Promise<SourcePayload> {
+  const url =
+    "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+  const body = await fetchFeed(url, 12000);
+  if (body.kind === "not-modified") return { events: [], notModified: true };
+  const events = parseCisaKevBody(body.text, 10);
+  stageCursor(cursors, url, body, events.length);
+  return { events };
+}
+
+/** Curated keyless YouTube Channel Atom XML feeds (100% Workers-native, zero API quota). */
+const YOUTUBE_ATOM_CHANNELS: readonly { id: string; label: string; desk: string }[] = [
+  { id: "UCcefcZRL2oaA_uBNeo5UOWg", label: "Y Combinator", desk: "Startups & Products" },
+  { id: "UCXUPKJO5MZQN11PqgIvyuvQ", label: "Andrej Karpathy", desk: "AI" },
+  { id: "UCNJ1Ymd5yFuUPtn21xtRbbw", label: "AI Explained", desk: "AI" },
+  { id: "UCsBjURrPoezykLs9EqgamOA", label: "Fireship", desk: "Software & Dev" },
+  { id: "UCbfYPyITQ-7l4upoX8nvctg", label: "Two Minute Papers", desk: "AI" },
+  { id: "UC9-y-6csu5WGm29I7JiwpnA", label: "Computerphile", desk: "Software & Dev" },
+];
+
+async function fetchYoutubeAtomChannels(cursors: CursorBatch): Promise<SourcePayload> {
+  const out: RawEvent[] = [];
   let notModifiedCount = 0;
+
+  const settled = await Promise.allSettled(
+    YOUTUBE_ATOM_CHANNELS.map(async (ch) => {
+      const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`;
+      const body = await fetchFeed(url, 8000);
+      return { ch, url, body };
+    }),
+  );
+
+  for (const res of settled) {
+    if (res.status !== "fulfilled") continue;
+    const { ch, url, body } = res.value;
+    if (body.kind === "not-modified") {
+      notModifiedCount += 1;
+      continue;
+    }
+    const entries = atomEntries(body.text).slice(0, 3);
+    let added = 0;
+    for (const entry of entries) {
+      const base = mapAtomEntry("youtube", entry, ["video", "youtube", `desk:${ch.desk}`]);
+      if (!base.title || !base.url) continue;
+      const mediaGroup = entry["media:group"] as Record<string, unknown> | undefined;
+      const mediaDesc = mediaGroup ? feedText(mediaGroup["media:description"]) : "";
+      const excerpt = base.excerpt ?? capExcerpt(mediaDesc);
+      const authorObj = entry.author as Record<string, unknown> | undefined;
+      const author = (authorObj ? feedText(authorObj.name) : "") || ch.label;
+      out.push({
+        ...base,
+        author,
+        excerpt,
+        contentBasis: contentBasisFor("youtube", excerpt, "feed"),
+      });
+      added += 1;
+    }
+    stageCursor(cursors, url, body, added);
+  }
+
+  if (out.length === 0 && notModifiedCount === YOUTUBE_ATOM_CHANNELS.length) {
+    return { events: [], notModified: true };
+  }
+  const sorted = dedupeRawByUrl(out)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, 15);
+  return { events: sorted };
+}
+
+async function fetchRedditOAuthToken(): Promise<string | null> {
+  const clientId = process.env.REDDIT_CLIENT_ID?.trim();
+  const clientSecret = process.env.REDDIT_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  try {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const res = await fetch("https://www.reddit.com/api/v1/access_token", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basic}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": UA,
+      },
+      body: "grant_type=client_credentials",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token?: string };
+    return data.access_token?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchRedditJson(cursors: CursorBatch): Promise<SourcePayload> {
+  const subs = ["technology", "science", "netsec"];
+  const oauthToken = await fetchRedditOAuthToken();
+  const baseHost = oauthToken ? "https://oauth.reddit.com" : "https://www.reddit.com";
+  const extraHeaders = oauthToken ? { Authorization: `Bearer ${oauthToken}` } : undefined;
+
+  const out: RawEvent[] = [];
+  let sawValidJson = false;
+  let notModifiedCount = 0;
+
   for (const sub of subs) {
-    const url = `https://www.reddit.com/r/${sub}/top.json?limit=6&t=day`;
+    const url = `${baseHost}/r/${sub}/top.json?limit=6&t=day`;
     try {
-      const body = await fetchFeed(url);
+      const body = await fetchFeed(url, 8000, true, extraHeaders);
       if (body.kind === "not-modified") {
         notModifiedCount += 1;
         continue;
       }
-      sawBody = true;
       if (!body.text.trimStart().startsWith("{")) continue;
+      sawValidJson = true;
       const j = JSON.parse(body.text);
       const children = j?.data?.children ?? [];
       let fromSub = 0;
@@ -260,12 +540,14 @@ async function fetchRedditJson(): Promise<SourcePayload> {
           tags: ["community", sub, REDDIT_DESKS[sub] ? `desk:${REDDIT_DESKS[sub]}` : ""].filter(Boolean),
         });
       }
-      await rememberCursor(url, body, fromSub);
+      stageCursor(cursors, url, body, fromSub);
     } catch {
       // subreddit blocked/failed — skip silently
     }
   }
-  if (!sawBody && notModifiedCount === subs.length) {
+  if (!sawValidJson && (notModifiedCount === subs.length || !oauthToken)) {
+    // Datacenter IPs are soft-blocked by Reddit without OAuth2 — treat as clean skip
+    // rather than an alertable parser failure.
     return { events: [], notModified: true };
   }
   return { events: out };
@@ -282,22 +564,33 @@ function dedupeRawByUrl(events: RawEvent[]): RawEvent[] {
   return out;
 }
 
-async function fetchReddit(): Promise<SourcePayload> {
-  const json = await fetchRedditJson();
+async function fetchReddit(cursors: CursorBatch): Promise<SourcePayload> {
+  const json = await fetchRedditJson(cursors);
   let winners: RawEvent[] = [];
-  try {
-    winners = await fetchRedditWinners();
-  } catch {
-    // OpenCLI is best-effort — JSON subs still count
+  if (openCliEnabled()) {
+    try {
+      winners = await fetchRedditWinners();
+    } catch {
+      // OpenCLI is best-effort — JSON subs still count
+    }
   }
   const events = dedupeRawByUrl([...winners, ...json.events]);
   if (events.length === 0) return json;
   return { events };
 }
 
-async function fetchYoutube(): Promise<SourcePayload> {
-  if (!openCliEnabled()) return { events: [], notModified: true };
-  const events = await fetchYoutubeWinners();
+async function fetchYoutube(cursors: CursorBatch): Promise<SourcePayload> {
+  const atom = await fetchYoutubeAtomChannels(cursors);
+  let winners: RawEvent[] = [];
+  if (openCliEnabled()) {
+    try {
+      winners = await fetchYoutubeWinners();
+    } catch {
+      // OpenCLI is optional on desktop
+    }
+  }
+  const events = dedupeRawByUrl([...winners, ...atom.events]);
+  if (events.length === 0) return atom;
   return { events };
 }
 
@@ -307,28 +600,45 @@ async function fetchInstagram(): Promise<SourcePayload> {
   return { events };
 }
 
-const FETCHERS: { id: SourceId; fn: () => Promise<SourcePayload> }[] = [
-  { id: "hackernews", fn: fetchHackerNews },
-  { id: "producthunt", fn: () => fetchAtom("https://www.producthunt.com/feed", "producthunt", ["product", "launch"], 15) },
-  { id: "techcrunch", fn: () => fetchRss("https://techcrunch.com/feed/", "techcrunch", ["news"], 15) },
-  { id: "thehackernews", fn: () => fetchRss("https://feeds.feedburner.com/TheHackersNews", "thehackernews", ["security"], 15) },
-  { id: "reddit", fn: fetchReddit },
-  { id: "youtube", fn: fetchYoutube },
-  { id: "instagram", fn: fetchInstagram },
-  { id: "github", fn: fetchGitHub },
-  { id: "arxiv-ai", fn: () => fetchRss("https://export.arxiv.org/rss/cs.AI", "arxiv-ai", ["ai", "research"], 12) },
-  { id: "arxiv-robotics", fn: () => fetchRss("https://export.arxiv.org/rss/cs.RO", "arxiv-robotics", ["robotics", "research"], 12) },
-  { id: "ieee-spectrum", fn: () => fetchRss("https://spectrum.ieee.org/feeds/feed.rss", "ieee-spectrum", ["engineering", "robotics"], 12) },
-  { id: "verge", fn: () => fetchAtom("https://www.theverge.com/rss/index.xml", "verge", ["consumer", "tech"], 12) },
-  { id: "engadget", fn: () => fetchRss("https://www.engadget.com/rss.xml", "engadget", ["consumer", "gadget"], 12) },
-  { id: "canary-media", fn: () => fetchRss("https://www.canarymedia.com/feed", "canary-media", ["climate", "energy"], 10) },
-  { id: "carbon-brief", fn: () => fetchRss("https://www.carbonbrief.org/feed", "carbon-brief", ["climate", "carbon"], 10) },
-  { id: "stat-news", fn: () => fetchRss("https://www.statnews.com/feed/", "stat-news", ["biotech", "health"], 10) },
-  { id: "fiercebiotech", fn: () => fetchRss("https://www.fiercebiotech.com/rss/xml", "fiercebiotech", ["biotech", "pharma"], 10) },
-  { id: "endpoints", fn: () => fetchRss("https://endpoints.news/feed/", "endpoints", ["biotech", "health"], 10) },
-  { id: "defiant", fn: () => fetchRss("https://www.thedefiant.io/feed", "defiant", ["web3", "crypto", "defi"], 10) },
-  { id: "spacenews", fn: () => fetchRss("https://spacenews.com/feed/", "spacenews", ["space", "aerospace"], 10) },
-];
+function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<SourcePayload> }[] {
+  return [
+    { id: "hackernews", fn: () => fetchHackerNews(cursors) },
+    { id: "producthunt", fn: () => fetchAtom("https://www.producthunt.com/feed", "producthunt", ["product", "launch"], 15, cursors) },
+    { id: "techcrunch", fn: () => fetchRss("https://techcrunch.com/feed/", "techcrunch", ["news"], 15, cursors) },
+    { id: "thehackernews", fn: () => fetchRss("https://feeds.feedburner.com/TheHackersNews", "thehackernews", ["security"], 15, cursors) },
+    { id: "reddit", fn: () => fetchReddit(cursors) },
+    { id: "youtube", fn: () => fetchYoutube(cursors) },
+    { id: "instagram", fn: fetchInstagram },
+    { id: "github", fn: () => fetchGitHub(cursors) },
+    { id: "arxiv-ai", fn: () => fetchArxiv("cs.AI", "arxiv-ai", ["ai", "research"], 0, cursors) },
+    { id: "arxiv-robotics", fn: () => fetchArxiv("cs.RO", "arxiv-robotics", ["robotics", "research"], 350, cursors) },
+    { id: "ieee-spectrum", fn: () => fetchRss("https://spectrum.ieee.org/feeds/feed.rss", "ieee-spectrum", ["engineering", "robotics"], 12, cursors) },
+    { id: "verge", fn: () => fetchAtom("https://www.theverge.com/rss/index.xml", "verge", ["consumer", "tech"], 12, cursors) },
+    { id: "engadget", fn: () => fetchRss("https://www.engadget.com/rss.xml", "engadget", ["consumer", "gadget"], 12, cursors) },
+    { id: "canary-media", fn: () => fetchRss("https://www.canarymedia.com/feed", "canary-media", ["climate", "energy"], 10, cursors) },
+    { id: "carbon-brief", fn: () => fetchRss("https://www.carbonbrief.org/feed", "carbon-brief", ["climate", "carbon"], 10, cursors) },
+    { id: "stat-news", fn: () => fetchRss("https://www.statnews.com/feed/", "stat-news", ["biotech", "health"], 10, cursors) },
+    { id: "gen-biotech", fn: () => fetchRss("https://www.genengnews.com/feed/", "gen-biotech", ["biotech", "pharma"], 10, cursors) },
+    { id: "endpoints", fn: () => fetchRss("https://endpoints.news/feed/", "endpoints", ["biotech", "health"], 10, cursors) },
+    { id: "defiant", fn: () => fetchRss("https://www.thedefiant.io/feed", "defiant", ["web3", "crypto", "defi"], 10, cursors) },
+    { id: "spacenews", fn: () => fetchRss("https://spacenews.com/feed/", "spacenews", ["space", "aerospace"], 10, cursors) },
+    // P1: Primary Frontier AI Labs & Cloud/Developer Engineering
+    { id: "openai-news", fn: () => fetchRss("https://openai.com/news/rss.xml", "openai-news", ["ai", "frontier-lab"], 10, cursors) },
+    { id: "deepmind-blog", fn: () => fetchRss("https://deepmind.google/blog/rss.xml", "deepmind-blog", ["ai", "research"], 10, cursors) },
+    { id: "huggingface-blog", fn: () => fetchRss("https://huggingface.co/blog/feed.xml", "huggingface-blog", ["ai", "opensource"], 10, cursors) },
+    { id: "simon-willison", fn: () => fetchAtom("https://simonwillison.net/atom/everything/", "simon-willison", ["ai", "dev"], 10, cursors) },
+    { id: "cloudflare-blog", fn: () => fetchRss("https://blog.cloudflare.com/rss/", "cloudflare-blog", ["infra", "security", "dev"], 10, cursors) },
+    { id: "github-blog", fn: () => fetchRss("https://github.blog/feed/", "github-blog", ["opensource", "dev"], 10, cursors) },
+    { id: "lobsters", fn: () => fetchRss("https://lobste.rs/rss", "lobsters", ["dev", "systems", "community"], 12, cursors) },
+    // P2: Primary Security Advisories, Deep Tech & Regulatory Catalysts
+    { id: "cisa-kev", fn: () => fetchCisaKev(cursors) },
+    { id: "krebs-security", fn: () => fetchRss("https://krebsonsecurity.com/feed/", "krebs-security", ["security", "breach"], 10, cursors) },
+    { id: "bleepingcomputer", fn: () => fetchRss("https://www.bleepingcomputer.com/feed/", "bleepingcomputer", ["security", "cve"], 12, cursors) },
+    { id: "arstechnica", fn: () => fetchRss("https://feeds.arstechnica.com/arstechnica/index", "arstechnica", ["tech", "policy"], 12, cursors) },
+    { id: "mit-tech-review", fn: () => fetchRss("https://www.technologyreview.com/feed/", "mit-tech-review", ["research", "ai"], 10, cursors) },
+    { id: "ftc-press", fn: () => fetchRss("https://www.ftc.gov/feeds/press-release.xml", "ftc-press", ["regulation", "policy"], 10, cursors) },
+  ];
+}
 
 export interface IngestionResult {
   events: RawEvent[];
@@ -338,12 +648,23 @@ export interface IngestionResult {
 }
 
 export async function ingestAll(): Promise<IngestionResult> {
+  const pendingCursors: CursorBatch = {};
+  const fetchers = buildFetchers(pendingCursors);
+
   const results = await Promise.all(
-    FETCHERS.map(async (f) => {
+    fetchers.map(async (f) => {
       const r = await fetchSource(f.id, f.fn);
       return { id: f.id, r };
     }),
   );
+
+  // Flush all ETag / Last-Modified updates in ONE single KV write (eliminates KV 429s).
+  try {
+    await setSourceCursorsBatch(pendingCursors);
+  } catch {
+    // cursor persistence is an optimization, never fatal
+  }
+
   const events: RawEvent[] = [];
   const sourcesUsed: SourceId[] = [];
   const sourcesFailed: SourceId[] = [];

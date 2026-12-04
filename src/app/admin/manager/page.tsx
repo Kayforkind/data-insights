@@ -8,8 +8,9 @@ import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
 import { readArchiveStories } from "@/lib/storyArchive";
-import { readIdeaPage } from "@/lib/ideaStore";
+import { readIdeas } from "@/lib/ideaStore";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
+import { computeSourceRoi } from "@/lib/adminProcessAudit";
 import { readTrendBoard } from "@/lib/trendPulseStore";
 import { readReactions } from "@/lib/reactions";
 import { readAllComments, visibleComments } from "@/lib/comments";
@@ -70,7 +71,7 @@ export default async function AdminManagerPage() {
     launches,
     contacts,
     allStories,
-    ideaPage,
+    allIdeas,
     globalBoard,
     reactions,
     allComments,
@@ -83,7 +84,7 @@ export default async function AdminManagerPage() {
     readAllLaunchesAdmin(),
     readContactMessages(),
     readArchiveStories(),
-    readIdeaPage(6, 0, "conviction"),
+    readIdeas(),
     readTrendBoard("global"),
     readReactions(),
     readAllComments(),
@@ -93,6 +94,14 @@ export default async function AdminManagerPage() {
   ]);
 
   const sourceHealth = sourceHealthSummary();
+  const rankedIdeas = [...allIdeas].sort((a, b) => {
+    const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+    return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+  });
+  const ideaPage = { ideas: rankedIdeas.slice(0, 6), total: rankedIdeas.length };
+  const sourceRoi = computeSourceRoi(allStories, allIdeas, reactions)
+    .filter((r) => r.archivedStories > 0 || r.corroborations > 0)
+    .slice(0, 12);
 
   // Audience & lead metrics
   const sortedSubs = [...subscribers].sort((a, b) => b.addedAt - a.addedAt);
@@ -191,7 +200,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs font-medium text-gold transition hover:bg-gold/20"
             >
-              Process Flow &amp; 20 Sources
+              Process Flow &amp; 33 Sources
             </Link>
             <Link
               href="/admin/trends"
@@ -798,6 +807,65 @@ export default async function AdminManagerPage() {
                 Open inbox →
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* Section 3B: Source ROI & Venture Conviction Attribution (P4) */}
+        <section className="paper-card p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule pb-3">
+            <div>
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold">
+                Source ROI &amp; Conviction Attribution (P4)
+              </div>
+              <h2 className="mt-1 font-serif-display text-2xl font-semibold text-ink">
+                Which Feeds Drive High-Impact Signals &amp; Venture Ideas
+              </h2>
+            </div>
+            <Link
+              href="/admin#process-flow"
+              className="text-xs text-gold underline decoration-gold/40"
+            >
+              Inspect all 33 sources →
+            </Link>
+          </div>
+          <div className="mt-4 overflow-x-auto rounded-md border border-rule bg-surface">
+            <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-rule bg-surface-2 text-[10.5px] uppercase tracking-[0.16em] text-muted">
+                  <th className="px-4 py-2.5 font-medium">Source</th>
+                  <th className="px-4 py-2.5 font-medium">Archived</th>
+                  <th className="px-4 py-2.5 font-medium">Corroborated</th>
+                  <th className="px-4 py-2.5 font-medium">Impact 80+</th>
+                  <th className="px-4 py-2.5 font-medium">Ideas Sparked</th>
+                  <th className="px-4 py-2.5 font-medium">Conviction 85+</th>
+                  <th className="px-4 py-2.5 font-medium">Reactions</th>
+                  <th className="px-4 py-2.5 font-medium">ROI Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule">
+                {sourceRoi.map((row) => (
+                  <tr key={row.id} className="hover:bg-surface-2/50">
+                    <td className="px-4 py-2.5 font-medium text-ink">
+                      <span
+                        aria-hidden
+                        className="mr-2 inline-block h-2 w-2 rounded-full"
+                        style={{ backgroundColor: row.accent }}
+                      />
+                      {row.label}
+                    </td>
+                    <td className="tnum px-4 py-2.5 text-ink-soft">{row.archivedStories}</td>
+                    <td className="tnum px-4 py-2.5 text-muted">{row.corroborations}</td>
+                    <td className="tnum px-4 py-2.5 font-semibold text-ink">{row.highImpactStories}</td>
+                    <td className="tnum px-4 py-2.5 text-ink-soft">{row.ideasSparked}</td>
+                    <td className="tnum px-4 py-2.5 font-semibold text-emerald-400">
+                      {row.highConvictionIdeas}
+                    </td>
+                    <td className="tnum px-4 py-2.5 text-ink-soft">{row.readerReactions}</td>
+                    <td className="tnum px-4 py-2.5 font-semibold text-gold">{row.roiScore}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 

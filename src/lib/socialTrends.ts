@@ -1,4 +1,4 @@
-import { capExcerpt, contentBasisFor } from "./rights";
+import { capExcerpt, contentBasisFor, decodeEntities } from "./rights";
 import { asRows, openCliEnabled, runOpenCli } from "./opencli";
 import type { NewsCategory, RawEvent, ReportEvent, SocialPulse, SourceId } from "./types";
 
@@ -302,43 +302,119 @@ export async function fetchInstagramWinners(): Promise<RawEvent[]> {
     .slice(0, 10);
 }
 
-export async function fetchSocialPulse(story: ReportEvent): Promise<SocialPulse | null> {
-  if (!openCliEnabled()) return null;
-  const source = story.source;
-  if (source !== "reddit" && source !== "youtube" && source !== "instagram") return null;
+function stripCommentHtml(raw: string): string {
+  return decodeEntities(
+    raw
+      .replace(/<p>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+}
+
+/**
+ * Pure extractor for Worker-native Hacker News Algolia item comments
+ * (`GET https://hn.algolia.com/api/v1/items/:id`), giving the Startup Idea
+ * engine real practitioner objections and pain quotes on Cloudflare Workers.
+ */
+export function pulseFromAlgoliaHnItem(
+  item: Record<string, unknown>,
+  fallbackScore?: number,
+): SocialPulse | null {
+  const children = Array.isArray(item.children) ? item.children : [];
+  const reactions = children
+    .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === "object"))
+    .map((c) => {
+      const rawText = typeof c.text === "string" ? stripCommentHtml(c.text) : "";
+      if (rawText.length < 30 || /^\[?(deleted|dead|flagged)\]?$/i.test(rawText)) return null;
+      return {
+        author: typeof c.author === "string" && c.author.trim() ? c.author.trim().slice(0, 40) : "hn-reader",
+        text: rawText.slice(0, 260),
+        score: typeof c.points === "number" && Number.isFinite(c.points) ? c.points : undefined,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null)
+    .slice(0, 5);
+  if (reactions.length === 0) return null;
+  const score =
+    typeof item.points === "number" && Number.isFinite(item.points)
+      ? item.points
+      : fallbackScore;
+  return {
+    platform: "hackernews",
+    score,
+    commentCount: children.length,
+    reactions,
+  };
+}
+
+async function fetchHackerNewsPulse(story: ReportEvent): Promise<SocialPulse | null> {
   try {
-    if (source === "reddit") {
-      const id = redditPostId(story.url);
-      if (!id) return null;
-      const payload = await runOpenCli([
-        "reddit",
-        "read",
-        id,
-        "--sort",
-        "top",
-        "--limit",
-        "6",
-        "--depth",
-        "1",
-        "--max-length",
-        "280",
-      ]);
-      return pulseFromComments("reddit", asRows(payload), story.score);
+    let hnId: string | null = null;
+    const direct = story.url.match(/news\.ycombinator\.com\/item\?id=(\d+)/i);
+    if (direct?.[1]) {
+      hnId = direct[1];
+    } else if (story.url.startsWith("http")) {
+      const searchUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(
+        story.url,
+      )}&restrictSearchableAttributes=url&tags=story&hitsPerPage=1`;
+      const res = await fetch(searchUrl, { signal: AbortSignal.timeout(5000) });
+      if (res.ok) {
+        const data = (await res.json()) as { hits?: { objectID?: string }[] };
+        hnId = data.hits?.[0]?.objectID ?? null;
+      }
     }
-    if (source === "youtube") {
-      const payload = await runOpenCli(["youtube", "comments", story.url, "--limit", "8"]);
-      return pulseFromComments("youtube", asRows(payload), story.score);
-    }
-    return {
-      platform: "instagram",
-      score: story.score,
-      reactions: story.excerpt
-        ? [{ author: story.who || "caption", text: story.excerpt.slice(0, 280) }]
-        : [],
-    };
+    if (!hnId) return null;
+    const itemRes = await fetch(`https://hn.algolia.com/api/v1/items/${encodeURIComponent(hnId)}`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!itemRes.ok) return null;
+    const item = (await itemRes.json()) as Record<string, unknown>;
+    return pulseFromAlgoliaHnItem(item, story.score);
   } catch {
     return null;
   }
+}
+
+export async function fetchSocialPulse(story: ReportEvent): Promise<SocialPulse | null> {
+  const source = story.source;
+  if (openCliEnabled() && (source === "reddit" || source === "youtube" || source === "instagram")) {
+    try {
+      if (source === "reddit") {
+        const id = redditPostId(story.url);
+        if (!id) return null;
+        const payload = await runOpenCli([
+          "reddit",
+          "read",
+          id,
+          "--sort",
+          "top",
+          "--limit",
+          "6",
+          "--depth",
+          "1",
+          "--max-length",
+          "280",
+        ]);
+        return pulseFromComments("reddit", asRows(payload), story.score);
+      }
+      if (source === "youtube") {
+        const payload = await runOpenCli(["youtube", "comments", story.url, "--limit", "8"]);
+        return pulseFromComments("youtube", asRows(payload), story.score);
+      }
+      return {
+        platform: "instagram",
+        score: story.score,
+        reactions: story.excerpt
+          ? [{ author: story.who || "caption", text: story.excerpt.slice(0, 280) }]
+          : [],
+      };
+    } catch {
+      return null;
+    }
+  }
+  // Worker-native fallback: pull real Hacker News discussion comments via keyless Algolia API.
+  return fetchHackerNewsPulse(story);
 }
 
 export function socialSources(): SourceId[] {
