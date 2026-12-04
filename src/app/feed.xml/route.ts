@@ -3,6 +3,7 @@ import { readArchiveStories } from "@/lib/storyArchive";
 import { listPublicLaunches } from "@/lib/productLaunches";
 import { isSafePublicRecord } from "@/lib/contentSafety";
 import { distillStoryBrief } from "@/lib/storyBrief";
+import { storyPath } from "@/lib/storySlug";
 import { SOURCES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,8 @@ export async function GET() {
       const brief = distillStoryBrief(s);
       return {
         title: s.title,
-        link: absUrl(`/story/${s.id}`),
-        guid: absUrl(`/story/${s.id}`),
+        link: absUrl(storyPath(s)),
+        guid: absUrl(storyPath(s)),
         pubDate: new Date(s.publishedAt).toUTCString(),
         category: s.topics[0] ?? s.categories?.[0] ?? "Technology",
         description: `${brief.storySummary} Why it matters: ${brief.whyItMatters} (Source: ${SOURCES[s.source]?.label ?? s.source})`,

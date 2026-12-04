@@ -12,6 +12,7 @@ import type { StoryFingerprint } from "./incremental";
 import { classifyCategories } from "./categories";
 import { decodeEntities } from "./rights";
 import { normalizeImageUrl } from "./imageUrl";
+import { extractCanonicalStoryId } from "./storySlug";
 import { applyStoryImagePlan } from "./storyImageQuality";
 import { findCanonicalDuplicate, titleKey } from "./dedup";
 
@@ -447,7 +448,8 @@ export async function readArchiveStories(): Promise<ReportEvent[]> {
   return applyStoryImagePlan(await readArchiveStoriesRaw());
 }
 
-export async function readStory(id: string): Promise<ReportEvent | null> {
+export async function readStory(idOrSlug: string): Promise<ReportEvent | null> {
+  const id = extractCanonicalStoryId(idOrSlug);
   if (!/^[a-z0-9-]+$/i.test(id)) return null;
   const archive = await readArchive();
   const hot = archive.stories[id];

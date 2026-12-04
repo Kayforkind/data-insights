@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SmartImage } from "@/components/SmartImage";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { readCommentsForStory } from "@/lib/comments";
-import { readStory, readArchiveStories } from "@/lib/storyArchive";
+import { patchStoryImages, readStory, readArchiveStories } from "@/lib/storyArchive";
+import { hydrateImagelessEvents } from "@/lib/feedImage";
+import { buildStorySlug, storyPath } from "@/lib/storySlug";
 import { isWeakStoryImage } from "@/lib/storyImageQuality";
 import { ensureEnriched, isRealAssessment } from "@/lib/enrich";
 import { distillStoryBrief } from "@/lib/storyBrief";
@@ -46,7 +48,7 @@ export const revalidate = 0;
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; ref?: string | string[] }>;
 };
 
 const UNLICENSED_NOTICE =
@@ -68,15 +70,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     hasAssessment,
   });
   const previewImage = isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl;
+  const canonicalPath = storyPath(story);
   return {
     title: pageTitle,
     description,
-    alternates: { canonical: `/story/${story.id}` },
+    alternates: { canonical: canonicalPath },
     openGraph: {
       title: pageTitle,
       description,
       type: "article",
-      url: `/story/${story.id}`,
+      url: canonicalPath,
       publishedTime: new Date(story.publishedAt).toISOString(),
       siteName: "Navigators Insights",
       ...(previewImage ? { images: [{ url: `/api/img?u=${encodeURIComponent(previewImage)}` }] } : {}),
@@ -95,6 +98,17 @@ export default async function StoryPage({ params, searchParams }: Props) {
   const story = await readStory(id);
   if (!story) notFound();
 
+  const expectedSlug = buildStorySlug(story);
+  if (id !== expectedSlug) {
+    const qs = new URLSearchParams();
+    const rawViewParam = Array.isArray(sp?.view) ? sp.view[0] : sp?.view;
+    const rawRefParam = Array.isArray(sp?.ref) ? sp.ref[0] : sp?.ref;
+    if (rawViewParam) qs.set("view", rawViewParam);
+    if (rawRefParam) qs.set("ref", rawRefParam);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    permanentRedirect(`/story/${expectedSlug}${suffix}`);
+  }
+
   const rawView = Array.isArray(sp?.view) ? sp.view[0] : sp?.view;
   // 6D (Causal Ripple Flow) is strictly the default; 6F (Paper Dossier) opens via toggle or ?view=paper.
   const initialMode: StoryViewMode = rawView === "paper" || rawView === "6f" ? "6f" : "6d";
@@ -102,11 +116,32 @@ export default async function StoryPage({ params, searchParams }: Props) {
   const meta = SOURCES[story.source] ?? { label: story.source, accent: "#394f7d" };
   const contributor = contributorForCategories(story.categories);
   const all = await readArchiveStories();
-  const heroImage =
+  let heroImage =
     all.find((s) => s.id === story.id)?.imageUrl ??
     (isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl);
+
+  // If a story (such as a Digg cluster or text-only RSS item) lacks a photo,
+  // hydrate it on demand with a bounded 4.5s timeout and persist to the archive.
+  if (!heroImage) {
+    try {
+      const resolved = await Promise.race([
+        hydrateImagelessEvents([
+          { id: story.id, url: story.url, source: story.source, title: story.title },
+        ]),
+        new Promise<{ id: string; imageUrl: string }[]>((r) => setTimeout(() => r([]), 4_500)),
+      ]);
+      const foundUrl = resolved[0]?.imageUrl;
+      if (foundUrl && !isWeakStoryImage(foundUrl)) {
+        heroImage = foundUrl;
+        await patchStoryImages([{ id: story.id, imageUrl: foundUrl }]).catch(() => undefined);
+      }
+    } catch {
+      // non-fatal — editorial desk plate remains as fallback
+    }
+  }
+
   const primaryDesk = primaryCategory(story.categories);
-  const storyCanonical = absUrl(`/story/${story.id}`);
+  const storyCanonical = absUrl(storyPath(story));
   const storyDesc = storyMetaDescription({
     title: story.title,
     sourceLabel: meta.label,
@@ -146,13 +181,14 @@ export default async function StoryPage({ params, searchParams }: Props) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+      { "@type": "ListItem", position: 2, name: "Categories", item: absUrl("/categories") },
       {
         "@type": "ListItem",
-        position: 2,
+        position: 3,
         name: primaryDesk,
         item: absUrl(`/category/${categorySlug(primaryDesk)}`),
       },
-      { "@type": "ListItem", position: 3, name: story.title, item: storyCanonical },
+      { "@type": "ListItem", position: 4, name: story.title, item: storyCanonical },
     ],
   };
 
@@ -402,7 +438,7 @@ async function StoryResolvedShell({
                 return (
                   <Link
                     key={other.id}
-                    href={`/story/${other.id}`}
+                    href={storyPath(other)}
                     className="paper-card paper-card-hover group flex gap-3 p-3"
                   >
                     <SmartImage

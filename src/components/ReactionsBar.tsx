@@ -144,7 +144,7 @@ export function ReactionsBar({
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Story engagement">
       <span
         data-testid="story-views-badge"
-        title={`Total views: ${views.total.toLocaleString("en-US")} (${views.human.toLocaleString("en-US")} human readers + ${views.nonHuman.toLocaleString("en-US")} crawlers & AI agents)`}
+        title={`Total views: ${views.total.toLocaleString("en-US")} (includes readers, search crawlers, and AI agents)`}
         className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-semibold ${viewsBase}`}
       >
         <svg
@@ -163,9 +163,7 @@ export function ReactionsBar({
         </svg>
         <span className="tnum font-bold">{views.total.toLocaleString("en-US")}</span>
         <span>{views.total === 1 ? "View" : "Views"}</span>
-        <span className="tnum text-[10.5px] opacity-75">
-          ({views.human.toLocaleString("en-US")} human · {views.nonHuman.toLocaleString("en-US")} bot)
-        </span>
+        <span className="text-[10.5px] opacity-75">· includes crawlers</span>
       </span>
 
       {REACTIONS.map(({ type, icon, label, activeClass }) => {

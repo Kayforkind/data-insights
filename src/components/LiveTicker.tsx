@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { storyPath } from "@/lib/storySlug";
+import type { NewsCategory } from "@/lib/types";
 
 /**
  * The dispatches strip (visual plan Phase 1 — the shell). The old wire
@@ -15,7 +17,7 @@ export function LiveTicker({
   label = "LIVE",
   asOf,
 }: {
-  items: { id: string; title: string; source: string }[];
+  items: { id: string; title: string; source: string; categories?: NewsCategory[] }[];
   label?: string;
   /** The newest dispatch's timestamp, shown as the lamp's honest caption. */
   asOf?: string;
@@ -43,7 +45,7 @@ export function LiveTicker({
           {doubled.map((item, i) => (
             <Link
               key={`${item.id}-${i}`}
-              href={`/story/${item.id}`}
+              href={storyPath(item)}
               className="mx-5 inline-flex items-center gap-2 text-xs text-white/80 transition hover:text-gold-soft"
               style={{ transitionDuration: "var(--dur-control)" }}
               tabIndex={i < items.length ? 0 : -1}

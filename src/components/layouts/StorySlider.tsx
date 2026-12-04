@@ -6,6 +6,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { CategoryChip } from "@/components/layouts/LayoutBits";
 import { PostedDate } from "@/components/PostedDate";
 import type { PortalCardData } from "@/lib/rights";
+import { storyPath } from "@/lib/storySlug";
 import { SOURCES } from "@/lib/types";
 
 function sourceLabel(id: PortalCardData["source"]): string {
@@ -42,7 +43,6 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
   }, [paused, next, slides.length]);
 
   if (slides.length === 0) return null;
-  const current = slides[active] ?? slides[0];
 
   return (
     <section
@@ -56,7 +56,7 @@ export function StorySlider({ stories }: { stories: PortalCardData[] }) {
         {slides.map((card, i) => (
           <Link
             key={card.id}
-            href={`/story/${card.id}`}
+            href={storyPath(card)}
             aria-hidden={i !== active}
             tabIndex={i === active ? 0 : -1}
             className={`absolute inset-0 transition-opacity duration-700 ${

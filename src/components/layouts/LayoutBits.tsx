@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PostedDate } from "@/components/PostedDate";
 import { categoryColor, primaryCategory } from "@/lib/categories";
 import type { PortalCardData } from "@/lib/rights";
+import { storyPath } from "@/lib/storySlug";
 import { SOURCES } from "@/lib/types";
 
 /**
@@ -41,7 +42,7 @@ export function CategoryChip({ card, className = "" }: { card: PortalCardData; c
 /** A compact headline link with the source + time line. */
 export function HeadlineLine({ card, className = "" }: { card: PortalCardData; className?: string }) {
   return (
-    <Link href={`/story/${card.id}`} className={`group block ${className}`}>
+    <Link href={storyPath(card)} className={`group block ${className}`}>
       <CategoryChip card={card} />
       <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
         {card.title}
@@ -81,7 +82,7 @@ export function LeadBlock({
         />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 sm:p-7">
           <CategoryChip card={card} className="text-gold" />
-          <Link href={`/story/${card.id}`}>
+          <Link href={storyPath(card)}>
             <h2
               className={`mt-2 font-serif-display font-semibold leading-tight text-white drop-shadow ${
                 big ? "text-3xl sm:text-5xl" : "text-2xl sm:text-3xl"

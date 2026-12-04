@@ -12,6 +12,7 @@ import { readTrendBoard } from "@/lib/trendPulseStore";
 import { isOffTopicTrend } from "@/lib/trendHygiene";
 import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 import { isSafePublicRecord } from "@/lib/contentSafety";
+import { storyPath } from "@/lib/storySlug";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 1800;
@@ -37,6 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRooms: MetadataRoute.Sitemap = (
     [
       { url: absUrl("/"), changeFrequency: "hourly", priority: 1.0 },
+      { url: absUrl("/categories"), changeFrequency: "hourly", priority: 0.95 },
       { url: absUrl("/trends"), changeFrequency: "hourly", priority: 0.95 },
       { url: absUrl("/launch"), changeFrequency: "hourly", priority: 0.9 },
       { url: absUrl("/report"), changeFrequency: "daily", priority: 0.9 },
@@ -132,7 +134,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .sort((a, b) => b.publishedAt - a.publishedAt)
       .slice(0, 2500)
       .map((story) => ({
-        url: absUrl(`/story/${story.id}`),
+        url: absUrl(storyPath(story)),
         lastModified: new Date(story.updatedAt || story.publishedAt),
         changeFrequency: "weekly" as const,
         priority: 0.7,

@@ -88,14 +88,18 @@ export function IdeaExplorer({
     if (categoryCounts && categoryCounts.length > 0) return categoryCounts;
     const counts = new Map<NewsCategory, number>();
     for (const idea of board) {
-      const c = idea.categories[0];
-      if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
+      for (const c of new Set(idea.categories ?? [])) {
+        if (c && c !== "Top News") counts.set(c, (counts.get(c) ?? 0) + 1);
+      }
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [board, categoryCounts]);
 
   const visible = useMemo(() => {
-    const filtered = active === "All" ? board : board.filter((i) => i.categories[0] === active);
+    const filtered =
+      active === "All"
+        ? board
+        : board.filter((i) => i.categories.includes(active as NewsCategory));
     const sorted = [...filtered];
     if (sort === "conviction") {
       sorted.sort((a, b) => {

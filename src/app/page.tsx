@@ -21,9 +21,24 @@ export function launchMode(): boolean {
 export async function generateMetadata(): Promise<Metadata> {
   if (launchMode()) {
     return {
-      title: "Navigators Insights — Intelligence Platform for Founders & Innovators",
+      title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
       description:
-        "Live source registry, theme taxonomy, and daily synthesized scout reports for founders and innovators — structured with 5W1H and forward-looking impact analysis.",
+        "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and problem-first startup ideas for founders and builders.",
+      alternates: { canonical: "/" },
+      openGraph: {
+        type: "website",
+        url: "/",
+        siteName: "Navigators Insights",
+        title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
+        description:
+          "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and startup ideas.",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
+        description:
+          "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and startup ideas.",
+      },
     };
   }
   return {

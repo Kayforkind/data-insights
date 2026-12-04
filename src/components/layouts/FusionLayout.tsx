@@ -1,12 +1,17 @@
 import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { AlsoOn, CategoryChip } from "@/components/layouts/LayoutBits";
 import { SmartImage } from "@/components/SmartImage";
 import { PostedDate } from "@/components/PostedDate";
 import { StorySlider } from "@/components/layouts/StorySlider";
+import { NEWS_CATEGORIES } from "@/lib/categories";
 import type { LayoutExampleData } from "@/lib/layoutExamples";
 import type { PortalCardData } from "@/lib/rights";
-import { SOURCES } from "@/lib/types";
+import { absUrl } from "@/lib/siteUrl";
+import { storyPath } from "@/lib/storySlug";
+import { categorySlug } from "@/lib/themes";
+import { SOURCES, type NewsCategory } from "@/lib/types";
 
 function sourceLabel(id: PortalCardData["source"]): string {
   return SOURCES[id]?.label ?? id;
@@ -29,10 +34,36 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
     briefing,
     totals,
   } = data;
-  const visibleSections = sections.filter((s) => s.stories.length > 0).slice(0, 6);
+  const visibleSections = sections.filter((s) => s.stories.length > 0);
+  const sectionCounts = new Map(sections.map((s) => [s.id, s.totalCount]));
+  const allCategories = NEWS_CATEGORIES.filter((c) => c.id !== "Top News");
+  const homeLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "NavigatorsLab",
+      alternateName: "Navigators Insights",
+      url: "https://navigatorslab.com",
+      sameAs: [absUrl("/")],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Navigators Insights",
+      url: absUrl("/"),
+      description:
+        "Independent tech, AI, cybersecurity, politics, and global intelligence briefings for technical founders and builders.",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${absUrl("/search")}?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ];
 
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={homeLd} />
       <SiteNav />
 
       {/* Masthead — BroadSheet print discipline */}
@@ -50,6 +81,9 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
             <a href="#fs-lead" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               The Lead
             </a>
+            <Link href="/categories" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink transition hover:text-ink">
+              All {allCategories.length} Categories
+            </Link>
             {visibleSections.map((s) => (
               <a
                 key={s.id}
@@ -91,6 +125,45 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         </div>
       </section>
 
+      {/* Complete 18-category directory bar */}
+      <section aria-label="All categories directory" className="border-b border-rule bg-surface/60">
+        <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
+              All {allCategories.length} Intelligence Categories
+            </p>
+            <Link
+              href="/categories"
+              className="gold-gradient inline-flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-[11.5px] font-semibold text-navy-deep transition hover:-translate-y-0.5"
+            >
+              Browse All Categories &amp; All Stories →
+            </Link>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {allCategories.map((cat) => {
+              const count = sectionCounts.get(cat.id) ?? 0;
+              return (
+                <Link
+                  key={cat.id}
+                  href={`/category/${categorySlug(cat.id)}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition hover:border-gold hover:text-gold-ink"
+                >
+                  <span
+                    aria-hidden
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ background: cat.color }}
+                  />
+                  <span>{cat.id}</span>
+                  {count > 0 ? (
+                    <span className="tnum text-[10px] text-muted">{count}</span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* The story slider — 6 distinct top stories carrying the front-page brief */}
       {sliderStories.length > 0 ? <StorySlider stories={sliderStories} /> : null}
 
@@ -109,7 +182,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
                 </span>
               ) : null}
             </div>
-            <Link href={`/story/${lead.id}`} className="group mt-2.5 block">
+            <Link href={storyPath(lead)} className="group mt-2.5 block">
               <h2 className="font-serif-display text-2xl font-semibold leading-tight text-ink transition group-hover:text-gold-ink sm:text-3xl">
                 {lead.title}
               </h2>
@@ -132,7 +205,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
           {secondary.length > 0 ? (
             <div className="grid gap-x-6 gap-y-5 py-7 sm:grid-cols-2 lg:pl-8">
               {secondary.map((card) => (
-                <Link key={card.id} href={`/story/${card.id}`} className="group flex flex-col">
+                <Link key={card.id} href={storyPath(card)} className="group flex flex-col">
                   <div className="flex items-center justify-between gap-2">
                     <CategoryChip card={card} />
                     {card.impactScore != null ? (
@@ -171,7 +244,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
                   {section.label}
                 </h2>
                 <Link
-                  href={`/category/${section.id.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                  href={`/category/${categorySlug(section.id as NewsCategory)}`}
                   className="text-[10px] uppercase tracking-[0.18em] text-muted transition hover:text-gold-ink"
                 >
                   All {section.totalCount} in {section.label} →
@@ -235,9 +308,10 @@ function firstSentence(text: string): string {
 
 function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
   const src = sourceLabel(card.source);
+  const href = storyPath(card);
   return (
     <article className="group border border-rule bg-surface transition hover:border-gold/60 hover:shadow-md">
-      <Link href={`/story/${card.id}`} className="block aspect-[4/3] overflow-hidden">
+      <Link href={href} className="block aspect-[4/3] overflow-hidden">
         {card.imageUrl ? (
           <SmartImage
             src={card.imageUrl}
@@ -260,7 +334,7 @@ function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
         )}
       </Link>
       <div className="p-3">
-        <Link href={`/story/${card.id}`}>
+        <Link href={href}>
           <h3 className="line-clamp-3 font-serif-display text-[13.5px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
             {card.title}
           </h3>
@@ -291,9 +365,10 @@ function WallTile({
   const cat = card.categories?.[0];
   const accent = sections.find((s) => s.id === cat)?.color ?? "#b88b3d";
   const src = sourceLabel(card.source);
+  const href = storyPath(card);
   return (
     <article className="group break-inside-avoid border border-rule bg-surface transition hover:border-gold/60 hover:shadow-lg">
-      <Link href={`/story/${card.id}`} className="block aspect-[4/3] overflow-hidden">
+      <Link href={href} className="block aspect-[4/3] overflow-hidden">
         {card.imageUrl ? (
           <SmartImage
             src={card.imageUrl}
@@ -318,7 +393,7 @@ function WallTile({
       </Link>
       <div className="p-3.5">
         <CategoryChip card={card} />
-        <Link href={`/story/${card.id}`}>
+        <Link href={href}>
           <h3 className="mt-1 font-serif-display text-[15px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
             {card.title}
           </h3>

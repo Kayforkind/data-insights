@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { primaryCategory, categoryColor } from "@/lib/categories";
 import type { PortalCardData } from "@/lib/rights";
+import { storyPath } from "@/lib/storySlug";
 import { SmartImage } from "@/components/SmartImage";
 import { AtriumSky } from "@/components/atrium/AtriumSky";
 import { RefreshButton } from "@/components/portal/RefreshButton";
@@ -187,7 +188,7 @@ export function LiveNewsPanel({ initialStories }: { initialStories: PortalCardDa
                     {String(i + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
                   </span>
                   <Link
-                    href={`/story/${story.id}`}
+                    href={storyPath(story)}
                     className="absolute inset-0"
                     tabIndex={active ? 0 : -1}
                     aria-label={story.title}
@@ -221,7 +222,7 @@ export function LiveNewsPanel({ initialStories }: { initialStories: PortalCardDa
                     </div>
                     <h3 className="title-shadow mt-3 max-w-4xl font-serif-display text-2xl font-semibold leading-snug text-balance sm:text-4xl sm:leading-tight">
                       <Link
-                        href={`/story/${story.id}`}
+                        href={storyPath(story)}
                         className="hover:text-gold-soft"
                         tabIndex={active ? 0 : -1}
                       >
@@ -235,7 +236,7 @@ export function LiveNewsPanel({ initialStories }: { initialStories: PortalCardDa
                     ) : null}
                     <div className="mt-4 flex items-center gap-3">
                       <Link
-                        href={`/story/${story.id}`}
+                        href={storyPath(story)}
                         tabIndex={active ? 0 : -1}
                         className="gold-gradient inline-flex items-center gap-2 rounded-sm px-4 py-2 text-xs font-semibold text-navy-deep transition hover:-translate-y-0.5"
                       >

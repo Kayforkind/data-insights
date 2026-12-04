@@ -260,6 +260,142 @@ async function fetchPageImage(articleUrl: string): Promise<string | undefined> {
   return undefined;
 }
 
+function extractYoutubeThumbFromUrl(rawUrl: string): string | undefined {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("youtu.be")) {
+      const vid = u.pathname.replace(/^\//, "").slice(0, 11);
+      if (/^[a-zA-Z0-9_-]{11}$/.test(vid)) return `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+    }
+    if (u.hostname.includes("youtube.com")) {
+      const vid = u.searchParams.get("v")?.slice(0, 11);
+      if (vid && /^[a-zA-Z0-9_-]{11}$/.test(vid)) {
+        return `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+/**
+ * Digg cluster pages list the underlying primary publisher URLs (#source-posts)
+ * while their own og:image is a text tile. Resolve a real photo from those
+ * linked publisher articles or embedded YouTube coverage first.
+ */
+async function resolveDiggClusterImage(diggUrl: string): Promise<string | undefined> {
+  const page = await fetchHtml(diggUrl, 4_500);
+  if (!page) return undefined;
+
+  const extLinks: string[] = [];
+  const seen = new Set<string>();
+  const skipHosts =
+    /(?:^|\.)(?:digg\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|tiktok\.com|reddit\.com|linkedin\.com|apple\.com|play\.google\.com|cloudflare\.com|w3\.org)$/i;
+
+  for (const m of page.html.matchAll(/href="(https?:\/\/[^"#\s]+)"/gi)) {
+    const href = decodeFeedUrl(m[1] ?? "");
+    if (!href || seen.has(href)) continue;
+    try {
+      const u = new URL(href);
+      if (skipHosts.test(u.hostname)) continue;
+      seen.add(href);
+      extLinks.push(href);
+    } catch {
+      // ignore invalid URL
+    }
+    if (extLinks.length >= 12) break;
+  }
+
+  // Prefer editorial article publisher photos first, keeping YouTube thumbnails as fast fallback.
+  let ytThumb: string | undefined;
+  const articleLinks: string[] = [];
+  for (const link of extLinks) {
+    const yt = extractYoutubeThumbFromUrl(link);
+    if (yt) {
+      ytThumb ??= yt;
+    } else {
+      articleLinks.push(link);
+    }
+  }
+
+  for (const link of articleLinks.slice(0, 4)) {
+    const found = await fetchPageImage(link);
+    if (found) return found;
+  }
+  if (ytThumb && (await imageLooksReachable(ytThumb))) {
+    return ytThumb;
+  }
+  return undefined;
+}
+
+const WIKI_STOPWORDS = new Set([
+  "the", "and", "for", "that", "this", "with", "from", "into", "over", "after",
+  "says", "said", "gets", "new", "more", "why", "how", "what", "will", "about",
+  "your", "they", "their", "have", "has", "was", "were", "are", "not", "but",
+]);
+
+/**
+ * Lightweight Wikipedia lead-image fallback so any story whose publisher blocks
+ * og:image still receives a relevant, rights-clean editorial photograph.
+ */
+async function findWikipediaTopicPhoto(title: string): Promise<string | undefined> {
+  const cleaned = title
+    .replace(/&amp;/gi, "&")
+    .replace(/&#39;|&apos;|’/g, "'")
+    .replace(/[^a-zA-Z0-9\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length < 8) return undefined;
+
+  const words = cleaned.split(" ").filter((w) => w.length >= 3 && !WIKI_STOPWORDS.has(w.toLowerCase()));
+  const capitalized = words.filter((w) => /^[A-Z]/.test(w)).slice(0, 4);
+  const query = (capitalized.length >= 2 ? capitalized : words.slice(0, 4)).join(" ");
+  if (query.length < 4) return undefined;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3_500);
+  try {
+    const endpoint = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      query,
+    )}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=960&format=json&origin=*`;
+    const res = await fetch(endpoint, {
+      signal: ctrl.signal,
+      headers: {
+        "User-Agent": "data-insights-scout/1.0 (https://insights.navigatorslab.com; ops@navigatorslab.com)",
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          { index?: number; thumbnail?: { source?: string; width?: number; height?: number } }
+        >;
+      };
+    };
+    const pages = Object.values(data.query?.pages ?? {}).sort(
+      (a, b) => (a.index ?? 99) - (b.index ?? 99),
+    );
+    for (const p of pages) {
+      const src = p.thumbnail?.source;
+      const width = p.thumbnail?.width ?? 0;
+      if (!src || width < 300) continue;
+      const lower = src.toLowerCase();
+      if (lower.includes(".svg") || lower.includes("flag_of") || lower.includes("map") || isDecorative(src)) {
+        continue;
+      }
+      return normalizeImageUrl(src) ?? src;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Keep the URL unless the publisher is clearly serving a 404 / HTML error page. */
 async function imageLooksReachable(url: string): Promise<boolean> {
   const ctrl = new AbortController();
@@ -295,10 +431,19 @@ async function findSmartImage(event: RawEvent): Promise<string | undefined> {
       if (figure) return normalizeImageUrl(figure);
     }
   }
-  return fetchPageImage(event.url);
+  if (event.source === "digg" || event.url.includes("digg.com/")) {
+    const diggImg = await resolveDiggClusterImage(event.url);
+    if (diggImg) return diggImg;
+  }
+  const pageImg = await fetchPageImage(event.url);
+  if (pageImg) return pageImg;
+  if (event.title && event.title.trim().length >= 8) {
+    return findWikipediaTopicPhoto(event.title);
+  }
+  return undefined;
 }
 
-/** Fill gaps: paper figures for ArXiv, otherwise og/twitter/image_src from the source URL. */
+/** Fill gaps: paper figures for ArXiv, publisher photos for Digg, otherwise og/twitter or Wikipedia photo. */
 export async function hydrateMissingImages(events: RawEvent[]): Promise<void> {
   await Promise.all(
     events.map(async (event) => {
@@ -312,7 +457,9 @@ export async function hydrateMissingImages(events: RawEvent[]): Promise<void> {
 }
 
 /** Fill imageless archive rows (capped). Also replaces stored 404 thumbnails. */
-export async function hydrateImagelessEvents(events: { id: string; url: string; source: RawEvent["source"]; imageUrl?: string }[]): Promise<{ id: string; imageUrl: string }[]> {
+export async function hydrateImagelessEvents(
+  events: { id: string; url: string; source: RawEvent["source"]; title?: string; imageUrl?: string }[],
+): Promise<{ id: string; imageUrl: string }[]> {
   const found: { id: string; imageUrl: string }[] = [];
   await Promise.all(
     events.map(async (event) => {
@@ -323,7 +470,7 @@ export async function hydrateImagelessEvents(events: { id: string; url: string; 
       }
       const imageUrl = await findSmartImage({
         source: event.source,
-        title: "",
+        title: event.title ?? "",
         url: event.url,
         publishedAt: 0,
         contentBasis: "title-only",

@@ -16,7 +16,7 @@ import { useState } from "react";
  */
 const TABS = [
   { href: "/", label: "Home", icon: "📰" },
-  { href: "/report", label: "Daily", icon: "📋" },
+  { href: "/categories", label: "Categories", icon: "🧭" },
   { href: "/trends", label: "Trends", icon: "📈" },
   { href: "/ideas", label: "Ideas", icon: "💡" },
 ];
@@ -26,13 +26,13 @@ const GATED: Record<string, boolean> = { "/inspiration": true };
 
 const MORE = [
   { href: "/profile", label: "Saved & profile", icon: "🔖" },
+  { href: "/report", label: "Daily briefing", icon: "📋" },
   { href: "/weekly", label: "Weekly review", icon: "🗓️" },
-  { href: "/search", label: "Search the archive", icon: "🔍" },
+  { href: "/launch", label: "Launch feed", icon: "🚀" },
+  { href: "/search", label: "Search all stories", icon: "🔍" },
   { href: "/inspiration", label: "Inspiration", icon: "✨" },
   { href: "/history", label: "The archive", icon: "🗂️" },
-  { href: "/atrium", label: "The river", icon: "🌊" },
-  { href: "/command-center", label: "Command center", icon: "🎛️" },
-  { href: "/sources", label: "Sources", icon: "📡" },
+  { href: "/sources", label: "All 38 sources", icon: "📡" },
   { href: "/methodology", label: "Methodology", icon: "📐" },
   { href: "/about", label: "About", icon: "ℹ️" },
 ];

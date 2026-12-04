@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { storyPath } from "@/lib/storySlug";
+import type { NewsCategory } from "@/lib/types";
 
 export const BOOKMARKS_LS_KEY = "di-bookmarks-v1";
 export const PROFILE_HANDLE_LS_KEY = "di-profile-handle-v1";
@@ -231,12 +233,14 @@ export function ShareStoryButton({
   storyId,
   title,
   summary,
+  categories,
   variant = "card",
   showLabel = false,
 }: {
   storyId: string;
   title: string;
   summary?: string;
+  categories?: NewsCategory[];
   variant?: ActionVariant;
   showLabel?: boolean;
 }) {
@@ -275,7 +279,7 @@ export function ShareStoryButton({
         ? window.location.origin
         : "https://insights.navigatorslab.com";
     const handle = readCachedProfileHandle();
-    const base = `${origin}/story/${storyId}`;
+    const base = `${origin}${storyPath({ id: storyId, title, categories })}`;
     return handle ? `${base}?ref=${encodeURIComponent(handle)}` : base;
   }
 

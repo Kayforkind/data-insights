@@ -3,6 +3,7 @@ import { absUrl, siteUrl } from "./siteUrl";
 import { readArchiveStories } from "./storyArchive";
 import { listPublicLaunches } from "./productLaunches";
 import { isSafePublicRecord } from "./contentSafety";
+import { storyPath } from "./storySlug";
 
 /**
  * Instant Search Indexing Engine:
@@ -406,6 +407,7 @@ export async function notifyFreshInsightsContent(opts: {
 
   const hubUrls = [
     absUrl("/"),
+    absUrl("/categories"),
     absUrl("/trends"),
     absUrl("/report"),
     absUrl("/weekly"),
@@ -417,7 +419,7 @@ export async function notifyFreshInsightsContent(opts: {
     .filter((s) => isSafePublicRecord(s.title, s.summary, s.url))
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .slice(0, 40)
-    .map((s) => absUrl(`/story/${s.id}`));
+    .map((s) => absUrl(storyPath(s)));
 
   const launchUrls = launches
     .slice(0, 15)

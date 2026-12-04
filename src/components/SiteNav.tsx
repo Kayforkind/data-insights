@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -12,19 +12,19 @@ import {
 } from "@/components/story/StoryActions";
 
 /**
- * The building directory (visual plan Phase 1 — the shell).
- *
- * Every entry is a room of the institute; the room you are standing in has
- * its lamp lit — gold text over a small brass lamp dot — and carries
- * aria-current so assistive tech agrees with the eye. Each link's tooltip
- * names the room, so the directory quietly teaches the building's map.
- *
- * `showInspiration` comes from the server (SiteNavServer): the Hall of Fame is
- * a room only once it holds dossiers.
+ * Clean, structured top navigation bar:
+ *  - 7 clear primary destinations (Home, Categories, Trends, Ideas, Briefings, Launch, Search)
+ *  - Contextual `More ▾` dropdown for secondary rooms (Weekly, Archive, 38 Sources,
+ *    Hall of Fame, Telemetry, Methodology, About) so the header never feels cluttered
+ *  - Active highlights understand hierarchy (viewing `/story/*` or `/category/*`
+ *    keeps `Categories` lit; viewing `/weekly` keeps `Briefings` lit)
  */
 export function SiteNav({ showInspiration = false }: { showInspiration?: boolean }) {
   return (
-    <nav className="sticky top-0 z-50 border-b border-white/10 bg-navy-deep/95 text-white backdrop-blur-md">
+    <nav
+      aria-label="Main navigation"
+      className="sticky top-0 z-50 border-b border-white/10 bg-navy-deep/95 text-white backdrop-blur-md"
+    >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 py-3.5 sm:px-8 sm:py-4">
         <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-gold/70 text-sm font-semibold text-gold transition group-hover:bg-gold group-hover:text-navy-deep">
@@ -34,41 +34,55 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
             Navigators<span className="text-gold">Insights</span>
           </span>
         </Link>
+
+        {/* Desktop */}
         <div className="hidden items-center gap-1 text-sm lg:flex">
-          <NavLink href="/" label="Home" room="The Atrium" />
-          <NavLink href="/trends" label="Trends" room="The Observatory" />
-          <NavLink href="/report" label="Daily" room="The Briefing Room" />
-          <NavLink href="/weekly" label="Weekly" room="The Briefing Room" />
-          <NavLink href="/ideas" label="Ideas" room="The Workshop" />
+          <NavLink href="/" label="Home" room="Front Page" />
+          <NavLink
+            href="/categories"
+            label="Categories"
+            room="All 18 Categories & Stories"
+            activePrefixes={["/categories", "/category/", "/story/"]}
+          />
+          <NavLink href="/trends" label="Trends" room="Live World Trends" />
+          <NavLink href="/ideas" label="Ideas" room="Startup Idea Engine" />
+          <NavLink
+            href="/report"
+            label="Briefings"
+            room="Daily & Weekly Briefings"
+            activePrefixes={["/report", "/weekly"]}
+          />
           <NavLink href="/launch" label="Launch" room="Launch Your Product" />
-          {showInspiration ? (
-            <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
-          ) : null}
-          <NavLink href="/search" label="Search" room="The Catalog" />
-          <NavLink href="/command-center" label="Command" room="The Control Room" />
-          <NavLink href="/history" label="History" room="The Archive" />
-          <NavLink href="/atrium#desks" label="Desks" room="The Atrium" neverActive />
+          <NavLink href="/search" label="Search" room="Search All Stories" />
+          <MoreNavDropdown showInspiration={showInspiration} />
+          <span aria-hidden className="mx-1 h-4 w-px bg-white/15" />
           <AdminNavBadge />
           <ProfileNavPill />
           <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
-        <div className="hidden items-center gap-2 sm:flex lg:hidden">
-          <NavLink href="/" label="Home" room="The Atrium" />
-          <NavLink href="/trends" label="Trends" room="The Observatory" />
-          <NavLink href="/ideas" label="Ideas" room="The Workshop" />
-          <NavLink href="/launch" label="Launch" room="Launch Your Product" />
-          {showInspiration ? (
-            <NavLink href="/inspiration" label="Inspiration" room="The Hall of Fame" />
-          ) : null}
-          <NavLink href="/search" label="Search" room="The Catalog" />
+
+        {/* Tablet */}
+        <div className="hidden items-center gap-1.5 text-sm sm:flex lg:hidden">
+          <NavLink href="/" label="Home" room="Front Page" />
+          <NavLink
+            href="/categories"
+            label="Categories"
+            room="All Categories"
+            activePrefixes={["/categories", "/category/", "/story/"]}
+          />
+          <NavLink href="/trends" label="Trends" room="Live Trends" />
+          <NavLink href="/ideas" label="Ideas" room="Idea Engine" />
+          <MoreNavDropdown showInspiration={showInspiration} />
           <AdminNavBadge />
-          <ProfileNavPill />
+          <ProfileNavPill compact />
           <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
+
+        {/* Mobile */}
         <div className="flex shrink-0 items-center gap-2 sm:hidden">
           <AdminNavBadge />
           <ProfileNavPill compact />
@@ -81,9 +95,90 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
   );
 }
 
+function MoreNavDropdown({ showInspiration }: { showInspiration: boolean }) {
+  const pathname = usePathname() || "/";
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPointer = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const items = [
+    { href: "/weekly", label: "Weekly Digest", desc: "7-day executive synthesis" },
+    { href: "/history", label: "Full Archive", desc: "Zero-roll-off historical vault" },
+    { href: "/sources", label: "All 38 Sources", desc: "Live feeds & Digg clusters" },
+    ...(showInspiration
+      ? [{ href: "/inspiration", label: "Hall of Fame", desc: "Founder & builder dossiers" }]
+      : []),
+    { href: "/command-center", label: "System Telemetry", desc: "Pipeline & ingest status" },
+    { href: "/methodology", label: "Methodology", desc: "How signals are ranked" },
+    { href: "/about", label: "About", desc: "NavigatorsLab mission" },
+  ];
+
+  const anyActive = items.some((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2.5 py-2 transition ${
+          open || anyActive
+            ? "bg-white/10 text-gold"
+            : "text-white/65 hover:bg-white/10 hover:text-gold"
+        }`}
+      >
+        <span>More</span>
+        <span aria-hidden className="text-[10px] opacity-80">
+          ▾
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-60 rounded-md border border-white/15 bg-navy-deep p-1.5 text-left text-white shadow-2xl"
+        >
+          {items.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={`block rounded-sm px-3 py-2 transition ${
+                  active ? "bg-gold/15 text-gold" : "hover:bg-white/10"
+                }`}
+              >
+                <span className="block text-xs font-semibold">{item.label}</span>
+                <span className="block text-[10.5px] text-white/55">{item.desc}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Live Saved Bookmarks & Reader Profile pill linking to /profile. */
 function ProfileNavPill({ compact = false }: { compact?: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -215,16 +310,23 @@ function NavLink({
   href,
   label,
   room,
+  activePrefixes,
   neverActive = false,
 }: {
   href: string;
   label: string;
   room: string;
+  activePrefixes?: string[];
   neverActive?: boolean;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const active =
-    !neverActive && (href === "/" ? pathname === "/" : pathname.startsWith(href));
+    !neverActive &&
+    (activePrefixes
+      ? activePrefixes.some((p) => pathname === p || pathname.startsWith(p))
+      : href === "/"
+        ? pathname === "/"
+        : pathname.startsWith(href));
 
   return (
     <Link

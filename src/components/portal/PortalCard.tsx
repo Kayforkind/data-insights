@@ -10,9 +10,12 @@ import { primaryCategory, categoryColor } from "@/lib/categories";
 import { contributorForCategories } from "@/lib/contributors";
 import { ContributorAvatar } from "@/components/ContributorAvatar";
 import { PostedDate } from "@/components/PostedDate";
+import { storyPath } from "@/lib/storySlug";
 
-export function storyHref(event: Pick<ReportEvent, "id">): string {
-  return `/story/${event.id}`;
+export function storyHref(
+  event: Pick<ReportEvent, "id"> & Partial<Pick<ReportEvent, "title" | "categories">>,
+): string {
+  return storyPath(event);
 }
 
 export type CardVariant = "hero" | "feature" | "cover" | "row" | "tile";
@@ -326,7 +329,7 @@ function RowCard({
         <div className="mt-1.5 flex items-center gap-2">
           <span
             className="inline-flex items-center gap-1 text-[11px] text-muted tnum"
-            title={`${likeCount.toLocaleString("en-US")} total views (human + bot)`}
+            title={`${likeCount.toLocaleString("en-US")} views (includes readers and crawlers)`}
           >
             <svg
               width="12"

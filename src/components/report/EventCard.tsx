@@ -4,6 +4,7 @@ import { SOURCES } from "@/lib/types";
 import { TopicBadge } from "./TopicBadge";
 import { formatPostedAt } from "@/lib/dates";
 import { distillStoryBrief } from "@/lib/storyBrief";
+import { storyPath } from "@/lib/storySlug";
 import { BookmarkButton, ShareStoryButton } from "@/components/story/StoryActions";
 
 const DIM_COLOR: Record<ImpactDimension, string> = {
@@ -73,7 +74,7 @@ export function EventCard({ event }: { event: ReportEvent }) {
       </div>
 
       <h3 className="mt-2 font-serif-display text-lg font-semibold leading-snug text-ink text-balance">
-        <Link href={`/story/${event.id}`} className="transition hover:text-gold">
+        <Link href={storyPath(event)} className="transition hover:text-gold">
           {event.title}
         </Link>
       </h3>
@@ -130,7 +131,7 @@ export function EventCard({ event }: { event: ReportEvent }) {
       <div className="mt-auto pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-[11px]">
           <Link
-            href={`/story/${event.id}`}
+            href={storyPath(event)}
             className="font-semibold text-gold underline decoration-gold/50 underline-offset-4 hover:text-ink"
           >
             Full brief &amp; insights →
@@ -141,6 +142,7 @@ export function EventCard({ event }: { event: ReportEvent }) {
               storyId={event.id}
               title={event.title}
               summary={brief.storySummary}
+              categories={event.categories}
               variant="card"
             />
             <a

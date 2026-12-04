@@ -35,8 +35,8 @@ export function ViewsBadge({
     <span
       data-story-id={storyId}
       data-testid="card-views-badge"
-      aria-label={`${safeCount.toLocaleString("en-US")} total views (human readers and bots)`}
-      title={`${safeCount.toLocaleString("en-US")} total views (human readers + search & AI crawlers)`}
+      aria-label={`${safeCount.toLocaleString("en-US")} views (includes readers and crawlers)`}
+      title={`${safeCount.toLocaleString("en-US")} views (includes readers and crawlers)`}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs font-semibold ${styles[variant]}`}
     >
       <svg

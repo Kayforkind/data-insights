@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { categoryColor } from "@/lib/categories";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
+import { storyPath } from "@/lib/storySlug";
 import type { GeneratedIdea } from "@/lib/types";
 import { PostedDate } from "@/components/PostedDate";
 
@@ -169,7 +170,7 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
 
       {/* The spark — inspiration, traced to the story */}
       <Link
-        href={`/story/${idea.storyId}`}
+        href={storyPath({ id: idea.storyId, title: idea.storyTitle, categories: idea.categories })}
         className="group mt-3 flex w-full items-start gap-2 text-[12.5px] leading-5 text-ink-soft transition hover:text-gold"
       >
         <span aria-hidden className="mt-0.5 text-[11px]">💡</span>

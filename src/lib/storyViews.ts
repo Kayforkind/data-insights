@@ -1,5 +1,6 @@
 import { docStore, readDoc, writeDoc } from "./storage";
 import { readReactions, type ReactionCounts } from "./reactions";
+import { extractCanonicalStoryId } from "./storySlug";
 
 /**
  * Unified story view counter tracking BOTH human browser readers and non-human
@@ -84,7 +85,7 @@ export function resetStoryViewsBufferForTests(): void {
 }
 
 export function normalizeStoryViewId(storyId: string): string | null {
-  const clean = storyId.trim().slice(0, 120);
+  const clean = extractCanonicalStoryId(storyId).slice(0, 120);
   if (!clean || !STORY_ID_RE.test(clean)) return null;
   return clean;
 }

@@ -1,9 +1,12 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
 import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
 import { readAdSenseConfig } from "@/lib/adsense";
+import { NEWS_CATEGORIES } from "@/lib/categories";
+import { ensureCategoryIdeaCoverage } from "@/lib/ideaEngine";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { readIdeas } from "@/lib/ideaStore";
 import type { NewsCategory } from "@/lib/types";
@@ -45,6 +48,11 @@ const STEPS = [
 const FIRST_PAGE = 24;
 
 export default async function IdeasPage() {
+  try {
+    await ensureCategoryIdeaCoverage(2);
+  } catch {
+    // Non-fatal: continue rendering whatever ideas are currently stored.
+  }
   const [ideas, adSense] = await Promise.all([readIdeas(), readAdSenseConfig()]);
 
   const topConvictionIdeas = [...ideas].sort((a, b) => {
@@ -53,16 +61,22 @@ export default async function IdeasPage() {
   });
 
   const storiesCovered = new Set(ideas.map((i) => i.storyId)).size;
-  const categoriesTouched = new Set(ideas.map((i) => i.categories[0]).filter(Boolean)).size;
   const avgNovelty = ideas.length
     ? Math.round(ideas.reduce((n, i) => n + i.novelty, 0) / ideas.length)
     : 0;
   const byEngine = ideas.filter((i) => i.model !== "deterministic").length;
+  const validCategories = new Set<NewsCategory>(
+    NEWS_CATEGORIES.filter((c) => c.id !== "Top News").map((c) => c.id),
+  );
   const catMap = new Map<NewsCategory, number>();
   for (const idea of ideas) {
-    const c = idea.categories[0];
-    if (c) catMap.set(c, (catMap.get(c) ?? 0) + 1);
+    for (const c of new Set(idea.categories ?? [])) {
+      if (c && validCategories.has(c)) {
+        catMap.set(c, (catMap.get(c) ?? 0) + 1);
+      }
+    }
   }
+  const categoriesTouched = catMap.size;
   const categoryCounts = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
 
   return (
@@ -98,7 +112,11 @@ export default async function IdeasPage() {
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Ideas sparked" value={String(ideas.length)} sub={`${byEngine} by LLM engine`} />
             <StatCard label="Stories mined" value={String(storiesCovered)} sub="each linked to its source" />
-            <StatCard label="Sections touched" value={String(categoriesTouched)} sub="across the news taxonomy" />
+            <StatCard
+              label="Categories covered"
+              value={`${categoriesTouched}/${validCategories.size}`}
+              sub="ideas mined from every active desk"
+            />
             <StatCard label="Avg novelty" value={`${avgNovelty}/100`} meter={avgNovelty} />
           </div>
         </div>
@@ -131,9 +149,17 @@ export default async function IdeasPage() {
             className="mb-8 mt-0"
           />
         ) : null}
-        <div className="mb-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
-          <span className="h-px w-8 bg-gold" />
-          The idea board — {ideas.length} sparked · ranked by conviction
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
+            <span className="h-px w-8 bg-gold" />
+            The idea board — {ideas.length} sparked · ranked by conviction
+          </div>
+          <Link
+            href="/categories"
+            className="text-xs font-semibold text-gold-ink transition hover:text-ink"
+          >
+            Browse all {validCategories.size} story categories →
+          </Link>
         </div>
         <IdeaExplorer
           ideas={topConvictionIdeas.slice(0, FIRST_PAGE)}

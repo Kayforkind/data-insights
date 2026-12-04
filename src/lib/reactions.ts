@@ -1,4 +1,5 @@
 import { readDoc, writeDoc } from "./storage";
+import { extractCanonicalStoryId } from "./storySlug";
 
 /**
  * Multi-reaction store: { [storyId]: { like, insight, spark } }.
@@ -72,17 +73,19 @@ export async function readReactions(): Promise<Record<string, ReactionCounts>> {
   return readAll();
 }
 
-export async function readReactionsFor(id: string): Promise<ReactionCounts> {
+export async function readReactionsFor(idOrSlug: string): Promise<ReactionCounts> {
+  const id = extractCanonicalStoryId(idOrSlug);
   if (!/^[a-z0-9-]+$/i.test(id)) return zero();
   return (await readAll())[id] ?? zero();
 }
 
 /** Toggle a reaction for a story (floored at 0). Returns the new counts. */
 export async function reactToStory(
-  id: string,
+  idOrSlug: string,
   type: ReactionType,
   on: boolean,
 ): Promise<ReactionCounts> {
+  const id = extractCanonicalStoryId(idOrSlug);
   if (!/^[a-z0-9-]+$/i.test(id)) throw new Error("invalid story id");
   if (!REACTION_TYPES.includes(type)) throw new Error("invalid reaction type");
   const run = queue.then(async () => {

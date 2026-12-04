@@ -22,13 +22,16 @@ import { layoutFromSearchParam } from "@/lib/prefs";
 import { PostedDate } from "@/components/PostedDate";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
+import { storyPath } from "@/lib/storySlug";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const PAGE_SIZE = 48;
+
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ layout?: string | string[] }>;
+  searchParams: Promise<{ layout?: string | string[]; page?: string | string[] }>;
 };
 
 const ALL_IDS = NEWS_CATEGORIES.map((c) => c.id);
@@ -60,7 +63,11 @@ function orderPhotosFirst(events: ReportEvent[]): ReportEvent[] {
 
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const initialLayout = layoutFromSearchParam((await searchParams).layout);
+  const sp = await searchParams;
+  const rawLayout = Array.isArray(sp.layout) ? sp.layout[0] : sp.layout;
+  const rawPage = Array.isArray(sp.page) ? sp.page[0] : sp.page;
+  const initialLayout = layoutFromSearchParam(sp.layout);
+  const requestedPage = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
   const category = categoryFromSlug(slug, ALL_IDS);
   // "Top News" is a computed view — serve it from the homepage ranking.
   if (!category || category === "Top News") notFound();
@@ -71,7 +78,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   // surfaces used different definitions and therefore disagreed about the
   // same desk by six stories.
   const stories = storiesFiledOnDesk(all, category);
-  const events = orderPhotosFirst(stories.slice(0, 60));
+  const ordered = orderPhotosFirst(stories);
+  const totalPages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const events = ordered.slice(startIdx, startIdx + PAGE_SIZE);
   const likeCounts = await readLikes();
 
   // Engine snapshot over stories with real AI editorial assessments (not deterministic stubs).
@@ -91,19 +102,28 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     .sort((a, b) => (b.enrichment?.impactScore ?? 0) - (a.enrichment?.impactScore ?? 0))
     .slice(0, 3);
   const topImpactIds = new Set(topImpacts.map((s) => s.id));
-  // Avoid repeating the top 3 Engine Radar stories immediately in the river below.
+  // Avoid repeating the top 3 Engine Radar stories immediately in the page-1 river below.
   const riverEvents =
-    events.length > topImpacts.length
+    currentPage === 1 && events.length > topImpacts.length
       ? events.filter((e) => !topImpactIds.has(e.id))
       : events;
 
-  const tickerItems = events.slice(0, 10).map((c) => ({
+  const pageHref = (pageNum: number): string => {
+    const qs = new URLSearchParams();
+    if (rawLayout) qs.set("layout", rawLayout);
+    if (pageNum > 1) qs.set("page", String(pageNum));
+    const q = qs.toString();
+    return q ? `/category/${slug}?${q}` : `/category/${slug}`;
+  };
+
+  const tickerItems = ordered.slice(0, 10).map((c) => ({
     id: c.id,
     title: c.title,
     source: c.source,
+    categories: c.categories,
   }));
   // The dispatches lamp shows the newest dispatch's time — honest, not fake-live.
-  const newestDispatch = events[0]?.publishedAt;
+  const newestDispatch = ordered[0]?.publishedAt;
   const asOf = newestDispatch
     ? new Date(newestDispatch).toLocaleString("en-US", {
         month: "short",
@@ -128,7 +148,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           "@type": "ListItem",
           position: idx + 1,
           name: e.title,
-          url: absUrl(`/story/${e.id}`),
+          url: absUrl(storyPath(e)),
         })),
       },
     },
@@ -137,7 +157,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
-        { "@type": "ListItem", position: 2, name: category, item: catUrl },
+        { "@type": "ListItem", position: 2, name: "Categories", item: absUrl("/categories") },
+        { "@type": "ListItem", position: 3, name: category, item: catUrl },
       ],
     },
   ];
@@ -151,12 +172,17 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <header className="relative overflow-hidden text-white" style={{ background: themeGradient(category) }}>
         <CategoryBackdrop category={category} />
         <div className="relative mx-auto max-w-7xl px-5 pb-14 pt-12 sm:px-8">
-          <Link
-            href="/"
-            className="text-sm text-white/60 transition hover:text-gold-soft"
-          >
-            ← All stories
-          </Link>
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-white/65">
+            <Link href="/" className="transition hover:text-gold-soft">
+              Home
+            </Link>
+            <span aria-hidden>›</span>
+            <Link href="/categories" className="transition hover:text-gold-soft">
+              All Categories
+            </Link>
+            <span aria-hidden>›</span>
+            <span className="text-white">{category}</span>
+          </nav>
           <div className="mt-6 flex items-start justify-between gap-4">
             <span className="flex items-start gap-4">
               <span
@@ -203,35 +229,38 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             Engine radar — highest impact right now
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {topImpacts.map(({ id, title, enrichment, publishedAt }) => (
+            {topImpacts.map((story) => (
               <Link
-                key={id}
-                href={`/story/${id}`}
+                key={story.id}
+                href={storyPath(story)}
                 className="paper-card paper-card-hover group flex flex-col p-4"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                    <PostedDate at={publishedAt} />
+                    <PostedDate at={story.publishedAt} />
                   </span>
-                  <ImpactMeter score={enrichment?.impactScore ?? 0} sentiment={enrichment?.sentiment ?? "neutral"} />
+                  <ImpactMeter
+                    score={story.enrichment?.impactScore ?? 0}
+                    sentiment={story.enrichment?.sentiment ?? "neutral"}
+                  />
                 </div>
                 <h3 className="mt-2 line-clamp-2 font-serif-display text-[15px] font-semibold leading-snug text-ink">
-                  {title}
+                  {story.title}
                 </h3>
-                {enrichment?.summary ? (
+                {story.enrichment?.summary ? (
                   <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-ink-soft">
-                    {enrichment.summary}
+                    {story.enrichment.summary}
                   </p>
                 ) : null}
-                {enrichment?.significance ? (
+                {story.enrichment?.significance ? (
                   <p className="mt-2 border-l-2 border-gold/60 pl-2.5 line-clamp-2 text-[11.5px] leading-5 text-ink">
                     <span className="font-semibold text-gold">◆ </span>
-                    {enrichment.significance}
+                    {story.enrichment.significance}
                   </p>
-                ) : enrichment?.whatToWatch[0] ? (
+                ) : story.enrichment?.whatToWatch[0] ? (
                   <p className="mt-2 line-clamp-2 text-[11.5px] leading-5 text-ink-soft">
                     <span className="font-semibold text-gold">Watch: </span>
-                    {enrichment.whatToWatch[0]}
+                    {story.enrichment.whatToWatch[0]}
                   </p>
                 ) : null}
               </Link>
@@ -248,9 +277,16 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           quiet
           initialLayout={initialLayout}
           heading={
-            <h2 className="font-serif-display text-2xl font-semibold text-ink">
-              Filed under {category}
-            </h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-serif-display text-2xl font-semibold text-ink">
+                Filed under {category}
+              </h2>
+              {totalPages > 1 ? (
+                <span className="text-xs font-medium text-muted tnum">
+                  Showing {startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, ordered.length)} of {ordered.length} · Page {currentPage} of {totalPages}
+                </span>
+              ) : null}
+            </div>
           }
           empty={
             <div className="rounded-md border border-dashed border-rule bg-surface p-12 text-center">
@@ -259,12 +295,51 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               <p className="mx-auto mt-2 max-w-md text-sm text-muted">
                 The autonomous loop pulls live feeds every 5 minutes — stories in this section appear on their own. You can also trigger a pull now from the homepage.
               </p>
-              <Link href="/" className="mt-5 inline-flex rounded-sm bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo">
-                ← Back to the river
+              <Link href="/categories" className="mt-5 inline-flex rounded-sm bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo">
+                ← Browse all categories
               </Link>
             </div>
           }
         />
+
+        {totalPages > 1 ? (
+          <nav
+            aria-label="Category pagination"
+            className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-6"
+          >
+            <div>
+              {currentPage > 1 ? (
+                <Link
+                  href={pageHref(currentPage - 1)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-rule bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-gold hover:text-gold-ink"
+                >
+                  ← Previous
+                </Link>
+              ) : (
+                <span className="inline-flex items-center rounded-sm border border-rule/50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted/50">
+                  ← Previous
+                </span>
+              )}
+            </div>
+            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted tnum">
+              Page {currentPage} of {totalPages}
+            </span>
+            <div>
+              {currentPage < totalPages ? (
+                <Link
+                  href={pageHref(currentPage + 1)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-rule bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-gold hover:text-gold-ink"
+                >
+                  Next →
+                </Link>
+              ) : (
+                <span className="inline-flex items-center rounded-sm border border-rule/50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted/50">
+                  Next →
+                </span>
+              )}
+            </div>
+          </nav>
+        ) : null}
       </section>
     </main>
   );

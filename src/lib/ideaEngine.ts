@@ -1,12 +1,13 @@
 import type { GeneratedIdea, IdeaValidation, NewsCategory, ReportEvent } from "./types";
+import { NEWS_CATEGORIES } from "./categories";
 import { chatJSON, ensureEnriched, HOUSE_VOICE } from "./enrich";
 import { hasDecisiveFounderSignal, isConsumerFluff } from "./relevance";
 import { fetchSocialPulse } from "./socialTrends";
 import { buildDeterministicVentureIdea } from "./ideaQuality";
 import {
   upsertIdeas,
+  readIdeas,
   readIdeasForStory,
-  storyIdsWithIdeas,
   ideaIdFor,
 } from "./ideaStore";
 import { readArchiveStories, updateStorySocialPulse } from "./storyArchive";
@@ -244,26 +245,120 @@ export async function ensureIdeasForStory(story: ReportEvent): Promise<Generated
   return ideas;
 }
 
+const EDITORIAL_CATEGORIES: readonly NewsCategory[] = NEWS_CATEGORIES.filter(
+  (c) => c.id !== "Top News",
+).map((c) => c.id);
+
+function rankCandidateStories(stories: ReportEvent[]): ReportEvent[] {
+  return [...stories].sort((a, b) => {
+    const ai = a.enrichment?.impactScore ?? -1;
+    const bi = b.enrichment?.impactScore ?? -1;
+    if (ai !== bi) return bi - ai;
+    return b.publishedAt - a.publishedAt;
+  });
+}
+
+function countIdeasByCategory(ideas: readonly GeneratedIdea[]): Map<NewsCategory, number> {
+  const counts = new Map<NewsCategory, number>();
+  for (const idea of ideas) {
+    for (const cat of new Set(idea.categories ?? [])) {
+      if (cat === "Top News") continue;
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /**
- * Background/on-demand pass: generate ideas for the highest-signal assessed
- * stories that don't have any yet. Returns how many ideas were created.
+ * Guarantee that every populated editorial category in the archive has startup
+ * ideas ("ideas can come from anywhere"), seeding up to `maxPerCategory`
+ * story-grounded venture briefs for any category currently at zero ideas.
+ * Fast no-op when all populated desks are already covered.
  */
-export async function generateIdeasBatch(limit = 2): Promise<number> {
-  const [stories, covered] = await Promise.all([
-    readArchiveStories(),
-    storyIdsWithIdeas(),
-  ]);
+export async function ensureCategoryIdeaCoverage(maxPerCategory = 2): Promise<number> {
+  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
+  if (stories.length === 0) return 0;
+
+  const coveredStoryIds = new Set(existingIdeas.map((i) => i.storyId));
+  const catCounts = countIdeasByCategory(existingIdeas);
+  const seeded: GeneratedIdea[] = [];
+
+  for (const cat of EDITORIAL_CATEGORIES) {
+    if ((catCounts.get(cat) ?? 0) > 0) continue;
+
+    const inDesk = stories.filter(
+      (s) => (s.categories ?? []).includes(cat) && !coveredStoryIds.has(s.id),
+    );
+    if (inDesk.length === 0) continue;
+
+    const worthy = inDesk.filter(isIdeaWorthyStory);
+    const picked = rankCandidateStories(worthy.length > 0 ? worthy : inDesk).slice(
+      0,
+      Math.max(1, maxPerCategory),
+    );
+
+    for (const story of picked) {
+      const base = buildDeterministicVentureIdea(story);
+      const cats: NewsCategory[] = base.categories.includes(cat)
+        ? base.categories
+        : [cat, ...base.categories];
+      const idea: GeneratedIdea = { ...base, categories: cats };
+      seeded.push(idea);
+      coveredStoryIds.add(story.id);
+      for (const c of new Set(cats)) {
+        if (c === "Top News") continue;
+        catCounts.set(c, (catCounts.get(c) ?? 0) + 1);
+      }
+    }
+  }
+
+  if (seeded.length > 0) {
+    await upsertIdeas(seeded);
+  }
+  return seeded.length;
+}
+
+/**
+ * Background/on-demand pass: first guarantee coverage across every populated
+ * editorial category, then pick up to `limit` uncovered stories round-robin
+ * starting from the categories with the fewest existing ideas so the board
+ * never collapses into just 1–2 categories.
+ */
+export async function generateIdeasBatch(limit = 4): Promise<number> {
+  const seeded = await ensureCategoryIdeaCoverage(2);
+  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
+  const covered = new Set(existingIdeas.map((i) => i.storyId));
+  const catCounts = countIdeasByCategory(existingIdeas);
+
   const uncovered = stories.filter((s) => !covered.has(s.id));
   const worthy = uncovered.filter(isIdeaWorthyStory);
-  const pool = worthy.length > 0 ? worthy : uncovered;
-  const candidates = pool
-    .sort((a, b) => {
-      const ai = a.enrichment?.impactScore ?? -1;
-      const bi = b.enrichment?.impactScore ?? -1;
-      if (ai !== bi) return bi - ai;
-      return b.publishedAt - a.publishedAt;
-    })
-    .slice(0, limit);
+  const pool = rankCandidateStories(worthy.length > 0 ? worthy : uncovered);
+
+  // Round-robin across categories ordered from fewest existing ideas to most.
+  const categoriesByNeed = [...EDITORIAL_CATEGORIES].sort(
+    (a, b) => (catCounts.get(a) ?? 0) - (catCounts.get(b) ?? 0),
+  );
+  const candidates: ReportEvent[] = [];
+  const chosenIds = new Set<string>();
+
+  for (const cat of categoriesByNeed) {
+    if (candidates.length >= limit) break;
+    const match = pool.find(
+      (s) => !chosenIds.has(s.id) && (s.categories ?? []).includes(cat),
+    );
+    if (match) {
+      chosenIds.add(match.id);
+      candidates.push(match);
+    }
+  }
+
+  // Fill any remaining slots with the highest-impact uncovered stories overall.
+  for (const story of pool) {
+    if (candidates.length >= limit) break;
+    if (chosenIds.has(story.id)) continue;
+    chosenIds.add(story.id);
+    candidates.push(story);
+  }
 
   let made = 0;
   for (const story of candidates) {
@@ -274,5 +369,5 @@ export async function generateIdeasBatch(limit = 2): Promise<number> {
       // keep going — next tick retries
     }
   }
-  return made;
+  return seeded + made;
 }

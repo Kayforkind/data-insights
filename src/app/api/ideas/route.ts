@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { ideaCount, readIdeaPage, readIdeas } from "@/lib/ideaStore";
+import type { NewsCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
 
   if (category) {
     const all = await readIdeas();
-    const filtered = all.filter((i) => i.categories[0] === category);
+    const filtered = all.filter((i) => i.categories.includes(category as NewsCategory));
     if (sortParam === "conviction") {
       filtered.sort((a, b) => {
         const diff = ideaConvictionScore(b) - ideaConvictionScore(a);

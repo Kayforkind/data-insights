@@ -1,6 +1,7 @@
 import type { ModerationStatus } from "./moderation";
 import { authorSlug } from "./identity";
 import { readDoc, writeDoc } from "./storage";
+import { extractCanonicalStoryId } from "./storySlug";
 
 /**
  * Persistent comment store: one JSON file, comments keyed by story id.
@@ -47,7 +48,8 @@ async function writeAll(store: Record<string, StoryComment[]>): Promise<void> {
   await writeDoc(COMMENTS_DOC, store);
 }
 
-export async function readCommentsForStory(storyId: string): Promise<StoryComment[]> {
+export async function readCommentsForStory(storyIdOrSlug: string): Promise<StoryComment[]> {
+  const storyId = extractCanonicalStoryId(storyIdOrSlug);
   if (!/^[a-z0-9-]+$/i.test(storyId)) return [];
   const store = await readAll();
   return (store[storyId] ?? []).slice().sort((a, b) => a.createdAt - b.createdAt);
@@ -59,12 +61,13 @@ export function visibleComments(comments: StoryComment[]): StoryComment[] {
 }
 
 export async function addComment(
-  storyId: string,
+  storyIdOrSlug: string,
   author: string,
   text: string,
   status: ModerationStatus,
   moderationReason?: string,
 ): Promise<StoryComment> {
+  const storyId = extractCanonicalStoryId(storyIdOrSlug);
   if (!/^[a-z0-9-]+$/i.test(storyId)) throw new Error("invalid story id");
   const comment: StoryComment = {
     id: shortId(`${storyId}:${text}:${Date.now()}`),

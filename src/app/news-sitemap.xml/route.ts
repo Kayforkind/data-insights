@@ -2,6 +2,7 @@ import { absUrl } from "@/lib/siteUrl";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { listPublicLaunches } from "@/lib/productLaunches";
 import { isSafePublicRecord } from "@/lib/contentSafety";
+import { storyPath } from "@/lib/storySlug";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function GET() {
     ...stories
       .filter((s) => isSafePublicRecord(s.title, s.summary, s.url))
       .map((s) => ({
-        loc: absUrl(`/story/${s.id}`),
+        loc: absUrl(storyPath(s)),
         title: s.title,
         publishedAt: s.publishedAt,
         keywords: s.topics.slice(0, 4).join(", "),

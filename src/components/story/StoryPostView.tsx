@@ -6,10 +6,22 @@ import { ContributorAvatar } from "@/components/ContributorAvatar";
 import { ContributorByline } from "@/components/ContributorByline";
 import { PostedDate } from "@/components/PostedDate";
 import { ReactionsBar, type InitialStoryViews } from "@/components/ReactionsBar";
+import { SmartImage } from "@/components/SmartImage";
 import { BookmarkButton, ShareStoryButton } from "@/components/story/StoryActions";
 import type { Contributor } from "@/lib/contributors";
 import type { ReactionCounts } from "@/lib/reactions";
 import type { DistilledStoryBrief } from "@/lib/storyBrief";
+import { categorySlug } from "@/lib/themes";
+import type { NewsCategory } from "@/lib/types";
+
+function proxiedBackdrop(url?: string): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return `/api/img?u=${encodeURIComponent(trimmed)}`;
+  return undefined;
+}
 
 export type StoryViewMode = "6d" | "6f";
 
@@ -288,6 +300,9 @@ function CausalFlow6D({
   provenanceNotice,
   onSelectMode,
 }: Omit<StoryPostViewProps, "initialMode"> & { onSelectMode: (m: StoryViewMode) => void }) {
+  const deskSlug = categorySlug(story.primaryDesk as NewsCategory);
+  const deskHref = story.primaryDesk && story.primaryDesk !== "Top News" ? `/category/${deskSlug}` : "/categories";
+  const backdropUrl = proxiedBackdrop(story.heroImage);
   const riskBadgeStyle =
     brief.riskLevel === "HIGH"
       ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
@@ -307,23 +322,44 @@ function CausalFlow6D({
     >
       {/* Compact Intelligence Header */}
       <header className="relative overflow-hidden border-b border-[#22304A] bg-gradient-to-b from-[#0E182B] to-[#0B1220]">
-        {story.heroImage ? (
+        {backdropUrl ? (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-15"
-            style={{ backgroundImage: `url(${story.heroImage})` }}
+            style={{ backgroundImage: `url(${backdropUrl})` }}
           />
         ) : null}
         <div className="relative mx-auto max-w-6xl px-5 pb-7 pt-6 sm:px-8">
+          {/* Breadcrumb & Section Navigation Bar */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#9AA8C0]"
+          >
+            <Link href="/" className="transition hover:text-[#E4C78A]">
+              Home
+            </Link>
+            <span aria-hidden className="text-[#4E5E7A]">›</span>
+            <Link href="/categories" className="transition hover:text-[#E4C78A]">
+              Categories
+            </Link>
+            <span aria-hidden className="text-[#4E5E7A]">›</span>
+            <Link href={deskHref} className="font-semibold text-[#E4C78A] transition hover:text-white">
+              {story.primaryDesk}
+            </Link>
+            <span aria-hidden className="text-[#4E5E7A]">›</span>
+            <span className="truncate text-[#B8C4D8]">Insights Brief</span>
+          </nav>
+
           {/* Top Utility Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="flex flex-wrap items-center gap-2 text-[10.5px] uppercase tracking-[0.16em]">
-              <span
-                className="inline-flex items-center rounded-sm px-2 py-1 font-semibold text-white"
+              <Link
+                href={deskHref}
+                className="inline-flex items-center rounded-sm px-2 py-1 font-semibold text-white transition hover:opacity-90"
                 style={{ background: story.deskColor }}
               >
                 {story.primaryDesk}
-              </span>
+              </Link>
               <span className="text-[#9AA8C0]">
                 <PostedDate at={story.publishedAt} withTime className="text-[#9AA8C0]" />
               </span>
@@ -338,13 +374,19 @@ function CausalFlow6D({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <ModeSwitcher mode="6d" onSelect={onSelectMode} variant="dark" />
               <Link
-                href="/"
+                href="/categories"
                 className="rounded-sm border border-[#2B3B57] bg-[#0F192C] px-3 py-1.5 text-[11px] font-medium text-[#B8C4D8] transition hover:border-[#D6B16A] hover:text-[#E4C78A]"
               >
-                ← River
+                ← All Categories
+              </Link>
+              <Link
+                href={deskHref}
+                className="rounded-sm border border-[#2B3B57] bg-[#0F192C] px-3 py-1.5 text-[11px] font-medium text-[#E4C78A] transition hover:border-[#D6B16A] hover:text-white"
+              >
+                {story.primaryDesk} →
               </Link>
             </div>
           </div>
@@ -396,6 +438,7 @@ function CausalFlow6D({
               storyId={story.id}
               title={story.title}
               summary={brief.storySummary}
+              categories={[story.primaryDesk as NewsCategory]}
               variant="dark"
               showLabel
             />
@@ -496,34 +539,50 @@ function CausalFlow6D({
                 ) : null}
               </div>
 
-              {/* Right Telemetry Callouts (3 Crisp Numbers) */}
-              <div className="grid grid-cols-3 gap-2.5 border-t border-[#22314C] pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                {brief.headlineMetrics.map((m, i) => (
-                  <div
-                    key={`${m.label}-${i}`}
-                    className="rounded-sm border border-[#253552] bg-[#0D1627] p-3"
-                  >
-                    <div className="truncate font-serif-display text-lg font-bold text-[#E4C78A] sm:text-2xl tnum">
-                      {m.value}
-                    </div>
-                    <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#8D9BB5]">
-                      {m.label}
-                    </div>
-                  </div>
-                ))}
+              {/* Right Media Frame + Telemetry Callouts */}
+              <div className="space-y-3 border-t border-[#22314C] pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                <figure className="overflow-hidden rounded-sm border border-[#253552] bg-[#0C1424]">
+                  <SmartImage
+                    src={story.heroImage}
+                    alt={story.title}
+                    className="aspect-[16/9] w-full"
+                    fallbackLabel={story.primaryDesk}
+                    fallbackAccent={story.deskColor}
+                  />
+                  <figcaption className="flex items-center justify-between gap-2 border-t border-[#22314C] px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] text-[#8D9BB5]">
+                    <span className="truncate">{story.sourceLabel}</span>
+                    <span className="shrink-0 text-[#E4C78A]">{story.primaryDesk}</span>
+                  </figcaption>
+                </figure>
 
-                {brief.entities.length > 0 ? (
-                  <div className="col-span-3 mt-1 flex flex-wrap gap-1.5">
-                    {brief.entities.slice(0, 6).map((ent) => (
-                      <span
-                        key={ent}
-                        className="rounded-full border border-[#2A3B58] bg-[#0D1627] px-2.5 py-0.5 text-[11px] text-[#C4CDE0]"
-                      >
-                        {ent}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {brief.headlineMetrics.map((m, i) => (
+                    <div
+                      key={`${m.label}-${i}`}
+                      className="rounded-sm border border-[#253552] bg-[#0D1627] p-3"
+                    >
+                      <div className="truncate font-serif-display text-lg font-bold text-[#E4C78A] sm:text-2xl tnum">
+                        {m.value}
+                      </div>
+                      <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#8D9BB5]">
+                        {m.label}
+                      </div>
+                    </div>
+                  ))}
+
+                  {brief.entities.length > 0 ? (
+                    <div className="col-span-3 mt-1 flex flex-wrap gap-1.5">
+                      {brief.entities.slice(0, 6).map((ent) => (
+                        <span
+                          key={ent}
+                          className="rounded-full border border-[#2A3B58] bg-[#0D1627] px-2.5 py-0.5 text-[11px] text-[#C4CDE0]"
+                        >
+                          {ent}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </section>
@@ -799,6 +858,8 @@ function PaperDossier6F({
   provenanceNotice,
   onSelectMode,
 }: Omit<StoryPostViewProps, "initialMode"> & { onSelectMode: (m: StoryViewMode) => void }) {
+  const deskSlug = categorySlug(story.primaryDesk as NewsCategory);
+  const deskHref = story.primaryDesk && story.primaryDesk !== "Top News" ? `/category/${deskSlug}` : "/categories";
   const showRiskSub = !isNearDuplicateCopy(brief.riskSummary, brief.whyItMatters);
   const showOpportunitySub =
     !isNearDuplicateCopy(brief.opportunitySummary, brief.whyItMatters) &&
@@ -807,6 +868,26 @@ function PaperDossier6F({
   return (
     <div data-story-layout="6f" className="min-h-screen bg-[#FAF7F2] text-[#142033]">
       <div className="mx-auto max-w-6xl px-5 pb-14 pt-6 sm:px-8">
+        {/* Breadcrumb & Section Navigation Bar */}
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#5B687C]"
+        >
+          <Link href="/" className="transition hover:text-[#142033]">
+            Home
+          </Link>
+          <span aria-hidden className="text-[#A89C87]">›</span>
+          <Link href="/categories" className="transition hover:text-[#142033]">
+            Categories
+          </Link>
+          <span aria-hidden className="text-[#A89C87]">›</span>
+          <Link href={deskHref} className="font-semibold text-[#8A621D] transition hover:text-[#142033]">
+            {story.primaryDesk}
+          </Link>
+          <span aria-hidden className="text-[#A89C87]">›</span>
+          <span className="truncate text-[#142033]">Insights Brief</span>
+        </nav>
+
         {/* Classic Broadsheet Masthead Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div>
@@ -819,13 +900,19 @@ function PaperDossier6F({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <ModeSwitcher mode="6f" onSelect={onSelectMode} variant="paper" />
             <Link
-              href="/"
+              href="/categories"
               className="rounded-sm border border-[#C9BEA8] bg-[#F2ECE1] px-3 py-1.5 text-[11px] font-semibold text-[#142033] transition hover:border-[#142033]"
             >
-              ← River
+              ← All Categories
+            </Link>
+            <Link
+              href={deskHref}
+              className="rounded-sm border border-[#C9BEA8] bg-[#F2ECE1] px-3 py-1.5 text-[11px] font-semibold text-[#6B4E1B] transition hover:border-[#142033] hover:text-[#142033]"
+            >
+              {story.primaryDesk} →
             </Link>
           </div>
         </div>
@@ -876,6 +963,7 @@ function PaperDossier6F({
                 storyId={story.id}
                 title={story.title}
                 summary={brief.storySummary}
+                categories={[story.primaryDesk as NewsCategory]}
                 variant="paper"
                 showLabel
               />
@@ -928,7 +1016,20 @@ function PaperDossier6F({
               <h2 className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#142033]">
                 01 · The Full Story
               </h2>
-              <p className="mt-3 font-serif-display text-[17px] leading-8 text-[#1C2A42]">
+              <figure className="mt-3 overflow-hidden rounded-sm border border-[#D8CEBC] bg-[#F2ECE1]">
+                <SmartImage
+                  src={story.heroImage}
+                  alt={story.title}
+                  className="aspect-[16/9] w-full"
+                  fallbackLabel={story.primaryDesk}
+                  fallbackAccent={story.deskColor}
+                />
+                <figcaption className="flex items-center justify-between gap-2 border-t border-[#D8CEBC] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B5B3E]">
+                  <span className="truncate">{story.sourceLabel}</span>
+                  <span className="shrink-0">{story.primaryDesk}</span>
+                </figcaption>
+              </figure>
+              <p className="mt-4 font-serif-display text-[17px] leading-8 text-[#1C2A42]">
                 {brief.storySummary}
               </p>
 
