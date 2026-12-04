@@ -5,10 +5,10 @@ import { JsonLd } from "@/components/JsonLd";
 import { PostedDate } from "@/components/PostedDate";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SmartImage } from "@/components/SmartImage";
-import { IdeaBlueprintActions, cleanMvpText } from "@/components/ideas/IdeaBlueprintActions";
+import { IdeaBlueprintActions } from "@/components/ideas/IdeaBlueprintActions";
 import { categoryColor, primaryCategory } from "@/lib/categories";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
-import { buildIdeaSlug, ideaPath } from "@/lib/ideaSlug";
+import { buildIdeaSlug, cleanMvpText, ideaPath } from "@/lib/ideaSlug";
 import { readIdeaById, readIdeas } from "@/lib/ideaStore";
 import { absUrl } from "@/lib/siteUrl";
 import { readArchiveStories, readStory } from "@/lib/storyArchive";
@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       primaryDesk,
       idea.format ?? "Startup Opportunity",
       "Business Opportunity Blueprint",
-      ...idea.topics,
+      ...(idea.topics ?? []),
     ],
     alternates: { canonical: canonicalPath },
     openGraph: {
@@ -103,8 +103,8 @@ export default async function IdeaDetailPage({ params }: Props) {
     ? SOURCES[originStory.source]?.label ?? originStory.source
     : "Primary Signal";
 
-  const ideaCategories = new Set(idea.categories);
-  const ideaTopics = new Set(idea.topics);
+  const ideaCategories = new Set(idea.categories ?? []);
+  const ideaTopics = new Set(idea.topics ?? []);
 
   const corroboratingStories = allStories
     .filter((s) => s.id !== idea.storyId)
@@ -142,7 +142,7 @@ export default async function IdeaDetailPage({ params }: Props) {
       mainEntityOfPage: { "@type": "WebPage", "@id": canonicalUrl },
       datePublished: new Date(idea.generatedAt).toISOString(),
       articleSection: primaryDesk,
-      keywords: [primaryDesk, idea.format ?? "Business Opportunity", ...idea.topics].join(", "),
+      keywords: [primaryDesk, idea.format ?? "Business Opportunity", ...(idea.topics ?? [])].join(", "),
       author: { "@type": "Organization", name: "Navigators Insights Idea Engine" },
       publisher: { "@type": "Organization", name: "Navigators Insights", url: absUrl("/") },
       ...(originHero ? { image: [absUrl(`/api/img?u=${encodeURIComponent(originHero)}`)] } : {}),
@@ -414,9 +414,9 @@ export default async function IdeaDetailPage({ params }: Props) {
                     "Launch a single-workflow diagnostic or automated tracker solving the acute bottleneck first, then expand into workflow automation."}
                 </p>
               </div>
-              {idea.topics.length > 0 ? (
+              {(idea.topics ?? []).length > 0 ? (
                 <div className="flex flex-wrap gap-1.5 border-t border-rule pt-4">
-                  {idea.topics.map((t) => (
+                  {(idea.topics ?? []).map((t) => (
                     <Link
                       key={t}
                       href={`/topics/${t.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}

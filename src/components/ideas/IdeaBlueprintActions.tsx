@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cleanMvpText } from "@/lib/ideaSlug";
 import type { GeneratedIdea } from "@/lib/types";
 
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -24,15 +25,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function cleanMvpText(approach?: string): string | null {
-  if (!approach) return null;
-  return approach
-    .replace(/^(?:mvp\s*:\s*|mvp\s+is\s+)/i, (m) => (m.toLowerCase().includes("is") ? "A " : ""))
-    .replace(/^A a\s+/i, "A ")
-    .replace(/^A an\s+/i, "An ");
-}
-
-export function buildIdeaSpecMarkdown(idea: GeneratedIdea, cleanMvp: string | null): string {
+function buildIdeaSpecMarkdown(idea: GeneratedIdea, cleanMvp: string | null): string {
   return [
     `# Venture & Opportunity Blueprint: ${idea.title}`,
     `Format: ${idea.format ?? "Micro-SaaS"} | Market Signal: ${idea.marketSignal}/100 | Novelty: ${idea.novelty}/100 | Buildability: ${idea.feasibility}/100`,
@@ -64,7 +57,7 @@ export function buildIdeaSpecMarkdown(idea: GeneratedIdea, cleanMvp: string | nu
   ].join("\n");
 }
 
-export function buildValidationMarkdown(idea: GeneratedIdea): string {
+function buildValidationMarkdown(idea: GeneratedIdea): string {
   const v = idea.validation;
   const lines = [
     `# 7-Day Validation & Smoke Test: ${idea.title}`,

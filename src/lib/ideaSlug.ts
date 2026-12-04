@@ -90,3 +90,12 @@ export function ideaPath(idea: {
   }
   return `/ideas/${encodeURIComponent(canonicalId)}`;
 }
+
+/** Pure helper stripping redundant "MVP:" prefixes for both server and client views. */
+export function cleanMvpText(approach?: string): string | null {
+  if (!approach) return null;
+  return approach
+    .replace(/^(?:mvp\s*:\s*|mvp\s+is\s+)/i, (m) => (m.toLowerCase().includes("is") ? "A " : ""))
+    .replace(/^A a\s+/i, "A ")
+    .replace(/^A an\s+/i, "An ");
+}
