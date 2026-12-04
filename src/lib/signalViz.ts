@@ -43,7 +43,8 @@ export const FAMILIES: FamilyMeta[] = [
       "techcrunch", "verge", "engadget", "ieee-spectrum", "thehackernews",
       "spacenews", "endpoints", "stat-news", "gen-biotech", "canary-media",
       "carbon-brief", "defiant", "openai-news", "cisa-kev", "krebs-security",
-      "bleepingcomputer", "arstechnica", "ftc-press",
+      "bleepingcomputer", "arstechnica", "ftc-press", "npr-politics",
+      "thehill", "politico", "bbc-world",
     ],
   },
   {

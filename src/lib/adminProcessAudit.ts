@@ -54,7 +54,7 @@ export interface PipelineStage {
 export interface WireCollectorInfo {
   id: string;
   label: string;
-  scope: "Global" | "Regional (11 Geos)" | "Archive";
+  scope: "Global" | "Regional (8 World Macro-Regions)" | "Archive";
   access: string;
   role: string;
 }
@@ -88,7 +88,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     cadence: "Every 30 min (Cloudflare Cron)",
     modules: ["ingest.ts", "feedParse.ts", "sourceCursors.ts", "rights.ts"],
     summary:
-      "Polls 33 configured Story Archive sources (primary AI labs, CISA KEV, FTC regulatory, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
+      "Polls 37 configured Story Archive sources (primary AI labs, CISA KEV, FTC regulatory, NPR/Politico/The Hill/BBC World politics & geopolitics, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
     rulesAndGates: [
       "Zero stored article bodies — only headline, canonical URL, timestamp, engagement score, and a publisher feed teaser capped at 280 chars.",
       "All per-URL conditional cursors flush in one single atomic KV write per run (eliminating KV PUT 429 races).",
@@ -113,17 +113,17 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
   },
   {
     step: "03",
-    title: "Multi-Provider AI Editorial Assessment (v4)",
+    title: "Multi-Provider AI Editorial Assessment (v5)",
     cadence: "30-min Cron + 4-Slot Rotation",
     modules: ["enrich.ts", "storyBrief.ts", "opsWatchdog.ts"],
     summary:
-      "Fetches readable article context ephemerally (never stored) and runs our cascading free LLM router to author an original 25-second founder briefing under strict HOUSE_VOICE anti-slop rules.",
+      "Fetches readable article context ephemerally (never stored) and runs our cascading free LLM router to author an evidence-backed founder dossier under strict HOUSE_VOICE anti-slop rules.",
     rulesAndGates: [
       "Failover chain: FreeLLMAPI pool → OpenRouter → Groq → Kilo Code → honest deterministic fallback (never disguised as AI).",
       "HTTP 429 cools only that model; HTTP 5xx trips the provider breaker; guard/TTS/embedding models are filtered out via NON_CHAT regex.",
-      "Outputs structured summary, 3–5 keyPoints, 90-day riskAngle, opportunityAngle, builderMove, impactScore (0–100), and verifiable whatToWatch milestones.",
+      "Outputs structured 4–6 sentence summary, What We Looked At evidence list, 4–5 keyPoints, Why It Could Succeed / Move the Needle thesis, 90-day riskAngle, opportunityAngle, builderMove, 3-step actionChecklist, and verifiable whatToWatch milestones.",
     ],
-    outputs: ["StoryEnrichment (v4)", "6D Causal Flow & 6F Paper Dossier", "ops-heartbeat.json"],
+    outputs: ["StoryEnrichment (v5)", "6D Causal Flow & 6F Paper Dossier", "ops-heartbeat.json"],
   },
   {
     step: "04",
@@ -141,17 +141,17 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
   },
   {
     step: "05",
-    title: "TrendPulse Wire (11 Geos), Themes, Perspectives & Art",
-    cadence: "Every 4h per Geo Edition + Slots 1–3",
+    title: "TrendPulse Wire (8 World Macro-Regions), Themes, Perspectives & Art",
+    cadence: "Every 4h per Macro-Region Edition + Slots 1–3",
     modules: ["trendPulseCollect.ts", "trendPulse.ts", "themeSynthesis.ts", "perspectivePipeline.ts", "storyImages.ts"],
     summary:
-      "Combines 8 keyless Wire collectors across Global + 10 countries (US, IN, GB, PK, AE, DE, NG, BR, CA, AU) with archive cross-links, cross-story themes, multilingual reactions, and sourced story artwork.",
+      "Combines 8 keyless Wire collectors across Global + 7 major world macro-regions (United States, Europe & UK, India & South Asia, East Asia & Pacific, Middle East & Gulf, Americas, Africa) with multi-country pooling, politics & policy coverage, archive cross-links, and convergence themes.",
     rulesAndGates: [
       "Multilingual TREND_BLOCKLIST filters adult/NSFW noise across EN, UR, AR, HI, JA, DE, PT, FR, ES before synthesis.",
       "Hallucination gate rejects synthesized trends unsupported by collector evidence; rank deltas and daysOn streaks come strictly from real history.",
       "Story art prioritizes publisher/Wikipedia/Openverse photography with honest attribution credits.",
     ],
-    outputs: ["11 TrendPulse Boards (/trends)", "90-Day Executive Action Brief", "themes.json & perspectives"],
+    outputs: ["8 World Macro-Region Boards (/trends)", "Deep Signal Analysis & 90-Day Playbook", "themes.json & perspectives"],
   },
   {
     step: "06",
@@ -187,23 +187,23 @@ export const TREND_WIRE_COLLECTORS: readonly WireCollectorInfo[] = [
   {
     id: "google",
     label: "Google Trends RSS",
-    scope: "Regional (11 Geos)",
-    access: "Keyless regional Google Trends daily RSS",
+    scope: "Regional (8 World Macro-Regions)",
+    access: "Keyless multi-country Google Trends daily RSS pooled per macro-region",
     role: "Breakout search spikes with approximate traffic volume.",
   },
   {
     id: "wikipedia",
     label: "Wikipedia Top Pageviews",
-    scope: "Regional (11 Geos)",
+    scope: "Regional (8 World Macro-Regions)",
     access: "Wikimedia REST API (per wikiLang)",
     role: "Mainstream curiosity surges filtered for service/list noise.",
   },
   {
     id: "gnews",
     label: "Google News RSS",
-    scope: "Regional (11 Geos)",
-    access: "Localized Google News RSS feeds",
-    role: "Regional breaking headlines across 10 country editions + Global.",
+    scope: "Regional (8 World Macro-Regions)",
+    access: "Localized multi-country Google News RSS feeds pooled per region",
+    role: "Regional breaking tech, politics & macro headlines across 7 macro-regions + Global.",
   },
   {
     id: "reddit",

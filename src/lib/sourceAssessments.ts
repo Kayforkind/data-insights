@@ -724,6 +724,86 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       failureMode: "Feed unavailable — gracefully skipped.",
     },
   },
+  {
+    id: "npr-politics",
+    coverage: ["Startups & Funding", "Artificial Intelligence", "Climate Tech"],
+    description:
+      "NPR Politics — primary US national politics, congressional legislation, executive orders, Supreme Court rulings, and macroeconomic policy reporting.",
+    reliability: {
+      type: "editorial",
+      bias: "Public-radio national newsroom; fact-checked institutional reporting centered on US federal governance and policy consequences.",
+      quality: "high",
+      notes:
+        "Surfaces high-impact legislative, tariff, and regulatory shifts with broad human reader and search-engine engagement.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (feeds.npr.org/1014/rss.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "thehill",
+    coverage: ["Startups & Funding", "Cybersecurity", "Artificial Intelligence"],
+    description:
+      "The Hill — rapid Washington policy, congressional committee action, White House briefings, defense/tech legislation, and regulatory updates.",
+    reliability: {
+      type: "editorial",
+      bias: "Capitol Hill beltway beat reporting; fast legislative tracking across both parties and federal agencies.",
+      quality: "high",
+      notes:
+        "High cadence on AI regulation, antitrust bills, federal budgets, and national-security tech policy.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (thehill.com/news/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "politico",
+    coverage: ["Startups & Funding", "Artificial Intelligence", "Cybersecurity"],
+    description:
+      "Politico — deep policy, elections, trade, antitrust, and institutional power reporting across Washington and global capitals.",
+    reliability: {
+      type: "editorial",
+      bias: "Policy-insider lens; prioritizes legislative negotiations, executive strategy, and industry-government friction.",
+      quality: "high",
+      notes:
+        "Consistently breaks regulatory, trade, and legislative developments before broader market repricing.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (rss.politico.com/politics-news.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "bbc-world",
+    coverage: ["Startups & Funding", "Climate Tech", "Cybersecurity"],
+    description:
+      "BBC News World — global geopolitical developments, international diplomacy, sovereign policy shifts, trade corridors, and macro shocks.",
+    reliability: {
+      type: "editorial",
+      bias: "International public broadcaster; broad non-US geographic footprint across Europe, Asia, MENA, Africa, and the Americas.",
+      quality: "high",
+      notes:
+        "Balances US-heavy tech feeds with authoritative global macro, diplomatic, and supply-chain reporting.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (feeds.bbci.co.uk/news/world/rss.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----

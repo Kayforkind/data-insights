@@ -1,8 +1,81 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { categoryColor } from "@/lib/categories";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import type { GeneratedIdea } from "@/lib/types";
 import { PostedDate } from "@/components/PostedDate";
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function buildIdeaSpecMarkdown(idea: GeneratedIdea, cleanMvp: string | null): string {
+  return [
+    `# Venture Build Spec: ${idea.title}`,
+    `Format: ${idea.format ?? "Micro-SaaS"} | Market Signal: ${idea.marketSignal}/100 | Novelty: ${idea.novelty}/100 | Buildability: ${idea.feasibility}/100`,
+    `Triggered by: ${idea.storyTitle}${idea.storyUrl ? ` (${idea.storyUrl})` : ""}`,
+    "",
+    "## Problem",
+    idea.problem,
+    "",
+    "## What We Looked At",
+    idea.whatWeLookedAt ?? idea.inspiration,
+    "",
+    "## Product Overview",
+    idea.description,
+    "",
+    "## Why It Can Succeed",
+    idea.whyItCanSucceed ?? idea.whyNow ?? "Clear near-term operational urgency.",
+    "",
+    "## Incumbent Landscape & Unmet Gap",
+    idea.incumbentGap ?? "Legacy suites are slow and over-bundled for this narrow wedge.",
+    "",
+    "## Target Paying Buyer (ICP)",
+    idea.audience ?? "Operations and engineering leads.",
+    "",
+    "## 2-Week MVP Wedge",
+    cleanMvp ?? "Ship a focused single-workflow diagnostic or automation MVP.",
+    "",
+    "## Why Now",
+    idea.whyNow ?? idea.inspiration,
+  ].join("\n");
+}
+
+function buildValidationMarkdown(idea: GeneratedIdea): string {
+  const v = idea.validation;
+  const lines = [
+    `# 7-Day Validation & Smoke Test: ${idea.title}`,
+    `Target Buyer: ${idea.audience ?? "Affected operators"}`,
+    "",
+    v ? `Hypothesis: ${v.hypothesis}` : `Hypothesis: Target buyers will test a focused solution for "${idea.title}".`,
+    v ? `First Experiment: ${v.firstExperiment}` : "First Experiment: Ship a 1-page interactive diagnostic demo and share directly with 15 ICP buyers.",
+    v ? `Prove / Kill Metric: ${v.successMetric}` : "Prove / Kill Metric: 10+ qualified sign-ups and 3+ paid pilot commitments in 7 days.",
+    v ? `Estimated Cost: ${v.costEstimate}` : "Estimated Cost: Weekend sprint · <$50.",
+  ];
+  if (v?.weekOne.length) {
+    lines.push("", "## Week-One Execution Steps", ...v.weekOne.map((s, i) => `${i + 1}. ${s}`));
+  }
+  return lines.join("\n");
+}
 
 function Meter({ label, value }: { label: string; value: number }) {
   return (
@@ -20,6 +93,7 @@ function Meter({ label, value }: { label: string; value: number }) {
 }
 
 export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
+  const [copiedKind, setCopiedKind] = useState<"spec" | "test" | null>(null);
   const primary = idea.categories[0];
   const color = primary ? categoryColor(primary) : "#758093";
   const isAiBrief = idea.model !== "deterministic";
@@ -30,6 +104,17 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
         .replace(/^A a\s+/i, "A ")
         .replace(/^A an\s+/i, "An ")
     : null;
+
+  async function handleCopy(kind: "spec" | "test") {
+    const text =
+      kind === "spec"
+        ? buildIdeaSpecMarkdown(idea, cleanMvp)
+        : buildValidationMarkdown(idea);
+    if (await copyText(text)) {
+      setCopiedKind(kind);
+      setTimeout(() => setCopiedKind((prev) => (prev === kind ? null : prev)), 2200);
+    }
+  }
 
   return (
     <article className="paper-card paper-card-hover flex h-full flex-col p-5">
@@ -100,6 +185,36 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
       {/* High-level description */}
       <p className="mt-3 flex-1 text-[13px] leading-6 text-ink-soft">{idea.description}</p>
 
+      {/* Evidence, Viability Thesis & Incumbent Gap */}
+      {idea.whatWeLookedAt || idea.whyItCanSucceed || idea.incumbentGap ? (
+        <div className="mt-3.5 space-y-2 rounded-sm border border-emerald-500/25 bg-emerald-500/[0.04] p-3 text-[12px] leading-5">
+          {idea.whatWeLookedAt ? (
+            <p className="text-ink-soft">
+              <span className="font-semibold uppercase tracking-[0.08em] text-gold">
+                What We Looked At:{" "}
+              </span>
+              {idea.whatWeLookedAt}
+            </p>
+          ) : null}
+          {idea.whyItCanSucceed ? (
+            <p className="text-ink">
+              <span className="font-semibold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-300">
+                Why It Can Succeed:{" "}
+              </span>
+              {idea.whyItCanSucceed}
+            </p>
+          ) : null}
+          {idea.incumbentGap ? (
+            <p className="text-muted">
+              <span className="font-semibold uppercase tracking-[0.08em] text-ink-soft">
+                Incumbent Landscape &amp; Gap:{" "}
+              </span>
+              {idea.incumbentGap}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Execution Snapshot — Buyer ICP, 2-Week MVP Wedge, Why Now */}
       <div className="mt-3.5 space-y-2 rounded-sm border border-rule bg-surface-2/50 p-3 text-[12px] leading-5">
         {idea.audience ? (
@@ -163,6 +278,28 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
           </div>
         </details>
       ) : null}
+
+      {/* 1-Click Founder Export Actions */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleCopy("spec")}
+          data-testid="copy-build-spec"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-gold/45 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold hover:text-navy-deep"
+        >
+          <span aria-hidden>{copiedKind === "spec" ? "✓" : "⧉"}</span>
+          <span>{copiedKind === "spec" ? "Copied Spec" : "Copy Build Spec"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleCopy("test")}
+          data-testid="copy-validation-test"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-rule bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-ink-soft transition hover:border-indigo hover:text-indigo"
+        >
+          <span aria-hidden>{copiedKind === "test" ? "✓" : "⚗"}</span>
+          <span>{copiedKind === "test" ? "Copied 7-Day Test" : "Copy 7-Day Test"}</span>
+        </button>
+      </div>
 
       {/* Footer */}
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-[10px] uppercase tracking-[0.12em] text-muted">

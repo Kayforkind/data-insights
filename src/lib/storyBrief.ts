@@ -29,6 +29,10 @@ export interface DistilledStoryBrief {
   publisherExcerpt: string | null;
   /** 2-5 concise, non-redundant factual points. */
   keyFacts: string[];
+  /** Explicit list of sources, figures, corroborations & signals examined. */
+  whatWeLookedAt: string[];
+  /** Dedicated thesis on why this shift could succeed, stall, or move the needle. */
+  whyItCouldSucceed: string;
   /** 3 crisp top-level telemetry callouts for 6D Node 01. */
   headlineMetrics: StoryMetricCallout[];
   /** Sharp 90-day strategic takeaway for founders/engineers. */
@@ -43,6 +47,8 @@ export interface DistilledStoryBrief {
   opportunityTag: "BUILD WEDGE" | "COST / SPEED" | "HARDEN STACK" | "EARLY SIGNAL";
   /** Concrete 1-line action builders/operators can take now. */
   builderMove: string;
+  /** Numbered 3-step tactical execution checklist for Node 03. */
+  actionChecklist: string[];
   /** 2-3 verifiable follow-up milestones or falsifiers. */
   watchSignals: string[];
   /** Named entities extracted by the engine (excluding placeholder "Industry participant"). */
@@ -155,17 +161,17 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
-    pattern: /\b(sec|ftc|doj|antitrust|regulat|export control|tariff|lawsuit|court|ban|legislation|eu ai act|gdpr|compliance|fda|fcc|senate|congress|policy|pricing|mfn)\b/i,
-    why: "Regulatory and enforcement shifts redraw distribution and compliance boundaries within 1–2 quarters, penalizing brittle business models while rewarding compliant-by-default tools.",
-    riskHeadline: "Compliance & Deal-Structure Exposure",
-    risk: "New rules, tariffs, or enforcement mandates can invalidate legacy pricing clauses, data transfers, or distribution agreements faster than enterprise legal reviews adapt.",
+    pattern: /\b(sec|ftc|doj|antitrust|regulat|export control|tariff|lawsuit|court|ban|legislation|eu ai act|gdpr|compliance|fda|fcc|senate|congress|policy|pricing|mfn|election|white house|executive order|parliament|sanctions?|ceasefire|geopolit|central bank|interest rate|diplomat|trade war|treaty)\b/i,
+    why: "Policy, geopolitical, and enforcement shifts redraw distribution, trade, and compliance boundaries within 1–2 quarters, penalizing brittle assumptions while rewarding compliant-by-default operators.",
+    riskHeadline: "Policy, Trade & Compliance Exposure",
+    risk: "New rules, tariffs, sanctions, or enforcement mandates can invalidate legacy pricing clauses, cross-border supply chains, or distribution agreements faster than legal and ops teams adapt.",
     opportunityHeadline: "Compliant-By-Default Product Wedge",
-    opportunity: "Every regulatory tightening creates urgent demand for transparent auditing, regionalized infrastructure, and compliant workflow automation buyers will pay a premium for.",
+    opportunity: "Every regulatory or macro policy shift creates urgent demand for transparent auditing, regionalized infrastructure, and compliant workflow automation buyers will pay a premium for.",
     opportunityTag: "BUILD WEDGE",
     move: "Check effective dates, jurisdictional thresholds, and contract or data-residency requirements that touch your customer base.",
     watch: [
-      "Published statutory text, agency enforcement timelines, and formal appeal filings",
-      "How major cloud and enterprise vendors update their standard terms or default controls",
+      "Published statutory text, executive timelines, agency guidance, and formal appeal filings",
+      "How major cloud, payments, and enterprise vendors update their standard terms or default controls",
     ],
   },
   {
@@ -251,8 +257,134 @@ const DESK_FALLBACK_WATCH: Partial<Record<NewsCategory, string>> = {
   "Startups & Products": "Pricing details, customer traction, or follow-on corroboration",
   "Business & Finance": "Official filings, earnings disclosures, or peer market reaction",
   "Web3 & Crypto": "On-chain usage metrics, security audits, or regulatory filings",
+  Politics: "Roll-call votes, agency rulemaking text, executive orders, or court injunctions",
+  International: "Official ministry communiques, trade-corridor shifts, or sovereign policy responses",
   Research: "Published paper artifacts, open benchmarks, or independent replication",
 };
+
+function storySubjectAnchor(story: ReportEvent, entities: readonly string[]): string {
+  const leadEntity = entities.find(
+    (e) => e.length >= 2 && e.length <= 42 && !/^(here|how|why|what|intelligence|new|breaking|report)$/i.test(e),
+  );
+  if (leadEntity) return leadEntity;
+  const cleaned = story.title
+    .replace(/\s*[?!.]+\s*$/u, "")
+    .replace(
+      /^(here'?s|how|why|what|when|where|who|is|are|was|were|does|do|did|can|could|will|would|should|breaking|exclusive|watch|opinion)\b[:\s]+/i,
+      "",
+    )
+    .replace(/^(the|a|an)\s+/i, "")
+    .trim();
+  const words = cleaned.split(/\s+/).slice(0, 6).join(" ").replace(/[,;:\u2014-]+$/, "");
+  return words.length >= 3 ? words : story.title.slice(0, 48).trim();
+}
+
+function buildWhatWeLookedAt(
+  story: ReportEvent,
+  sourceLabel: string,
+  primaryDesk: NewsCategory,
+  entities: readonly string[],
+  hasAI: boolean,
+): string[] {
+  const aiItems = story.enrichment?.whatWeLookedAt;
+  if (hasAI && Array.isArray(aiItems) && aiItems.length > 0) {
+    const cleaned = dedupeStrings(aiItems).slice(0, 4);
+    if (cleaned.length >= 2) return cleaned;
+  }
+
+  const out: string[] = [];
+  const basisNote =
+    story.contentBasis === "rss-excerpt"
+      ? "headline plus publisher feed excerpt"
+      : story.contentBasis === "api-metadata"
+        ? "structured API metadata and release fields"
+        : "headline and live source telemetry";
+  out.push(`Primary dispatch reviewed from ${sourceLabel} on the ${primaryDesk} desk (${basisNote}).`);
+
+  const combined = `${story.title} ${story.excerpt ?? ""} ${story.enrichment?.summary ?? ""}`;
+  const figures = combined.match(FIGURE_RE);
+  if (figures && figures.length > 0) {
+    const uniq = [...new Set(figures.map((f) => f.trim()))].slice(0, 4);
+    out.push(`Concrete numbers & identifiers extracted: ${uniq.join(", ")}.`);
+  }
+
+  if (story.alsoOn && story.alsoOn.length > 0) {
+    const outlets = story.alsoOn.map((id) => SOURCES[id]?.label ?? id);
+    out.push(
+      `Cross-source corroboration verified across ${1 + outlets.length} independent outlets (${sourceLabel}, ${outlets.join(", ")}).`,
+    );
+  } else if (story.socialPulse && story.socialPulse.reactions.length > 0) {
+    out.push(
+      `Practitioner discussion pulse inspected on ${story.socialPulse.platform} (${story.socialPulse.commentCount ?? story.socialPulse.reactions.length} reactions/comments).`,
+    );
+  } else if (story.score != null && story.score > 0) {
+    out.push(
+      `Live community velocity tracked at ▲ ${story.score.toLocaleString("en-US")} points on ${sourceLabel}.`,
+    );
+  }
+
+  if (entities.length > 0) {
+    out.push(`Key actors, platforms, or jurisdictions mapped: ${entities.slice(0, 5).join(", ")}.`);
+  } else if (story.topics.length > 0) {
+    out.push(`Signal taxonomy & adjacent domains mapped: ${story.topics.slice(0, 3).join(", ")}.`);
+  }
+
+  return dedupeStrings(out).slice(0, 4);
+}
+
+function buildWhyItCouldSucceed(
+  story: ReportEvent,
+  subject: string,
+  primaryDesk: NewsCategory,
+  whyItMatters: string,
+  opportunitySummary: string,
+  hasAI: boolean,
+): string {
+  const aiThesis = story.enrichment?.whyItCouldSucceedOrMatter?.trim();
+  if (hasAI && aiThesis && aiThesis.length >= 40) return aiThesis;
+
+  const outlets = 1 + (story.alsoOn?.length ?? 0);
+  const figure = extractPrimaryFigure(`${story.title} ${story.excerpt ?? ""} ${story.enrichment?.summary ?? ""}`);
+  const evidenceClause =
+    outlets > 1
+      ? `${outlets}-outlet corroboration`
+      : story.score != null && story.score >= 50
+        ? `strong community traction (▲ ${story.score.toLocaleString("en-US")})`
+        : figure
+          ? `concrete figures (${figure})`
+          : `primary ${primaryDesk} desk reporting`;
+
+  const lead = `Why ${subject} moves the needle: ${evidenceClause} signals real momentum rather than noise.`;
+  const body =
+    textOverlapRatio(whyItMatters, opportunitySummary) < 0.6
+      ? `${lead} ${whyItMatters} Execution upside hinges on whether teams capture the wedge quickly: ${opportunitySummary}`
+      : `${lead} ${whyItMatters}`;
+  return body.slice(0, 620);
+}
+
+function buildActionChecklist(
+  story: ReportEvent,
+  subject: string,
+  sourceLabel: string,
+  primaryDesk: NewsCategory,
+  builderMove: string,
+  watchSignals: readonly string[],
+  hasAI: boolean,
+): string[] {
+  const aiChecklist = story.enrichment?.actionChecklist;
+  if (hasAI && Array.isArray(aiChecklist) && aiChecklist.length >= 2) {
+    const cleaned = dedupeStrings(aiChecklist).slice(0, 3);
+    if (cleaned.length >= 2) return cleaned;
+  }
+
+  const firstWatch =
+    watchSignals[0] ?? `Confirm follow-up primary specs or official filings via ${sourceLabel} over the next 7 days.`;
+  return dedupeStrings([
+    builderMove,
+    `Audit exposure & opportunity around ${subject}: map which ${primaryDesk} workflows, dependencies, or customer budgets are affected over the next 90 days.`,
+    `Set a concrete verification trigger: ${firstWatch}`,
+  ]).slice(0, 3);
+}
 
 const FIGURE_RE =
   /(?:CVE-\d{4}-\d+|\$\d+(?:\.\d+)?\s?(?:[BMK]|billion|million|thousand)?|\b\d+(?:\.\d+)?%|\bv\d+\.\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\s?(?:B|M|K|GB|TB|ms|fps|GW|MW)\b)/gi;
@@ -418,13 +550,29 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
       ? dedupeStrings(e.keyPoints, storySummary).slice(0, 5)
       : extractConcreteSignals(story, sourceLabel, primaryDesk);
 
+  const entities = cleanEntities(story, hasAI);
+  const subject = storySubjectAnchor(story, entities);
+  const primaryFigure = extractPrimaryFigure(`${story.title} ${story.excerpt ?? ""}`);
+  const subjectWithFigure = primaryFigure && !subject.includes(primaryFigure)
+    ? `${subject} (${primaryFigure})`
+    : subject;
+
+  const anchorSentence = (prefix: string, body: string): string => {
+    const trimmed = body.trim();
+    if (!trimmed) return "";
+    if (trimmed.toLowerCase().includes(subject.toLowerCase())) return trimmed;
+    return `${prefix} ${subjectWithFigure}: ${trimmed}`;
+  };
+
   const whyItMatters =
-    e && e.significance.trim().length > 0 ? e.significance.trim() : arch.why;
+    e && e.significance.trim().length > 0
+      ? e.significance.trim()
+      : anchorSentence("Signal around", arch.why);
 
   const builderMove =
     e && e.builderMove && e.builderMove.trim().length > 0
       ? e.builderMove.trim()
-      : arch.move;
+      : anchorSentence("Action on", arch.move);
 
   const rawWatch =
     e && e.whatToWatch.length > 0 ? e.whatToWatch : arch.watch;
@@ -436,13 +584,17 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
   // Build non-duplicating 02A (Risk) vs 02B (Opportunity) branches:
   // Use dedicated AI fields when present; for v4 assessments without them,
   // place `significance` into the branch matching its tone/keywords and pair
-  // the opposite branch with the domain archetype so 02A and 02B stay distinct.
+  // the opposite branch with a story-anchored domain framework so 02A and 02B
+  // stay distinct and never repeat identical canned boilerplate across stories.
   const aiSig = e?.significance?.trim() || "";
   const sigSoundsRisk =
     sentiment === "negative" ||
     /\b(risk|vulnerab|breach|threat|lawsuit|fine|ban|outage|exposure|scrutin|restrict|cost|delay|decline|bankrupt)\b/i.test(
       aiSig,
     );
+
+  const tailoredRisk = anchorSentence("Exposure around", arch.risk);
+  const tailoredOpp = anchorSentence("Upside around", arch.opportunity);
 
   let riskSummary = e?.riskAngle?.trim() || "";
   let opportunitySummary = e?.opportunityAngle?.trim() || "";
@@ -451,25 +603,25 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     if (aiSig) {
       if (sigSoundsRisk) {
         riskSummary = aiSig;
-        opportunitySummary = arch.opportunity;
+        opportunitySummary = tailoredOpp;
       } else {
-        riskSummary = arch.risk;
+        riskSummary = tailoredRisk;
         opportunitySummary = aiSig;
       }
     } else {
-      riskSummary = arch.risk;
-      opportunitySummary = arch.opportunity;
+      riskSummary = tailoredRisk;
+      opportunitySummary = tailoredOpp;
     }
   } else {
-    if (!riskSummary) riskSummary = arch.risk;
-    if (!opportunitySummary) opportunitySummary = arch.opportunity;
+    if (!riskSummary) riskSummary = tailoredRisk;
+    if (!opportunitySummary) opportunitySummary = tailoredOpp;
   }
 
   // Final anti-duplication guard so 02A and 02B never echo each other.
   if (textOverlapRatio(riskSummary, opportunitySummary) >= 0.55) {
-    opportunitySummary = arch.opportunity;
+    opportunitySummary = tailoredOpp;
     if (textOverlapRatio(riskSummary, opportunitySummary) >= 0.55) {
-      riskSummary = arch.risk;
+      riskSummary = tailoredRisk;
     }
   }
 
@@ -481,12 +633,33 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
         ? "ELEVATED"
         : "WATCH";
 
+  const whatWeLookedAt = buildWhatWeLookedAt(story, sourceLabel, primaryDesk, entities, hasAI);
+  const whyItCouldSucceed = buildWhyItCouldSucceed(
+    story,
+    subjectWithFigure,
+    primaryDesk,
+    whyItMatters,
+    opportunitySummary,
+    hasAI,
+  );
+  const actionChecklist = buildActionChecklist(
+    story,
+    subjectWithFigure,
+    sourceLabel,
+    primaryDesk,
+    builderMove,
+    watchSignals,
+    hasAI,
+  );
+
   return {
     hasAI,
-    scanTimeLabel: "~25 sec read",
+    scanTimeLabel: hasAI ? "~45 sec dossier" : "~30 sec brief",
     storySummary,
     publisherExcerpt,
     keyFacts,
+    whatWeLookedAt,
+    whyItCouldSucceed,
     headlineMetrics: buildHeadlineMetrics(story, sourceLabel, impactScore, keyFacts, storySummary),
     whyItMatters,
     riskHeadline: arch.riskHeadline,
@@ -496,8 +669,9 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     opportunitySummary,
     opportunityTag: arch.opportunityTag,
     builderMove,
+    actionChecklist,
     watchSignals,
-    entities: cleanEntities(story, hasAI),
+    entities,
     impactScore,
     sentiment,
     confidence: e ? e.confidence : null,

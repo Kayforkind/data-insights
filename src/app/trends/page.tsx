@@ -133,12 +133,26 @@ export default async function TrendsPage({ searchParams }: Props) {
   const executivePlaybook = (board?.items ?? []).slice(0, 3).map((item) => {
     const linked = item.storyIds.map((id) => storyById.get(id)).find(Boolean);
     const brief = linked ? distillStoryBrief(linked) : null;
+    const mentionList = Object.entries(item.mentions ?? {})
+      .filter(([, count]) => typeof count === "number" && count > 0)
+      .map(([src, count]) => `${src}: ${Number(count).toLocaleString("en-US")}`);
+    const evidence =
+      item.evidenceNotes?.[0] ??
+      (mentionList.length > 0
+        ? `Signals examined: ${mentionList.join(" · ")}`
+        : `Board #${board?.boardNumber ?? 1} (${item.category} · ${item.momentum})`);
+    const analysis =
+      item.analysis ??
+      brief?.whyItCouldSucceed ??
+      item.summary;
     return {
       rank: item.rank,
       key: item.key,
       title: item.title,
       category: item.category,
       momentum: item.momentum,
+      analysis,
+      evidence,
       risk:
         brief?.riskSummary ??
         item.whyNow ??
@@ -262,9 +276,10 @@ export default async function TrendsPage({ searchParams }: Props) {
             </div>
             {geo && activeGeo !== "global" ? (
               <div className="flex items-baseline gap-2">
-                <dt className="text-[10px] uppercase tracking-[0.2em] text-gold">Edition scope</dt>
+                <dt className="text-[10px] uppercase tracking-[0.2em] text-gold">Macro-region scope</dt>
                 <dd className="text-[12.5px] text-ink-soft">
-                  {geo.flag} {geo.label} drives The Wire &amp; History · Board &amp; Momentum show global archive
+                  {geo.flag} {geo.label}
+                  {geo.regionSummary ? ` (${geo.regionSummary})` : ""} · drives The Wire &amp; History
                 </dd>
               </div>
             ) : null}
@@ -346,7 +361,19 @@ export default async function TrendsPage({ searchParams }: Props) {
                           {item.title}
                         </Link>
                       </h3>
-                      <p className="mt-2.5 text-[12px] leading-5 text-ink-soft">
+                      <p className="mt-2 text-[12px] leading-5 text-ink-soft">
+                        <strong className="uppercase tracking-[0.08em] text-gold">
+                          Analysis:{" "}
+                        </strong>
+                        {item.analysis}
+                      </p>
+                      <p className="mt-1.5 text-[11px] leading-4 text-muted">
+                        <strong className="uppercase tracking-[0.08em] text-ink-soft">
+                          What We Looked At:{" "}
+                        </strong>
+                        {item.evidence}
+                      </p>
+                      <p className="mt-2 text-[12px] leading-5 text-ink-soft">
                         <strong className="uppercase tracking-[0.08em] text-amber-600 dark:text-amber-300">
                           Risk:{" "}
                         </strong>

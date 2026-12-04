@@ -45,6 +45,89 @@ export interface StoryPostViewProps {
   provenanceNotice: string;
 }
 
+function buildCopyableBriefMarkdown(story: StoryViewStory, brief: DistilledStoryBrief): string {
+  const lines: string[] = [
+    `# ${story.title}`,
+    `Desk: ${story.primaryDesk} | Source: ${story.sourceLabel}${brief.impactScore != null ? ` | Impact: ${brief.impactScore}/100` : ""}`,
+    `Link: ${story.url}`,
+    "",
+    "## Summary",
+    brief.storySummary,
+    "",
+    "## What We Looked At (Evidence & Signals Examined)",
+    ...brief.whatWeLookedAt.map((item) => `- ${item}`),
+    "",
+    "## Why This Moves the Needle / Viability",
+    brief.whyItCouldSucceed,
+    "",
+    `## 90-Day Risk (${brief.riskLevel})`,
+    brief.riskSummary,
+    "",
+    `## Builder Opportunity (${brief.opportunityTag})`,
+    brief.opportunitySummary,
+    "",
+    "## 3-Step Action Checklist",
+    ...brief.actionChecklist.map((step, i) => `${i + 1}. ${step}`),
+    "",
+    "## Signals to Watch Next",
+    ...brief.watchSignals.map((w) => `- ${w}`),
+  ];
+  return lines.join("\n");
+}
+
+function CopyBriefButton({
+  story,
+  brief,
+  variant,
+}: {
+  story: StoryViewStory;
+  brief: DistilledStoryBrief;
+  variant: "dark" | "paper";
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    const payload = buildCopyableBriefMarkdown(story, brief);
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      // Fallback for non-HTTPS/restricted clipboard environments
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = payload;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2200);
+      } catch {
+        // Ignore clipboard failure
+      }
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      data-testid="copy-story-brief"
+      className={
+        variant === "dark"
+          ? "inline-flex items-center gap-1.5 rounded-sm border border-[#D6B16A]/60 bg-[#D6B16A]/15 px-3 py-1.5 text-[11.5px] font-semibold text-[#E4C78A] transition hover:bg-[#D6B16A] hover:text-[#0B1220]"
+          : "inline-flex items-center gap-1.5 rounded-sm border border-[#142033]/30 bg-[#142033] px-3 py-1.5 text-[11.5px] font-semibold text-[#FAF7F2] transition hover:bg-[#253352]"
+      }
+    >
+      <span aria-hidden>{copied ? "✓" : "⧉"}</span>
+      <span>{copied ? "Copied Full Brief" : "Copy Full Brief & Action Plan"}</span>
+    </button>
+  );
+}
+
 function ModeSwitcher({
   mode,
   onSelect,
@@ -346,7 +429,7 @@ function CausalFlow6D({
 
                 {brief.keyFacts.length > 0 ? (
                   <ul className="mt-4 space-y-2 border-t border-[#22314C] pt-4">
-                    {brief.keyFacts.slice(0, 4).map((fact, idx) => (
+                    {brief.keyFacts.slice(0, 5).map((fact, idx) => (
                       <li key={idx} className="flex gap-2.5 text-[13.5px] leading-6 text-[#CED5E3]">
                         <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-[#E4C78A] tnum">
                           {String(idx + 1).padStart(2, "0")}
@@ -355,6 +438,33 @@ function CausalFlow6D({
                       </li>
                     ))}
                   </ul>
+                ) : null}
+
+                {brief.whatWeLookedAt.length > 0 ? (
+                  <div className="mt-4 rounded-sm border border-[#253552] bg-[#0C1424]/85 p-3.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E4C78A]">
+                      What We Looked At (Evidence &amp; Signals Examined)
+                    </div>
+                    <ul className="mt-2 space-y-1.5">
+                      {brief.whatWeLookedAt.map((item, idx) => (
+                        <li key={idx} className="flex gap-2 text-[12.5px] leading-5 text-[#BFC9DC]">
+                          <span aria-hidden className="text-[#D6B16A]">•</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {brief.whyItCouldSucceed ? (
+                  <div className="mt-3.5 rounded-sm border-l-2 border-emerald-400/70 bg-emerald-950/20 px-3.5 py-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+                      Why This Moves the Needle / Viability
+                    </div>
+                    <p className="mt-1.5 text-[13.5px] leading-6 text-[#DCE4F0]">
+                      {brief.whyItCouldSucceed}
+                    </p>
+                  </div>
                 ) : null}
 
                 {brief.publisherExcerpt ? (
@@ -566,13 +676,28 @@ function CausalFlow6D({
 
             <div className="mt-4 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
               <div className="rounded-sm border-l-4 border-[#E4C78A] bg-[#0C1526]/85 p-4">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E4C78A]">
-                  Builder Action — Do This Next
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E4C78A]">
+                    Builder Action — 3-Step Execution Plan
+                  </div>
+                  <CopyBriefButton story={story} brief={brief} variant="dark" />
                 </div>
-                <p className="mt-2 text-[14.5px] font-medium leading-6 text-white">
+                <p className="mt-2.5 text-[14.5px] font-medium leading-6 text-white">
                   {brief.builderMove}
                 </p>
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-[12px]">
+                {brief.actionChecklist.length > 0 ? (
+                  <ol className="mt-3 space-y-2 border-t border-[#22314C] pt-3">
+                    {brief.actionChecklist.map((step, idx) => (
+                      <li key={idx} className="flex gap-2.5 text-[13px] leading-5 text-[#D2DAE8]">
+                        <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D6B16A]/50 bg-[#D6B16A]/10 font-mono text-[10.5px] font-semibold text-[#E4C78A]">
+                          {idx + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+                <div className="mt-3.5 flex flex-wrap items-center gap-3 text-[12px]">
                   <a
                     href={story.url}
                     target="_blank"
@@ -774,6 +899,33 @@ function PaperDossier6F({
                 {brief.storySummary}
               </p>
 
+              {brief.whatWeLookedAt.length > 0 ? (
+                <div className="mt-4 rounded-sm border border-[#D8CEBC] bg-[#F3EDE1] p-4">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B5B3E]">
+                    What We Looked At (Evidence &amp; Signals Examined)
+                  </div>
+                  <ul className="mt-2 space-y-1.5">
+                    {brief.whatWeLookedAt.map((item, idx) => (
+                      <li key={idx} className="flex gap-2 text-[13px] leading-5 text-[#223350]">
+                        <span aria-hidden className="font-bold text-[#9C7129]">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {brief.whyItCouldSucceed ? (
+                <div className="mt-4 border-l-4 border-[#142033] bg-[#F5F0E6] px-4 py-3">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#142033]">
+                    Why This Moves the Needle / Viability
+                  </div>
+                  <p className="mt-1.5 text-[13.5px] leading-6 text-[#1E2E47]">
+                    {brief.whyItCouldSucceed}
+                  </p>
+                </div>
+              ) : null}
+
               {brief.publisherExcerpt ? (
                 <blockquote className="mt-5 border-y border-[#DFD6C7] py-4 pl-2">
                   <p className="font-serif-display text-[16px] italic leading-7 text-[#223350]">
@@ -872,14 +1024,30 @@ function PaperDossier6F({
                 04 · Builder Action &amp; Signals to Watch
               </h2>
               <div className="mt-3 rounded-md border border-[#B88B3D]/70 bg-[#E6CFA0]/55 p-5 text-[#142033] shadow-sm sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#B88B3D]/35 pb-3">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#5D461E]">
+                    3-Step Action Checklist &amp; Brief Export
+                  </span>
+                  <CopyBriefButton story={story} brief={brief} variant="paper" />
+                </div>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div>
                     <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#5D461E]">
-                      Immediate Action
+                      Immediate Action Plan
                     </div>
                     <p className="mt-2 text-[13.5px] font-medium leading-6 text-[#142033]">
                       ✓ {brief.builderMove}
                     </p>
+                    {brief.actionChecklist.length > 0 ? (
+                      <ol className="mt-3 space-y-1.5 border-t border-[#B88B3D]/30 pt-2.5">
+                        {brief.actionChecklist.map((step, idx) => (
+                          <li key={idx} className="flex gap-2 text-[12.5px] leading-5 text-[#1E2E47]">
+                            <span className="tnum shrink-0 font-bold text-[#6B4E1B]">{idx + 1}.</span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
                   </div>
                   <div className="border-t border-[#B88B3D]/35 pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
                     <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#5D461E]">

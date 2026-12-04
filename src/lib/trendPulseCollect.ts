@@ -156,11 +156,6 @@ export function mergeCandidates(rows: (TrendCandidate | null)[]): TrendCandidate
 // Network collectors — never throw; failures return []
 // ---------------------------------------------------------------------------
 
-const FETCH_OPTS = {
-  headers: { "User-Agent": "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; trends research)" },
-  signal: AbortSignal.timeout(12_000),
-} as const;
-
 import https from "node:https";
 import http from "node:http";
 import { URL as NodeURL } from "node:url";
@@ -274,9 +269,7 @@ export function parseGoogleTrendsRss(xml: string): { title: string; traffic?: nu
   return out;
 }
 
-/** Google Trends daily trends for one geo (RSS primary, legacy JSON fallback). */
-export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate[]> {
-  const geoParam = geo.googleGeo || "US";
+async function collectGoogleTrendsForCode(geoParam: string): Promise<TrendCandidate[]> {
   try {
     const rss = await rawGet(
       `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geoParam)}`,
@@ -287,7 +280,7 @@ export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate
         return parsed
           .map((p) => mk(p.title, p.traffic ?? 1, "google"))
           .filter((c): c is TrendCandidate => c != null)
-          .slice(0, 40);
+          .slice(0, 30);
       }
     }
   } catch {
@@ -322,11 +315,23 @@ export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate
         }
       }
     }
-    return out.slice(0, 40);
+    return out.slice(0, 30);
   } catch (err) {
     lastCollectorErrors.set("google", err instanceof Error ? err.message : String(err));
     return [];
   }
+}
+
+/** Google Trends daily trends for one macro-region (pools primary + extraGoogleGeos in parallel). */
+export async function collectGoogleTrends(geo: TrendGeo): Promise<TrendCandidate[]> {
+  const primary = geo.googleGeo || "US";
+  const codes = [...new Set([primary, ...(geo.extraGoogleGeos ?? [])].filter(Boolean))];
+  const batches = await Promise.all(
+    codes.map((code) => cachedCollect(`gtrends-code-${code}`, () => collectGoogleTrendsForCode(code))),
+  );
+  return mergeCandidates(batches.flat())
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 50);
 }
 
 /** Wikipedia most-viewed pages (last full UTC day) in the edition's language. */
@@ -486,13 +491,13 @@ export function parseGoogleNewsRss(xml: string): string[] {
   return out;
 }
 
-/**
- * Google News RSS for one edition — what that country's press is playing.
- * Keyless XML; titles + links only (rights model: never article text).
- */
-export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]> {
+async function collectGoogleNewsFeed(feed: {
+  hl: string;
+  gl: string;
+  ceid: string;
+}): Promise<TrendCandidate[]> {
   try {
-    const url = `https://news.google.com/rss?hl=${encodeURIComponent(geo.newsHl)}&gl=${encodeURIComponent(geo.newsGl)}&ceid=${encodeURIComponent(geo.newsCeid)}`;
+    const url = `https://news.google.com/rss?hl=${encodeURIComponent(feed.hl)}&gl=${encodeURIComponent(feed.gl)}&ceid=${encodeURIComponent(feed.ceid)}`;
     const res = await rawGet(url);
     if (res.status !== 200) {
       lastCollectorErrors.set("gnews", `HTTP ${res.status}`);
@@ -507,7 +512,7 @@ export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]
       seen.add(key);
       const c = mk(t, 1, "gnews");
       if (c) out.push(c);
-      if (out.length >= 30) break;
+      if (out.length >= 25) break;
     }
     if (out.length === 0) lastCollectorErrors.set("gnews", "200 OK but 0 rows parsed");
     return out;
@@ -515,6 +520,31 @@ export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]
     lastCollectorErrors.set("gnews", err instanceof Error ? err.message : String(err));
     return [];
   }
+}
+
+/**
+ * Google News RSS for one macro-region — pools primary + extra regional feeds
+ * in parallel so regional headlines reflect the whole bloc.
+ * Keyless XML; titles + links only (rights model: never article text).
+ */
+export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]> {
+  const feeds = [
+    { hl: geo.newsHl, gl: geo.newsGl, ceid: geo.newsCeid },
+    ...(geo.extraNewsFeeds ?? []),
+  ];
+  const seenKeys = new Set<string>();
+  const uniqueFeeds = feeds.filter((f) => {
+    const k = `${f.hl}|${f.gl}|${f.ceid}`;
+    if (seenKeys.has(k)) return false;
+    seenKeys.add(k);
+    return true;
+  });
+  const batches = await Promise.all(
+    uniqueFeeds.map((f) =>
+      cachedCollect(`gnews-feed-${f.gl}-${f.hl}`, () => collectGoogleNewsFeed(f)),
+    ),
+  );
+  return mergeCandidates(batches.flat()).slice(0, 45);
 }
 
 /**
@@ -554,8 +584,9 @@ export const NEWSNOW_GLOBAL_IDS = ["producthunt", "github", "steam"] as const;
 export function parseNewsnowItem(
   row: Record<string, unknown>,
   rank: number,
-  source: string,
+  _source: string,
 ): { title: string; weight: number; url?: string; hint?: string } | null {
+  void _source;
   const title = typeof row.title === "string" ? row.title.trim() : "";
   if (!title) return null;
   const url = typeof row.url === "string" && row.url.startsWith("http") ? row.url : undefined;

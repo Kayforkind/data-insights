@@ -22,17 +22,17 @@ const STEPS = [
   {
     n: "01",
     title: "Signal in",
-    body: "The autonomous loop pulls 15+ live feeds and archives every story — nothing is dropped.",
+    body: "The autonomous loop pulls 37 live tech, politics & global feeds into a permanent zero-roll-off vault.",
   },
   {
     n: "02",
-    title: "Assessment",
-    body: "The engine scores impact, sentiment, and what to watch next from the publisher's teaser — the article body is never stored. Each story says which text it was read from.",
+    title: "Evidence & Assessment",
+    body: "The engine evaluates concrete figures, corroboration, impact, and 90-day risk/opportunity wedges without storing publisher bodies.",
   },
   {
     n: "03",
-    title: "Idea out",
-    body: "Each assessment is distilled into problem-first ideas that trace back to a concrete story detail.",
+    title: "Venture Dossier Out",
+    body: "Commercializable stories are distilled into problem-first blueprints with What We Looked At, Why It Can Succeed, Incumbent Gaps, and 1-click build specs.",
   },
 ];
 

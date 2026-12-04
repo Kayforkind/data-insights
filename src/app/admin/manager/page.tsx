@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { isAdminSession } from "@/lib/adminAuth";
 import { AdminGate } from "@/components/admin/AdminGate";
+import { DailyDigestPanel } from "@/components/admin/DailyDigestPanel";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { buildDailyDigest } from "@/lib/dailyDigest";
 import { EDGE_TRAFFIC_BASELINE, summarizeSiteAnalytics } from "@/lib/siteAnalytics";
 import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
@@ -169,6 +171,12 @@ export default async function AdminManagerPage() {
   const topConviction = topIdeas[0] ? ideaConvictionScore(topIdeas[0]) : 0;
   const totalLaunchVotes = launches.reduce((sum, l) => sum + (l.votes || 0), 0);
   const globalTrends = (globalBoard?.items ?? []).slice(0, 5);
+  const dailyDigest = buildDailyDigest({
+    stories: allStories,
+    ideas: rankedIdeas,
+    globalBoard,
+    now,
+  });
 
   const maxEdgeInsightsViews = EDGE_TRAFFIC_BASELINE.insightsRooms[0]?.views7d ?? 1;
   const maxEdgeMainViews = EDGE_TRAFFIC_BASELINE.mainSite7d[0]?.views7d ?? 1;
@@ -204,7 +212,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs font-medium text-gold transition hover:bg-gold/20"
             >
-              Process Flow &amp; 33 Sources
+              Process Flow &amp; 37 Sources
             </Link>
             <Link
               href="/admin/trends"
@@ -701,6 +709,9 @@ export default async function AdminManagerPage() {
           </div>
         </section>
 
+        {/* Section 2B: Daily Executive Digest & Founder Distribution Pack */}
+        <DailyDigestPanel digest={dailyDigest} />
+
         {/* Section 3: Audience Leads & Desk Preferences + Founder Launches & Contact Inbox */}
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="paper-card p-6">
@@ -832,7 +843,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="text-xs text-gold underline decoration-gold/40"
             >
-              Inspect all 33 sources →
+              Inspect all 37 sources →
             </Link>
           </div>
           <div className="mt-4 overflow-x-auto rounded-md border border-rule bg-surface">
@@ -897,7 +908,7 @@ export default async function AdminManagerPage() {
 
           {watchdog.alerts.length === 0 ? (
             <div className="mt-4 rounded-sm border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
-              0 active watchdog alerts — scheduler cron, 11 regional trend boards, and LLM providers
+              0 active watchdog alerts — scheduler cron, 8 World Macro-Region trend boards, and LLM providers
               are operating normally.
             </div>
           ) : (

@@ -31,6 +31,8 @@ interface VentureArchetype {
   format: string;
   buyerIcp: string;
   mvpWedge: string;
+  incumbentGap: string;
+  whySucceedThesis: string;
   firstExperiment: string;
   successMetric: string;
   weekOne: [string, string, string];
@@ -45,6 +47,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "CISOs, platform security leads, and DevSecOps teams at regulated SaaS & fintech firms",
     mvpWedge:
       "Ship a zero-config GitHub Action + TLS endpoint scanner that inventories RSA/ECC certificates, JWT signers, and legacy libraries, outputting a prioritized NIST ML-KEM/ML-DSA migration checklist.",
+    incumbentGap:
+      "Enterprise PKI suites (Venafi, DigiCert) target Fortune 500 procurement with 6-figure contracts and multi-month rollouts, leaving mid-market engineering teams with spreadsheets and blind spots.",
+    whySucceedThesis:
+      "Hard federal and cloud PQC migration deadlines turn cryptographic inventory from a nice-to-have into a budgeted audit requirement, and a free developer CLI creates organic bottom-up pull into paid CI compliance.",
     firstExperiment:
       "Publish a free CLI audit tool on GitHub + HN that scans public endpoints and repos for quantum-vulnerable primitives, with a waitlist for automated compliance reports.",
     successMetric: "25+ security engineers run the CLI audit and 10+ request the CI/compliance dashboard within 7 days",
@@ -62,6 +68,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "AppSec engineers, DevOps leads, and IT/OT security teams managing third-party dependencies or runtime plugins",
     mvpWedge:
       "Build an automated mitigation verifier that inspects runtime configs, MCP/package manifests, and firewall rules to prove active exploit paths are blocked before vendor patches land.",
+    incumbentGap:
+      "Legacy vulnerability scanners (Qualys, Tenable, Snyk) drown AppSec teams in thousands of theoretical CVE alerts without verifying whether an actively exploited path is actually mitigated in runtime configs.",
+    whySucceedThesis:
+      "CISA KEV deadlines and active in-the-wild exploitation create immediate same-week urgency; shipping a zero-noise proof-of-mitigation check commands fast security-budget sign-off.",
     firstExperiment:
       "Release a focused rule-pack checking the newly disclosed exploit pattern and invite 15 security leads to run a 2-minute dry-run check.",
     successMetric: "15+ verified rule-pack installs and 5+ teams asking for continuous CI/CD monitoring",
@@ -79,6 +89,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "VP Engineering, AI platform teams, and FinOps leads running production coding or workflow agents",
     mvpWedge:
       "Wrap agent API calls in a lightweight drop-in proxy that tracks per-task token burn, flags runaway loops, and scores output regressions against golden fixtures before merge.",
+    incumbentGap:
+      "Model providers (OpenAI, Anthropic) only expose coarse account-level billing totals, while generic APM platforms (Datadog) lack prompt-regression evals and autonomous loop circuit-breakers.",
+    whySucceedThesis:
+      "Autonomous agent usage multiplies token spend unpredictably per PR or ticket; a 1-line proxy that cuts runaway loop burn by 25–40% pays for a $199/mo subscription in week one.",
     firstExperiment:
       "Put up a 1-page interactive cost-audit calculator + open-source proxy middleware and share it in founder/engineering communities.",
     successMetric: "20+ engineering teams connect a test workflow and 8+ commit to a $99–$299/mo beta",
@@ -96,6 +110,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "Biotech business-development leads, clinical operations managers, and healthcare compliance teams",
     mvpWedge:
       "Aggregate ClinicalTrials.gov revisions, FDA docket updates, and payer contract changes into structured weekly risk alerts tailored to specific therapeutic pipelines.",
+    incumbentGap:
+      "Legacy pharma databases (Evaluate, Cortellis) charge $30k+/yr enterprise seats with slow analyst lag, while small biotech BD teams still poll FDA/ClinicalTrials pages manually.",
+    whySucceedThesis:
+      "High-value biotech licensing and trial decisions hinge on spotting protocol or regulatory shifts days earlier; a narrow vertical alert feed easily clears $199–$499/mo with sticky retention.",
     firstExperiment:
       "Send a curated 1-page competitive trial & payer-change dossier to 25 biotech BD leads and track paid pilot replies.",
     successMetric: "8+ positive replies and 3+ paid pilot commitments ($199/mo) inside 10 days",
@@ -113,6 +131,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "Crypto treasury operators, fintech compliance officers, and institutional custody teams",
     mvpWedge:
       "Monitor on-chain whale movements, cryptographic advisory triggers, and exchange liquidity depth to emit automated circuit-breaker alerts to Slack/PagerDuty before drawdowns compound.",
+    incumbentGap:
+      "Block explorers and generic analytics dashboards (Dune, Nansen) require manual SQL monitoring and miss off-chain regulatory or custody advisories that move institutional liquidity first.",
+    whySucceedThesis:
+      "Avoiding a single liquidity or protocol incident saves multiples of annual SaaS spend, making automated Slack/PagerDuty risk triggers an easy compliance and treasury expense.",
     firstExperiment:
       "Offer a free real-time Slack alert bot tracking dormant-wallet moves and protocol security advisories for 15 treasury managers.",
     successMetric: "12+ active Slack workspaces installed and 4+ teams willing to pay $149/mo for custom thresholds",
@@ -130,6 +152,10 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     buyerIcp: "Infrastructure developers, hardware ops leads, and energy/compute site-selection teams",
     mvpWedge:
       "Map regional grid interconnection queues, permitting freezes, and hardware lead-time bottlenecks into a searchable go/no-go site & supplier scorecard.",
+    incumbentGap:
+      "Regional ISO/utility queues and municipal permitting dockets live across fragmented PDFs and spreadsheets, forcing developers to pay consultants weeks of billable hours for basic site triage.",
+    whySucceedThesis:
+      "Multi-million-dollar compute, battery, and industrial capex decisions stall on permitting and grid bottlenecks; shaving even two weeks off site screening justifies immediate B2B SaaS pricing.",
     firstExperiment:
       "Publish a free interactive regional interconnection/lead-time sheet for one bottlenecked market and gate custom project exports.",
     successMetric: "20+ project developers download the scorecard and 5+ request custom region monitoring",
@@ -140,6 +166,27 @@ const ARCHETYPES: readonly VentureArchetype[] = [
     ],
     costEstimate: "4–5 days · <$50 hosting",
   },
+  {
+    pattern: /\b(tariff|sanction|senate|congress|white house|executive order|legislation|supreme court|parliament|antitrust|ftc|doj|eu ai act|compliance|export control|geopolit|trade war)\b/i,
+    productLabel: "Policy, Tariff & Regulatory Impact Radar",
+    format: "Compliance Intelligence SaaS",
+    buyerIcp: "Supply-chain ops directors, general counsel, and B2B SaaS compliance leads tracking fast-moving policy rules",
+    mvpWedge:
+      "Parse federal register updates, tariff schedules, and agency enforcement actions into SKU-level or contract-clause impact alerts with plain-English action checklists.",
+    incumbentGap:
+      "Enterprise legal research suites (LexisNexis, Bloomberg Government) are priced for D.C. law firms and output dense legal prose instead of operational SKU, vendor, or product-impact triggers.",
+    whySucceedThesis:
+      "Policy shocks directly hit gross margins and market access within 30–90 days; a lightweight operational monitor gives mid-market operators law-firm awareness at $149–$399/mo.",
+    firstExperiment:
+      "Publish a free live tariff/policy impact tracker for one high-exposure sector and gate custom vendor/SKU watchlists behind an early-access form.",
+    successMetric: "20+ ops/compliance leads subscribe to custom alerts and 5+ book paid pilot onboarding in 7 days",
+    weekOne: [
+      "Ingest primary federal/agency RSS and docket feeds for one high-friction regulatory change",
+      "Build a clean plain-English diff showing affected products, effective dates, and required filings",
+      "Send sample impact briefs to 20 ops/compliance directors and test $149/mo pilot conversion",
+    ],
+    costEstimate: "3–4 days · <$40 hosting",
+  },
 ];
 
 const DEFAULT_ARCHETYPE: VentureArchetype = {
@@ -149,6 +196,10 @@ const DEFAULT_ARCHETYPE: VentureArchetype = {
   buyerIcp: "Product operators, engineering managers, and SMB founders affected by this market shift",
   mvpWedge:
     "Build a single-purpose, self-serve workflow utility that automates the highest-friction manual step created by this shift, priced transparently at $29–$99/mo.",
+  incumbentGap:
+    "Broad enterprise platforms bundle dozens of slow modules with sales-gated onboarding, leaving agile teams to stitch together brittle spreadsheets and manual checks for emerging workflows.",
+  whySucceedThesis:
+    "Solving one sharp, newly urgent workflow with self-serve onboarding and transparent pricing lets a lean team win early adopters long before large incumbents prioritize the feature.",
   firstExperiment:
     "Launch a sharp one-page interactive demo solving the single core pain point and collect 15 targeted buyer sign-ups.",
   successMetric: "15+ qualified buyer sign-ups and 5+ customer discovery calls booked in 7 days",
@@ -218,24 +269,55 @@ export function isStubIdea(idea: GeneratedIdea): boolean {
 
 /**
  * Upgrade any deterministic or truncated idea record into a sharp, buildable
- * Venture Blueprint without mutating high-quality LLM-authored ideas.
+ * Venture Blueprint without mutating high-quality LLM-authored titles/descriptions.
+ * Also backfills `whatWeLookedAt`, `whyItCanSucceed`, and `incumbentGap` so older
+ * stored ideas immediately carry a full evidence & viability dossier.
  */
 export function upgradeIdeaQuality(idea: GeneratedIdea): GeneratedIdea {
-  if (!isStubIdea(idea)) {
-    const cleanTitle = trimAtWordBoundary(idea.title, 78);
-    const whyNow =
-      idea.whyNow?.trim() ||
-      `Triggered by live momentum around "${trimAtWordBoundary(idea.storyTitle, 72)}".`;
-    return cleanTitle === idea.title && whyNow === idea.whyNow
-      ? idea
-      : { ...idea, title: cleanTitle, whyNow };
-  }
-
   const arch = pickArchetype(
     `${idea.storyTitle} ${idea.problem} ${idea.description} ${idea.topics.join(" ")}`,
     idea.categories,
   );
   const focus = extractSubjectFocus(idea.storyTitle);
+
+  if (!isStubIdea(idea)) {
+    const cleanTitle = trimAtWordBoundary(idea.title, 78);
+    const whyNow =
+      idea.whyNow?.trim() ||
+      `Triggered by live momentum around "${trimAtWordBoundary(idea.storyTitle, 72)}".`;
+    const whatWeLookedAt =
+      idea.whatWeLookedAt?.trim() ||
+      trimAtWordBoundary(
+        `Examined primary signal "${idea.storyTitle}" (Market Signal ${idea.marketSignal}/100): ${idea.inspiration}`,
+        460,
+      );
+    const whyItCanSucceed =
+      idea.whyItCanSucceed?.trim() ||
+      trimAtWordBoundary(
+        `${arch.whySucceedThesis} Targeting ${idea.audience || arch.buyerIcp.toLowerCase()} around ${focus || idea.title} leverages clear urgency: ${whyNow}`,
+        600,
+      );
+    const incumbentGap = idea.incumbentGap?.trim() || arch.incumbentGap;
+
+    if (
+      cleanTitle === idea.title &&
+      whyNow === idea.whyNow &&
+      whatWeLookedAt === idea.whatWeLookedAt &&
+      whyItCanSucceed === idea.whyItCanSucceed &&
+      incumbentGap === idea.incumbentGap
+    ) {
+      return idea;
+    }
+    return {
+      ...idea,
+      title: cleanTitle,
+      whyNow,
+      whatWeLookedAt,
+      whyItCanSucceed,
+      incumbentGap,
+    };
+  }
+
   const title = focus
     ? trimAtWordBoundary(`${arch.productLabel} for ${focus}`, 72)
     : arch.productLabel;
@@ -285,6 +367,19 @@ export function upgradeIdeaQuality(idea: GeneratedIdea): GeneratedIdea {
     whyNow:
       idea.whyNow?.trim() ||
       `Immediate 90-day catalyst: "${trimAtWordBoundary(idea.storyTitle, 78)}" is forcing teams to evaluate tooling and risk controls now.`,
+    whatWeLookedAt:
+      idea.whatWeLookedAt?.trim() ||
+      trimAtWordBoundary(
+        `Examined signal "${idea.storyTitle}" (${idea.categories[0] ?? "Tech"} desk, signal ${idea.marketSignal}/100): ${cleanInspiration}`,
+        460,
+      ),
+    whyItCanSucceed:
+      idea.whyItCanSucceed?.trim() ||
+      trimAtWordBoundary(
+        `${arch.whySucceedThesis} Anchored on ${focus || idea.categories[0] || "this market shift"}, a focused ${arch.format.toLowerCase()} converts urgency into early paid pilots.`,
+        600,
+      ),
+    incumbentGap: idea.incumbentGap?.trim() || arch.incumbentGap,
     validation: {
       hypothesis: `At least 10 ${arch.buyerIcp.split(",")[0].toLowerCase()} will run a self-serve diagnostic for this shift within 7 days.`,
       firstExperiment: existingExpOk
@@ -338,6 +433,15 @@ export function buildDeterministicVentureIdea(story: ReportEvent): GeneratedIdea
       `${desk} inflection: ${story.title} creates an immediate 90-day adoption and compliance window.`,
       240,
     ),
+    whatWeLookedAt: trimAtWordBoundary(
+      brief.whatWeLookedAt.slice(0, 2).join(" ") || `Reviewed ${story.title} (${desk} desk).`,
+      460,
+    ),
+    whyItCanSucceed: trimAtWordBoundary(
+      `${arch.whySucceedThesis} ${brief.whyItCouldSucceed}`,
+      600,
+    ),
+    incumbentGap: arch.incumbentGap,
     validation: {
       hypothesis: `At least 10 ${arch.buyerIcp.split(",")[0].toLowerCase()} will test a focused diagnostic around this shift within 7 days.`,
       firstExperiment: arch.firstExperiment,
@@ -366,7 +470,15 @@ export function ideaConvictionScore(idea: GeneratedIdea, now = Date.now()): numb
   const isLlm =
     idea.model !== "deterministic" && !/^productize\s*:/i.test(idea.title);
   const llmBonus = isLlm ? 15 : 0;
+  const depthBonus =
+    (idea.whyItCanSucceed?.trim().length ?? 0) >= 40 &&
+    (idea.incumbentGap?.trim().length ?? 0) >= 30
+      ? 3
+      : 0;
   const ageMs = Math.max(0, now - (idea.generatedAt || 0));
   const freshnessBonus = 5 * Math.max(0, 1 - ageMs / (7 * 86_400_000));
-  return Math.max(1, Math.min(99, Math.round(base + llmBonus + freshnessBonus)));
+  return Math.max(
+    1,
+    Math.min(99, Math.round(base + llmBonus + depthBonus + freshnessBonus)),
+  );
 }

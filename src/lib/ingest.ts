@@ -637,6 +637,11 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "arstechnica", fn: () => fetchRss("https://feeds.arstechnica.com/arstechnica/index", "arstechnica", ["tech", "policy"], 12, cursors) },
     { id: "mit-tech-review", fn: () => fetchRss("https://www.technologyreview.com/feed/", "mit-tech-review", ["research", "ai"], 10, cursors) },
     { id: "ftc-press", fn: () => fetchRss("https://www.ftc.gov/feeds/press-release.xml", "ftc-press", ["regulation", "policy"], 10, cursors) },
+    // P3: Politics, Legislation & World Affairs (broadens human & crawler reach)
+    { id: "npr-politics", fn: () => fetchRss("https://feeds.npr.org/1014/rss.xml", "npr-politics", ["politics", "policy", "us"], 12, cursors) },
+    { id: "thehill", fn: () => fetchRss("https://thehill.com/news/feed/", "thehill", ["politics", "congress", "policy"], 12, cursors) },
+    { id: "politico", fn: () => fetchRss("https://rss.politico.com/politics-news.xml", "politico", ["politics", "policy", "government"], 12, cursors) },
+    { id: "bbc-world", fn: () => fetchRss("https://feeds.bbci.co.uk/news/world/rss.xml", "bbc-world", ["international", "geopolitics", "world"], 12, cursors) },
   ];
 }
 

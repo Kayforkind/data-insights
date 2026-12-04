@@ -23,7 +23,7 @@ const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) data-insights-scout/1.0";
 
 /** Bump when the assessment prompt/schema materially changes. */
-export const ASSESSMENT_VERSION = 4;
+export const ASSESSMENT_VERSION = 5;
 
 /**
  * Which capability of the provider chain wrote an assessment.
@@ -57,10 +57,10 @@ export const HOUSE_VOICE = [
 ].join(" ");
 
 const SYSTEM_PROMPT = [
-  "You are a veteran beat reporter and technical strategy editor writing a crisp 25-second brief for busy founders and engineers — precise, skeptical, concrete, zero fluff.",
+  "You are a veteran beat reporter, policy analyst, and technical strategy editor writing a deep, evidence-backed founder dossier — concrete, skeptical, transparent about what evidence was examined, zero fluff.",
   HOUSE_VOICE,
-  "Given a headline, optional publisher feed teaser, and article text, respond with ONLY compact JSON (no markdown fences):",
-  '{"summary": "2-4 crisp sentences giving the complete factual story (who did what, concrete numbers, specs, funding, or versions, and immediate context)", "keyPoints": ["3-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "2 sharp sentences on why this matters over the next 90 days - name who specifically is affected and what build/buy/defend decision shifts", "riskAngle": "1 crisp sentence naming the concrete 90-day operational, security, dependency, or competitive risk", "opportunityAngle": "1 crisp sentence naming the concrete product wedge, cost/speed gain, or architecture opportunity for builders", "builderMove": "1 concrete, practical action a technical founder or engineering lead should consider right now (what to test, benchmark, patch, audit, or build)", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2 specific verifiable follow-up milestones, releases, benchmarks, or filings to monitor"]}',
+  "Given the current UTC date, a headline, optional publisher feed teaser, cross-source corroboration, and article text, respond with ONLY compact JSON (no markdown fences):",
+  '{"summary": "4-6 substantive sentences giving the full factual story: who did what, concrete figures, specs, policy mechanics, funding or timelines, and immediate context", "whatWeLookedAt": ["3-4 specific evidence items examined to reach this assessment — e.g. named primary filing/release/repo, concrete metrics/figures, cross-outlet corroboration, or practitioner/market reaction"], "keyPoints": ["4-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "3-4 sharp sentences on why this matters over the next 90 days - name who specifically wins/loses and what build/buy/policy/defend decision shifts", "whyItCouldSucceedOrMatter": "2-3 direct sentences assessing viability and execution reality: why this initiative, product, or policy shift could succeed and move the needle — and the single biggest friction point that could stall it", "riskAngle": "1-2 crisp sentences naming the concrete 90-day operational, security, regulatory, dependency, or competitive risk", "opportunityAngle": "1-2 crisp sentences naming the concrete product wedge, cost/speed gain, or market opportunity for builders and operators", "builderMove": "1 concrete, practical headline action a technical founder or operator should take right now", "actionChecklist": ["Step 1: immediate verification or audit to run today", "Step 2: concrete benchmark, customer check, or spike to run this week", "Step 3: 30-day build, defense, or positioning move"], "entities": ["companies, people, agencies, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2-3 specific verifiable follow-up milestones, releases, votes, benchmarks, or filings to monitor"]}',
   "Never reproduce long verbatim passages from the article — synthesize in your own words.",
   "When cross-source corroboration is provided, synthesize the combined factual picture across outlets without inventing unstated details.",
 ].join(" ");
@@ -690,6 +690,15 @@ export function qualityGateReason(a: Partial<StoryEnrichment>): string | null {
   if (a.opportunityAngle != null && typeof a.opportunityAngle !== "string") {
     return "opportunityAngle not a string";
   }
+  if (a.whyItCouldSucceedOrMatter != null && typeof a.whyItCouldSucceedOrMatter !== "string") {
+    return "whyItCouldSucceedOrMatter not a string";
+  }
+  if (a.whatWeLookedAt != null && !Array.isArray(a.whatWeLookedAt)) {
+    return "whatWeLookedAt not an array";
+  }
+  if (a.actionChecklist != null && !Array.isArray(a.actionChecklist)) {
+    return "actionChecklist not an array";
+  }
   if (isBoilerplateAssessment(a)) {
     return "boilerplate or unavailable-text meta-refusal";
   }
@@ -1068,7 +1077,9 @@ async function callLLM(
   budgetMs?: number,
   corroboration?: string,
 ): Promise<{ analysis: Partial<StoryEnrichment>; model: string } | null> {
+  const todayUtc = new Date().toISOString().slice(0, 10);
   const userPrompt = [
+    `Current UTC date: ${todayUtc}`,
     `Headline: ${title}`,
     `Source: ${sourceLabel}`,
     excerpt ? `Publisher feed teaser: ${excerpt}` : null,
@@ -1077,13 +1088,13 @@ async function callLLM(
       ? `Article text (may be truncated):\n${articleText}`
       : excerpt
         ? "Full article text unavailable — synthesize strictly from the headline and publisher feed teaser above without inventing extra facts."
-        : "Article text unavailable — analyze from the headline alone; keep summary to 1-2 sentences and state clearly what is confirmed vs unknown.",
+        : "Article text unavailable — analyze from the headline alone; keep summary factual and state clearly what is confirmed vs unknown.",
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const out = await chatJSON<StoryEnrichment>(SYSTEM_PROMPT, userPrompt, {
-    maxTokens: 800,
+    maxTokens: 1400,
     temperature: 0.2,
     budgetMs,
     validate: passesQualityGate,
@@ -1147,21 +1158,40 @@ export async function analyzeStory(
   );
   if (llm) {
     const a = llm.analysis;
-    const rawMove = typeof a.builderMove === "string" ? a.builderMove.trim().slice(0, 260) : "";
-    const rawRisk = typeof a.riskAngle === "string" ? a.riskAngle.trim().slice(0, 280) : "";
-    const rawOpp = typeof a.opportunityAngle === "string" ? a.opportunityAngle.trim().slice(0, 280) : "";
+    const rawMove = typeof a.builderMove === "string" ? a.builderMove.trim().slice(0, 320) : "";
+    const rawRisk = typeof a.riskAngle === "string" ? a.riskAngle.trim().slice(0, 420) : "";
+    const rawOpp = typeof a.opportunityAngle === "string" ? a.opportunityAngle.trim().slice(0, 420) : "";
+    const rawWhySucceed =
+      typeof a.whyItCouldSucceedOrMatter === "string"
+        ? a.whyItCouldSucceedOrMatter.trim().slice(0, 650)
+        : "";
+    const rawEvidence = Array.isArray(a.whatWeLookedAt)
+      ? a.whatWeLookedAt
+          .map((item) => String(item ?? "").trim().slice(0, 240))
+          .filter((item) => item.length > 0)
+          .slice(0, 4)
+      : [];
+    const rawChecklist = Array.isArray(a.actionChecklist)
+      ? a.actionChecklist
+          .map((item) => String(item ?? "").trim().slice(0, 240))
+          .filter((item) => item.length > 0)
+          .slice(0, 3)
+      : [];
     return {
-      summary: String(a.summary ?? story.summary).slice(0, 900),
-      keyPoints: (a.keyPoints ?? []).slice(0, 5).map((k) => String(k).slice(0, 220)),
-      significance: String(a.significance ?? story.why).slice(0, 500),
+      summary: String(a.summary ?? story.summary).slice(0, 1500),
+      keyPoints: (a.keyPoints ?? []).slice(0, 5).map((k) => String(k).slice(0, 260)),
+      significance: String(a.significance ?? story.why).slice(0, 900),
       ...(rawMove ? { builderMove: rawMove } : {}),
       ...(rawRisk ? { riskAngle: rawRisk } : {}),
       ...(rawOpp ? { opportunityAngle: rawOpp } : {}),
+      ...(rawEvidence.length > 0 ? { whatWeLookedAt: rawEvidence } : {}),
+      ...(rawWhySucceed ? { whyItCouldSucceedOrMatter: rawWhySucceed } : {}),
+      ...(rawChecklist.length > 0 ? { actionChecklist: rawChecklist } : {}),
       entities: (a.entities ?? []).slice(0, 8).map((e) => String(e).slice(0, 80)),
       sentiment: a.sentiment ?? "neutral",
       impactScore: a.impactScore ?? 50,
       confidence: articleText.length > 1200 ? (a.confidence ?? "high") : "medium",
-      whatToWatch: (a.whatToWatch ?? []).slice(0, 3).map((w) => String(w).slice(0, 200)),
+      whatToWatch: (a.whatToWatch ?? []).slice(0, 3).map((w) => String(w).slice(0, 220)),
       model: llm.model,
       assessmentVersion: ASSESSMENT_VERSION,
       chainVersion: CHAIN_VERSION,

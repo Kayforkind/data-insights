@@ -1,4 +1,5 @@
 import { deleteDoc, docStore, readDoc, writeDoc } from "./storage";
+import { geoById } from "./trendGeos";
 
 /**
  * TrendPulse — the client-facing "Trending now" board (Obsidian: Trends/00 plan).
@@ -38,6 +39,10 @@ export interface TrendItem {
   category: string;
   /** Two sentences in our voice. */
   summary: string;
+  /** Deep 3-4 sentence analysis: mechanics, stakeholders, and why it could succeed or move markets/policy. */
+  analysis?: string;
+  /** Concrete collector signals and context examined for this trend. */
+  evidenceNotes?: string[];
   momentum: TrendMomentum;
   mentions: TrendMentions;
   /** Why it is on the board today, grounded in the collected evidence. */
@@ -157,12 +162,40 @@ function historyDocName(geo: string, now: number): string {
 }
 export const TREND_HISTORY_KEEP = 24; // ~4 days at the default 4h cadence (keeps KV lean)
 
-export async function readTrendBoard(geo = "global"): Promise<TrendBoard | null> {
+/**
+ * Direct board read without legacy fallback — used by persistence and scheduler
+ * cadence checks (`saveTrendBoard`, `dueGeosOrdered`, `trendBacklog`) so newly
+ * created macro-region boards compile immediately on the next tick.
+ */
+export async function readTrendBoardDirect(geo = "global"): Promise<TrendBoard | null> {
   return readDoc<TrendBoard>(currentDoc(geo));
 }
 
-/** History snapshots for one edition, newest first. Excludes the current board. */
-export async function readTrendHistory(geo = "global", limit = TREND_HISTORY_KEEP): Promise<TrendBoard[]> {
+/**
+ * Reader-facing board lookup: resolves macro-region aliases (`gb` → `EU`) and
+ * falls back to `legacyFallbackGeo` before a new macro-region completes its
+ * first cron compile so visitors and watchdogs never hit an empty board.
+ */
+export async function readTrendBoard(geo = "global"): Promise<TrendBoard | null> {
+  const direct = await readDoc<TrendBoard>(currentDoc(geo));
+  if (direct) return direct;
+  const resolved = geoById(geo);
+  if (!resolved) return null;
+  if (resolved.id !== geo) {
+    const canonical = await readDoc<TrendBoard>(currentDoc(resolved.id));
+    if (canonical) return canonical;
+  }
+  if (resolved.legacyFallbackGeo && resolved.legacyFallbackGeo !== geo) {
+    return readDoc<TrendBoard>(currentDoc(resolved.legacyFallbackGeo));
+  }
+  return null;
+}
+
+/** Direct history lookup without legacy fallback (used by cycle delta computation). */
+export async function readTrendHistoryDirect(
+  geo = "global",
+  limit = TREND_HISTORY_KEEP,
+): Promise<TrendBoard[]> {
   const names = await docStore().list(historyPrefix(geo));
   const boards: TrendBoard[] = [];
   for (const name of names.slice(0, limit)) {
@@ -170,6 +203,22 @@ export async function readTrendHistory(geo = "global", limit = TREND_HISTORY_KEE
     if (board && Array.isArray(board.items)) boards.push(board);
   }
   return boards;
+}
+
+/** History snapshots for one edition, newest first. Excludes the current board. */
+export async function readTrendHistory(geo = "global", limit = TREND_HISTORY_KEEP): Promise<TrendBoard[]> {
+  const direct = await readTrendHistoryDirect(geo, limit);
+  if (direct.length > 0) return direct;
+  const resolved = geoById(geo);
+  if (!resolved) return [];
+  if (resolved.id !== geo) {
+    const canonical = await readTrendHistoryDirect(resolved.id, limit);
+    if (canonical.length > 0) return canonical;
+  }
+  if (resolved.legacyFallbackGeo && resolved.legacyFallbackGeo !== geo) {
+    return readTrendHistoryDirect(resolved.legacyFallbackGeo, limit);
+  }
+  return [];
 }
 
 /**
@@ -189,7 +238,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 export async function saveTrendBoard(board: TrendBoard): Promise<void> {
   await enqueue(async () => {
-    const current = await readTrendBoard(board.geo);
+    const current = await readTrendBoardDirect(board.geo);
     if (current) {
       await writeDoc(historyDocName(board.geo, current.generatedAt), current);
     }

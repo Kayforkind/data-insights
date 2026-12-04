@@ -7,6 +7,7 @@ import { WorldReactions } from "@/components/perspectives/WorldReactions";
 import { readTrendBoard, readTrendHistory, trendPerspectiveId, trendPerspectiveIdParts, type TrendBoard, type TrendItem } from "@/lib/trendPulseStore";
 import { readTrendPerspective } from "@/lib/trendPerspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { distillStoryBrief } from "@/lib/storyBrief";
 import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
 import { geoById } from "@/lib/trendGeos";
 import { JsonLd } from "@/components/JsonLd";
@@ -29,6 +30,10 @@ type Props = {
   params: Promise<{ key: string }>;
   searchParams: Promise<{ geo?: string }>;
 };
+
+function trendPageClock(): number {
+  return Date.now();
+}
 
 function decodeKey(raw: string): string {
   try {
@@ -80,10 +85,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TrendDetailPage({ params, searchParams }: Props) {
   const { key: raw } = await params;
   const sp = await searchParams;
-  const geo = (sp.geo ?? "global").toLowerCase();
+  const geoParam = (sp.geo ?? "global").toLowerCase();
   const key = decodeKey(raw);
 
-  const geoMeta = geoById(geo);
+  const geoMeta = geoById(geoParam);
+  const geo = geoMeta?.id ?? geoParam;
 
   const hit = await findItemOnBoards(key, geo);
   const record = await readTrendPerspective(key, geo);
@@ -151,6 +157,51 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
   );
 
   const trendTitle = item?.title ?? titleCaseSlug(key);
+  const anchorBrief = anchor ? distillStoryBrief(anchor) : null;
+  const evidenceItems: string[] = (() => {
+    if (item?.evidenceNotes && item.evidenceNotes.length > 0) return item.evidenceNotes;
+    const out: string[] = [];
+    if (item) {
+      const m = item.mentions;
+      const parts = [
+        m.google ? `Google Search Trends (${m.google.toLocaleString("en-US")})` : null,
+        m.gnews ? `Regional Google News (${m.gnews.toLocaleString("en-US")})` : null,
+        m.wikipedia ? `Wikipedia Pageviews (${m.wikipedia.toLocaleString("en-US")})` : null,
+        m.hackernews ? `Hacker News (${m.hackernews.toLocaleString("en-US")})` : null,
+        m.newsnow ? `Product Hunt / GitHub / Steam (${m.newsnow.toLocaleString("en-US")})` : null,
+        m.reddit ? `Reddit (${m.reddit.toLocaleString("en-US")})` : null,
+        m.youtube ? `YouTube (${m.youtube.toLocaleString("en-US")})` : null,
+        m.archive ? `Story Archive (${m.archive.toLocaleString("en-US")})` : null,
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        out.push(`Live collector signals examined: ${parts.join(", ")}.`);
+      }
+      out.push(
+        `Ranked #${item.rank} (${item.momentum}) on ${geoMeta ? `${geoMeta.label} (${geoMeta.id})` : geo.toUpperCase()} board #${board?.boardNumber ?? 1}.`,
+      );
+    }
+    if (linkedStories.length > 0) {
+      out.push(
+        `Cross-linked to ${linkedStories.length} primary archive stor${linkedStories.length === 1 ? "y" : "ies"} (${linkedStories.map((s) => s.title.slice(0, 60)).join("; ")}).`,
+      );
+    }
+    if (anchorBrief?.whatWeLookedAt.length) {
+      out.push(anchorBrief.whatWeLookedAt[0]);
+    }
+    return out.slice(0, 4);
+  })();
+  const deepAnalysis =
+    item?.analysis ??
+    [
+      item?.summary,
+      item?.whyNow,
+      anchorBrief?.whyItCouldSucceed ??
+        (item
+          ? `Tracking ${trendTitle} under ${item.category} in ${geoMeta?.label ?? geo.toUpperCase()} highlights where real-time search, news, and practitioner momentum are converging over the next 90 days.`
+          : null),
+    ]
+      .filter(Boolean)
+      .join(" ");
   const trendUrl = absUrl(`/trends/${raw}`);
   const trendLd = [
     {
@@ -159,7 +210,7 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
       headline: trendTitle,
       description: item?.summary || `Live trend deep read and founder coverage for ${trendTitle}.`,
       url: trendUrl,
-      datePublished: new Date(board?.generatedAt ?? Date.now()).toISOString(),
+      datePublished: new Date(board?.generatedAt ?? trendPageClock()).toISOString(),
       publisher: { "@type": "Organization", name: "Navigators Insights", url: absUrl("/") },
     },
     {
@@ -223,12 +274,35 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
 
         {/* Why now + rank trail */}
         <section className="mt-6 grid gap-4 md:grid-cols-3">
-          {item?.whyNow ? (
-            <div className="paper-card p-5 md:col-span-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Why it is on the board</h2>
-              <p className="mt-2 text-[14px] leading-6 text-ink">{item.whyNow}</p>
-            </div>
-          ) : null}
+          <div className="paper-card p-5 md:col-span-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+              Deep Signal Analysis &amp; What We Looked At
+            </h2>
+            {deepAnalysis ? (
+              <p className="mt-2.5 text-[14.5px] leading-7 text-ink">{deepAnalysis}</p>
+            ) : null}
+            {item?.whyNow && !deepAnalysis.includes(item.whyNow) ? (
+              <p className="mt-3 border-l-2 border-gold/60 pl-3 text-[13.5px] leading-6 text-ink-soft">
+                <strong className="uppercase tracking-[0.08em] text-gold">Why now: </strong>
+                {item.whyNow}
+              </p>
+            ) : null}
+            {evidenceItems.length > 0 ? (
+              <div className="mt-4 rounded-sm border border-rule bg-surface-2/60 p-3.5">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
+                  What We Looked At (Evidence &amp; Collector Signals)
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {evidenceItems.map((note, idx) => (
+                    <li key={idx} className="flex gap-2 text-[12.5px] leading-5 text-ink-soft">
+                      <span aria-hidden className="text-gold">•</span>
+                      <span>{note}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
           <div className="paper-card p-5">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Rank trail</h2>
             {rankTrailAsc.length > 1 ? (

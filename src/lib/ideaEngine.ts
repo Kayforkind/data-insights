@@ -1,5 +1,6 @@
 import type { GeneratedIdea, IdeaValidation, NewsCategory, ReportEvent } from "./types";
 import { chatJSON, ensureEnriched, HOUSE_VOICE } from "./enrich";
+import { hasDecisiveFounderSignal, isConsumerFluff } from "./relevance";
 import { fetchSocialPulse } from "./socialTrends";
 import { buildDeterministicVentureIdea } from "./ideaQuality";
 import {
@@ -20,24 +21,27 @@ import { readArchiveStories, updateStorySocialPulse } from "./storyArchive";
  */
 
 const SYSTEM_PROMPT = [
-  "You are the idea engine of a founder intelligence platform — a blunt, experienced product mind.",
+  "You are the idea engine of a founder intelligence platform — a blunt, experienced venture operator and product strategist.",
   HOUSE_VOICE,
-  "Given a news story and its assessment (including its 90-day risk exposure and builder opportunity wedge), invent 1-2 concrete, varied ideas that may be a B2B micro-SaaS, developer tool, security CLI, vertical intelligence product, game, service, or small-team venture:",
-  "(1) solve a REAL, painful problem the story reveals or implies — lead with the problem, never with generic 'AI for X' filler;",
-  "(2) are genuinely INSPIRED by a concrete detail of the story (name that detail);",
+  "Given the current UTC date, a news story, and its assessment (including evidence examined, 90-day risk exposure, and builder opportunity wedge), invent 1-2 concrete, high-conviction startup or product ideas (B2B micro-SaaS, developer tool, security CLI, compliance workflow, vertical intelligence product, creator tool, or small-team venture):",
+  "(1) solve a REAL, painful, monetizable problem the story reveals or implies — lead with the problem, never generic 'AI for X' filler;",
+  "(2) explicitly show WHAT WE LOOKED AT (specific figures, filings, pain quotes, or market shifts from the story), WHY IT CAN SUCCEED (willingness to pay, urgency, distribution edge, small-team defensibility), and the INCUMBENT GAP (named legacy tools or manual workflows and why they miss this);",
   "(3) give a crisp, memorable product name (max 6 words — NEVER start with 'Productize:' or copy the headline);",
   "(4) name the specific PAYING BUYER / ICP persona under 'audience' (never the news company itself), give a concrete 2-week MVP build + pricing/distribution wedge under 'approach', and state the exact 'whyNow' catalyst;",
-  "(5) include a concrete, cheap 7-day validation plan: how would a founder TEST demand before writing heavy code?",
+  "(5) include a concrete, cheap 7-day validation plan: how would a founder TEST real buyer demand before writing heavy code?",
   "Respond with ONLY compact JSON (no markdown fences):",
-  '{"ideas":[{"title":"short memorable name (max 6 words)","format":"e.g. DevSecOps CLI + SaaS","problem":"the specific pain this removes, 1-2 sentences","inspiration":"which detail of the story sparked this, 1 sentence","description":"2-3 sentences: what it is and how it works at a high level","approach":"concrete 2-week MVP build spec and initial pricing or wedge","audience":"specific paying buyer persona (title + team)","whyNow":"exact regulatory, cost, or tech trigger making this urgent now","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the number that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
+  '{"ideas":[{"title":"short memorable name (max 6 words)","format":"e.g. DevSecOps CLI + SaaS","problem":"the specific pain this removes, 2 sentences","inspiration":"which concrete detail of the story sparked this, 1 sentence","whatWeLookedAt":"1-2 sentences citing the exact story facts, numbers, regulatory triggers, or audience reactions examined","whyItCanSucceed":"2-3 direct sentences explaining why this venture can win (buyer urgency, distribution wedge, pricing power, and small-team moat)","incumbentGap":"1-2 sentences naming existing incumbents or manual workflows and the exact gap they leave open","description":"3-4 concrete sentences: what the product is, how it works end-to-end, and the immediate workflow payoff","approach":"concrete 2-week MVP build spec and initial pricing or distribution wedge","audience":"specific paying buyer persona (title + team + budget)","whyNow":"exact regulatory, cost, political, or tech trigger making this urgent right now","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the number that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
   "Never invent facts not present in or implied by the story. No generic ideas that ignore the story.",
-  "If an audience pulse is provided (winning comments from Reddit/YouTube/Instagram), treat it as demand evidence: name the tension people are already voicing.",
+  "If an audience pulse is provided (winning comments from Reddit/YouTube/Instagram/HN), treat it as demand evidence: name the tension people are already voicing.",
 ].join(" ");
 
 interface RawIdea {
   title?: unknown;
   problem?: unknown;
   inspiration?: unknown;
+  whatWeLookedAt?: unknown;
+  whyItCanSucceed?: unknown;
+  incumbentGap?: unknown;
   description?: unknown;
   approach?: unknown;
   audience?: unknown;
@@ -52,6 +56,22 @@ interface RawIdea {
   };
   novelty?: unknown;
   feasibility?: unknown;
+}
+
+const DEAL_OR_GOSSIP_RE =
+  /\b(\$\d+\s*off|\d+%\s*off|cyber monday|black friday|prime day|best deals?|deal of the day|promo code|coupon|gift guide|save \$\d+|on sale now|lowest price ever|shopping guide|celebrity gossip|red carpet|horoscope|box office weekend)\b/i;
+
+/**
+ * Commercializability gate for the startup idea engine: filters out retail
+ * discount posts, buying-guide deals, and celebrity/gadget fluff that lack a
+ * decisive technical, security, policy, biotech, climate, or market pain signal.
+ */
+export function isIdeaWorthyStory(story: ReportEvent): boolean {
+  const hay = `${story.title} ${story.excerpt ?? ""}`;
+  if (DEAL_OR_GOSSIP_RE.test(hay)) return false;
+  if (hasDecisiveFounderSignal(story.title, story.excerpt)) return true;
+  if (isConsumerFluff(story.title, story.excerpt)) return false;
+  return true;
 }
 
 function clampValidation(raw: RawIdea["validation"]): IdeaValidation | undefined {
@@ -107,7 +127,9 @@ function clampIdea(raw: RawIdea): RawIdea {
 
 function userPrompt(story: ReportEvent): string {
   const e = story.enrichment;
+  const todayUtc = new Date().toISOString().slice(0, 10);
   const lines = [
+    `Current UTC date: ${todayUtc}`,
     `Headline: ${story.title}`,
     `Source: ${story.source}`,
     `Sections: ${(story.categories ?? []).join(", ") || "General"}`,
@@ -130,8 +152,12 @@ function userPrompt(story: ReportEvent): string {
     e
       ? [
           `Assessment summary: ${e.summary}`,
+          e.whatWeLookedAt?.length ? `Evidence examined: ${e.whatWeLookedAt.join(" | ")}` : null,
           `Key points: ${e.keyPoints.join(" | ")}`,
           `Why it matters: ${e.significance}`,
+          e.whyItCouldSucceedOrMatter
+            ? `Viability & execution thesis: ${e.whyItCouldSucceedOrMatter}`
+            : null,
           e.riskAngle ? `90-day risk exposure: ${e.riskAngle}` : null,
           e.opportunityAngle ? `Builder opportunity wedge: ${e.opportunityAngle}` : null,
           e.entities.length ? `Entities: ${e.entities.join(", ")}` : null,
@@ -156,12 +182,15 @@ function buildIdea(
     storyTitle: story.title,
     storyUrl: story.url,
     title: asString(raw.title, 80),
-    problem: asString(raw.problem, 600),
-    inspiration: asString(raw.inspiration, 400),
-    description: asString(raw.description, 900),
-    approach: asString(raw.approach, 500) || undefined,
-    audience: asString(raw.audience, 240) || undefined,
-    whyNow: asString(raw.whyNow, 300) || undefined,
+    problem: asString(raw.problem, 650),
+    inspiration: asString(raw.inspiration, 420),
+    description: asString(raw.description, 1200),
+    approach: asString(raw.approach, 550) || undefined,
+    audience: asString(raw.audience, 260) || undefined,
+    whyNow: asString(raw.whyNow, 340) || undefined,
+    whatWeLookedAt: asString(raw.whatWeLookedAt, 480) || undefined,
+    whyItCanSucceed: asString(raw.whyItCanSucceed, 650) || undefined,
+    incumbentGap: asString(raw.incumbentGap, 480) || undefined,
     format: asString(raw.format, 80) || undefined,
     validation: clampValidation(raw.validation),
     categories: (story.categories ?? []) as NewsCategory[],
@@ -176,8 +205,8 @@ function buildIdea(
 
 async function generateForStory(story: ReportEvent): Promise<GeneratedIdea[]> {
   const out = await chatJSON<{ ideas: RawIdea[] }>(SYSTEM_PROMPT, userPrompt(story), {
-    maxTokens: 800,
-    temperature: 0.8, // ideation wants range, unlike analysis
+    maxTokens: 1300,
+    temperature: 0.75, // ideation wants range, unlike analysis
     validate: (parsed) => {
       const ideas = Array.isArray(parsed.ideas) ? parsed.ideas : [];
       return ideas.length > 0 && ideas.some((i) => passesIdeaGate(i as RawIdea));
@@ -224,8 +253,10 @@ export async function generateIdeasBatch(limit = 2): Promise<number> {
     readArchiveStories(),
     storyIdsWithIdeas(),
   ]);
-  const candidates = stories
-    .filter((s) => !covered.has(s.id))
+  const uncovered = stories.filter((s) => !covered.has(s.id));
+  const worthy = uncovered.filter(isIdeaWorthyStory);
+  const pool = worthy.length > 0 ? worthy : uncovered;
+  const candidates = pool
     .sort((a, b) => {
       const ai = a.enrichment?.impactScore ?? -1;
       const bi = b.enrichment?.impactScore ?? -1;

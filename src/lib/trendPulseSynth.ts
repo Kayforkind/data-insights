@@ -19,27 +19,71 @@ import type { ReportEvent } from "./types";
 const CATEGORY_IDS = new Set<string>(NEWS_CATEGORIES.map((c) => c.id));
 const MOMENTUM = new Set<string>(["breaking", "surging", "rising"]);
 
-const SYSTEM = `You are the trends editor for Navigators Insights, a technology-and-world briefing site for technical founders and builders.
+const SYSTEM = `You are the trends editor for Navigators Insights, a technology, policy, and world-affairs intelligence briefing site for founders, operators, and engaged global readers.
 ${HOUSE_VOICE}
-You receive candidate topics with per-source mention weights (Google Trends, Google News, Wikipedia pageviews, Hacker News, Reddit, YouTube, Product Hunt / GitHub / Steam hot lists, and the site's own archive).
-Pick and rank the items most worth a busy builder's attention RIGHT NOW, and explain each in exactly two sentences, in a factual briefing voice: open on the concrete fact, no throat-clearing.
-Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, and major market or policy shifts. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
-Each source is a different kind of attention (developer community, mass search, encyclopedia interest, builder launches). The board must reflect that mix: never draw more than 8 of 12 items from a single source, and when a source's top items are newsworthy, include them.
+You receive the current UTC date and candidate topics with per-source mention weights (Google Trends, localized Google News, Wikipedia pageviews, Hacker News, Reddit, YouTube, Product Hunt / GitHub / Steam hot lists, and the site's own archive).
+Pick and rank the items most worth a busy reader's attention RIGHT NOW.
+Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, AND major Politics, Elections, Legislation, Geopolitics, Trade/Tariffs, Central Banks & Macroeconomics. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
+Each source is a different kind of attention (regional news, mass search, developer community, encyclopedia interest, builder launches). The board must reflect that mix: never draw more than 7 of 12 items from a single source, and on regional macro-region editions prioritize genuine regional political, economic, and tech shifts over generic global chatter.
 Hard rules:
 - Only use the provided candidates. Never invent a topic, number, or event.
-- A candidate may carry a context line (a launch tagline or platform blurb). Treat it as source-provided description, not as our summary — use it to understand the item, then write the summary in your own words.
+- A candidate may carry a context line (a launch tagline or platform blurb). Treat it as source-provided description, not as our summary — use it to understand the item, then write in your own words.
 - category must be exactly one of: ${NEWS_CATEGORIES.map((c) => c.id).join(" | ")}.
 - momentum must be exactly one of: breaking, surging, rising.
+- summary: strictly TWO crisp sentences, no more (front-page lead).
+- analysis: 3-4 substantive sentences for the deep-read dossier explaining what drove the signal, which industries/governments/operators are affected, and why this shift could succeed, escalate, or move markets over the next 90 days.
 - whyNow: one sentence grounding why it is trending today, based only on the evidence given.
-- summary: exactly two sentences, no more.
-- Write all summaries and whyNow lines in English, even when the source title is in another language; keep the topic's own name untranslated.`;
+- Write all summaries, analysis, and whyNow lines in English, even when the source title is in another language; keep the topic's own name untranslated.`;
 
 interface LlmItem {
   title?: string;
   category?: string;
   summary?: string;
+  analysis?: string;
+  evidenceNotes?: unknown;
   momentum?: string;
   whyNow?: string;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  google: "Google Search Trends",
+  gnews: "Regional Google News",
+  wikipedia: "Wikipedia Pageviews",
+  hackernews: "Hacker News",
+  reddit: "Reddit Pulse",
+  youtube: "YouTube Trends",
+  newsnow: "Product Hunt / GitHub / Steam",
+  archive: "Navigators Story Archive",
+};
+
+function buildEvidenceNotes(
+  candidate: TrendCandidate,
+  llmNotes?: unknown,
+): string[] {
+  const notes: string[] = [];
+  const breakdown = Object.entries(candidate.bySource)
+    .filter(([, w]) => w > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([src, w]) => `${SOURCE_LABELS[src] ?? src} (${Math.round(w).toLocaleString("en-US")})`);
+  if (breakdown.length > 0) {
+    notes.push(
+      `Observed across ${breakdown.length} signal surface${breakdown.length === 1 ? "" : "s"}: ${breakdown.join(", ")}.`,
+    );
+  }
+  if (candidate.hint) {
+    notes.push(`Upstream context captured: "${candidate.hint}".`);
+  }
+  if (Array.isArray(llmNotes)) {
+    for (const rawNote of llmNotes) {
+      if (typeof rawNote !== "string") continue;
+      const cleaned = rawNote.trim().slice(0, 220);
+      if (cleaned.length >= 12 && !notes.includes(cleaned)) {
+        notes.push(cleaned);
+      }
+      if (notes.length >= 4) break;
+    }
+  }
+  return notes.slice(0, 4);
 }
 
 /** Pure validation for one LLM-returned item against the candidate pool. */
@@ -56,10 +100,12 @@ export function validateLlmItem(
   const sentences = (raw.summary ?? "").split(/(?<=[.!?])\s+/).filter((s) => s.trim());
   const summary = sentences.slice(0, 2).join(" ").trim();
   if (!summary) return null;
-  const whyNow = raw.whyNow?.trim().slice(0, 240) || undefined;
+  const whyNow = raw.whyNow?.trim().slice(0, 260) || undefined;
+  const analysis = raw.analysis?.trim().slice(0, 950) || undefined;
+  const evidenceNotes = buildEvidenceNotes(candidate, raw.evidenceNotes);
   // Post-synthesis hygiene: bare Wikipedia names ("Michael Caine") only reveal
   // they are celebrity obituaries/filmographies once the model explains them.
-  if (isOffTopicTrend(candidate.title, `${summary} ${whyNow ?? ""} ${candidate.hint ?? ""}`)) {
+  if (isOffTopicTrend(candidate.title, `${summary} ${analysis ?? ""} ${whyNow ?? ""} ${candidate.hint ?? ""}`)) {
     return null;
   }
   return {
@@ -68,6 +114,8 @@ export function validateLlmItem(
     title: candidate.title,
     category,
     summary,
+    ...(analysis ? { analysis } : {}),
+    ...(evidenceNotes.length > 0 ? { evidenceNotes } : {}),
     momentum,
     mentions: mentionsFor(candidate),
     whyNow,
@@ -103,12 +151,16 @@ export function relatedArchiveStories(item: TrendItem, stories: ReportEvent[]): 
   return out.sort((a, b) => b.hits - a.hits).slice(0, 3).map((r) => r.id);
 }
 
-function candidateBlock(candidates: TrendCandidate[]): string {
+const REGIONAL_COLLECTORS = new Set(["google", "gnews", "wikipedia"]);
+
+function candidateBlock(candidates: TrendCandidate[], geo?: TrendGeo): string {
+  const isRegionalEdition = Boolean(geo && geo.id !== "global");
   // Fair-share window: each collector contributes its strongest signals
   // (weight-ordered within the source) round-robin style until 60 slots are
-  // filled. Raw weight alone can't order the window — wikipedia pageviews
-  // (~100k) dwarf HN points (~300) dwarf hot-list rank (≤30) — so both a
-  // pure weight sort and a sort-then-cut starve whole surfaces.
+  // filled. On regional macro-region editions, regional collectors (Google
+  // Trends, Regional Google News, Wikipedia) receive double round-robin quota
+  // and a 2.2x score boost so regional politics, macro, and tech signals lead
+  // instead of cloning global Hacker News.
   const bySource = new Map<string, TrendCandidate[]>();
   for (const c of candidates) {
     for (const s of c.sources) {
@@ -118,40 +170,55 @@ function candidateBlock(candidates: TrendCandidate[]): string {
     }
   }
   for (const list of bySource.values()) list.sort((a, b) => b.weight - a.weight);
-  const picked: TrendCandidate[] = [];
-  const seen = new Set<string>();
-  let exhausted = false;
-  while (picked.length < 60 && !exhausted) {
-    exhausted = true;
-    for (const list of bySource.values()) {
-      const next = list.shift();
-      if (!next) continue;
-      exhausted = false;
-      if (seen.has(next.key)) continue;
-      seen.add(next.key);
-      picked.push(next);
-      if (picked.length >= 60) break;
-    }
-  }
+
   const bySourceMax = new Map<string, number>();
   for (const [src, list] of bySource.entries()) {
     bySourceMax.set(src, Math.max(1, list[0]?.weight ?? 1));
   }
+
+  const picked: TrendCandidate[] = [];
+  const seen = new Set<string>();
+  const sourceOrder = [...bySource.keys()].sort((a, b) => {
+    if (!isRegionalEdition) return 0;
+    return Number(REGIONAL_COLLECTORS.has(b)) - Number(REGIONAL_COLLECTORS.has(a));
+  });
+  let exhausted = false;
+  while (picked.length < 60 && !exhausted) {
+    exhausted = true;
+    for (const src of sourceOrder) {
+      const list = bySource.get(src);
+      if (!list || list.length === 0) continue;
+      const quota = isRegionalEdition && REGIONAL_COLLECTORS.has(src) ? 2 : 1;
+      for (let q = 0; q < quota && picked.length < 60; q++) {
+        const next = list.shift();
+        if (!next) break;
+        exhausted = false;
+        if (seen.has(next.key)) continue;
+        seen.add(next.key);
+        picked.push(next);
+      }
+    }
+  }
+
   const normalizedCandidateScore = (c: TrendCandidate): number => {
     let best = 0;
     for (const [src, raw] of Object.entries(c.bySource)) {
       const cap = bySourceMax.get(src) ?? Math.max(1, raw);
-      const norm = (Math.log10(Math.max(1, raw) + 1) / Math.log10(cap + 1)) * 100;
-      if (norm > best) best = norm;
+      const base = (Math.log10(Math.max(1, raw) + 1) / Math.log10(cap + 1)) * 100;
+      const weighted = isRegionalEdition && REGIONAL_COLLECTORS.has(src) ? base * 2.2 : base;
+      if (weighted > best) best = weighted;
     }
     return best + Math.max(0, c.sources.length - 1) * 35;
   };
   return [...picked]
     .sort((a, b) => normalizedCandidateScore(b) - normalizedCandidateScore(a))
-    .map(
-      (c, i) =>
-        `${i + 1}. ${c.title} — sources: ${c.sources.join(", ")}; score ${Math.round(normalizedCandidateScore(c))}/100 (raw weight ${c.weight})${c.hint ? `; context: "${c.hint}"` : ""}`,
-    )
+    .map((c, i) => {
+      const regionalTag =
+        isRegionalEdition && c.sources.some((s) => REGIONAL_COLLECTORS.has(s))
+          ? " [REGIONAL]"
+          : "";
+      return `${i + 1}. ${c.title}${regionalTag} — sources: ${c.sources.join(", ")}; score ${Math.round(normalizedCandidateScore(c))} (raw weight ${c.weight})${c.hint ? `; context: "${c.hint}"` : ""}`;
+    })
     .join("\n");
 }
 
@@ -174,14 +241,18 @@ export async function synthesizeBoard(
   const pool = new Map(candidates.map((c) => [c.key, c]));
   if (candidates.length === 0) return { items: [], model: null };
 
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const isRegional = Boolean(geo && geo.id !== "global");
   const edition = geo
-    ? `Edition: ${geo.label} (${geo.id}). Regional sources reflect ${geo.langName}-language attention; global sources (Hacker News, Reddit, YouTube) are shared across editions. Prefer items with genuine regional signal when they are strong enough.`
-    : "";
-  const user = `${edition}\n\nCandidate topics (combined mention weights across sources):\n\n${candidateBlock(candidates)}\n\nReturn JSON: { "items": [ { "title": <exact candidate title>, "category", "summary" (2 sentences), "momentum", "whyNow" } ] } — at most 12 items, best first.`;
+    ? isRegional
+      ? `Current UTC date: ${todayUtc}\nMacro-Region Edition: ${geo.label} (${geo.id}) — ${geo.regionSummary ?? geo.langName}. Regional collectors (Google Trends, localized Google News, Wikipedia) are marked [REGIONAL]. Select at least 8 of 12 items from [REGIONAL] political, economic, regulatory, energy, and tech signals specific to ${geo.label}; use at most 4 global-only Hacker News/NewsNow items unless they directly impact this region.`
+      : `Current UTC date: ${todayUtc}\nEdition: ${geo.label} (${geo.id}) — ${geo.regionSummary ?? geo.langName}. Balance frontier tech, AI, cybersecurity, startups, and major global politics/macroeconomic catalysts.`
+    : `Current UTC date: ${todayUtc}`;
+  const user = `${edition}\n\nCandidate topics (combined mention weights across sources):\n\n${candidateBlock(candidates, geo)}\n\nReturn JSON: { "items": [ { "title": <exact candidate title>, "category", "summary" (exactly 2 sentences), "analysis" (3-4 substantive sentences on what drove this, who is impacted, and why it could succeed or reshape the next 90 days), "momentum", "whyNow" } ] } — at most 12 items, best first.`;
 
   const res = await chatJSON<{ items?: LlmItem[] }>(SYSTEM, user, {
     temperature: 0.3,
-    maxTokens: 1600,
+    maxTokens: 2400,
     validate: (parsed) => Array.isArray(parsed.items) && parsed.items.length > 0,
   });
 
@@ -217,7 +288,7 @@ const CATEGORY_KEYWORDS: [RegExp, string][] = [
   [/\b(startup|funding|launch|seed series|ipo)\b/i, "Startups & Products"],
   [/\b(iphone|android|samsung|apple|google|gadget|laptop|gpu)\b/i, "Consumer Tech"],
   [/\b(climate|carbon|energy|solar|emission)\b/i, "Climate & Energy"],
-  [/\b(election|senate|congress|president|minister|vote)\b/i, "Politics"],
+  [/\b(election|senate|congress|president|minister|vote|parliament|white house|supreme court|tariff|sanction|ceasefire|diplomat|geopolit|legislation|executive order|treaty|central bank|trade war)\b/i, "Politics"],
 ];
 
 export function categoryForKeyword(title: string): string {
@@ -236,12 +307,16 @@ export function deterministicBoard(
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 12);
   return ranked.map((c, i) => {
+    const category = categoryForKeyword(c.title);
+    const evidenceNotes = buildEvidenceNotes(c);
     const item: TrendItem = {
       key: c.key,
       rank: i + 1,
       title: c.title,
-      category: categoryForKeyword(c.title),
+      category,
       summary: `Mentioned across ${c.sources.join(", ")} with a combined weight of ${c.weight.toLocaleString()}. Ranked by raw collection counts while the synthesis model is unavailable.`,
+      analysis: `${c.title} surfaced under ${category} across ${c.sources.join(", ")} (combined weight ${c.weight.toLocaleString()}).${c.hint ? ` Context noted: ${c.hint}.` : ""} Follow linked coverage and next-cycle board movement to verify whether attention translates into sustained policy, product, or market action.`,
+      evidenceNotes,
       momentum: i < 3 ? "surging" : "rising",
       mentions: mentionsFor(c),
       storyIds: [],

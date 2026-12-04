@@ -172,6 +172,8 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       "campaign", "ballot", "supreme court", "trump", "biden", "harris",
       "pelosi", "schumer", "parliament", "prime minister", "chancellor",
       "political", "diplomat", "sanction", "tariff", "referendum",
+      "executive order", "ceasefire", "geopolit", "bipartisan",
+      "foreign policy", "trade war", "central bank", "interest rate",
     ],
   },
   {
@@ -264,7 +266,12 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "bleepingcomputer":
       return "Cybersecurity";
     case "ftc-press":
+    case "npr-politics":
+    case "thehill":
+    case "politico":
       return "Politics";
+    case "bbc-world":
+      return "International";
     case "techcrunch":
       return "Business & Finance";
     case "canary-media":

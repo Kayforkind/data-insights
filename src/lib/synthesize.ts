@@ -304,10 +304,48 @@ function topThemes(events: { title: string }[]): { theme: string; count: number 
     .slice(0, 8);
 }
 
-// Extract a likely "who" from the title: capitalized lead noun phrase.
-function extractWho(title: string): string {
-  const m = title.match(/^([A-Z][a-zA-Z0-9&.]+(?:\s+[A-Z][a-zA-Z0-9&.]+){0,3})/);
-  if (m) return m[1].trim();
+const NON_ENTITY_OPENERS = new Set([
+  "here", "heres", "how", "why", "what", "when", "where", "who", "which",
+  "this", "these", "that", "those", "there", "inside", "watch", "breaking",
+  "exclusive", "opinion", "report", "reports", "review", "analysis",
+  "intelligence", "new", "top", "best", "first", "meet", "can", "will",
+  "does", "should", "could", "would", "is", "are", "was", "were", "the",
+  "a", "an", "in", "on", "at", "for", "from", "with", "after", "amid",
+  "over", "under", "live", "update", "updates", "today", "now", "more",
+  "most", "all", "some", "many", "yes", "no", "get", "make", "see",
+  "look", "just", "still", "even", "big", "major", "global", "local",
+  "study", "survey", "guide", "tips", "tricks", "things", "ways", "reasons",
+]);
+
+function normalizeEntityWord(word: string): string {
+  return word.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Extract a likely "who" from the title: real capitalized proper noun, skipping
+// headline openers like "Here's", "How", "Watch", "Breaking", "Intelligence".
+export function extractWho(title: string): string {
+  const matches = title.matchAll(/\b([A-Z][a-zA-Z0-9&'.-]*(?:\s+[A-Z][a-zA-Z0-9&'.-]*){0,3})\b/g);
+  for (const match of matches) {
+    const rawWords = match[1].trim().split(/\s+/);
+    let start = 0;
+    while (start < rawWords.length && NON_ENTITY_OPENERS.has(normalizeEntityWord(rawWords[start]))) {
+      start += 1;
+    }
+    let end = rawWords.length;
+    while (end > start && NON_ENTITY_OPENERS.has(normalizeEntityWord(rawWords[end - 1]))) {
+      end -= 1;
+    }
+    if (start >= end) continue;
+    const candidate = rawWords
+      .slice(start, end)
+      .join(" ")
+      .replace(/['’]s$/i, "")
+      .replace(/[.,;:!?]+$/, "")
+      .trim();
+    if (candidate.length >= 2 && !NON_ENTITY_OPENERS.has(normalizeEntityWord(candidate))) {
+      return candidate;
+    }
+  }
   return "Industry participant";
 }
 

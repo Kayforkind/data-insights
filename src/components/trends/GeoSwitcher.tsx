@@ -27,6 +27,7 @@ export function GeoSwitcher({
           <Link
             key={g.id}
             href={href}
+            title={g.regionSummary ?? g.label}
             aria-current={isActive ? "true" : undefined}
             style={{ transitionDuration: "var(--dur-control)" }}
             className={[

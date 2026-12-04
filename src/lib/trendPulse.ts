@@ -5,8 +5,8 @@ import { effectiveGeos, type TrendGeo } from "./trendGeos";
 import {
   applyDeltas,
   nextRunAt,
-  readTrendBoard,
-  readTrendHistory,
+  readTrendBoardDirect,
+  readTrendHistoryDirect,
   saveTrendBoard,
   type TrendBoard,
 } from "./trendPulseStore";
@@ -115,8 +115,8 @@ export async function runCycleWith(deps: CycleDeps = {}): Promise<TrendCycleResu
         ? await deps.synthesize(candidates, stories, geo)
         : await synthesizeBoard(candidates, stories, geo);
 
-      const prev = await readTrendBoard(geo.id);
-      const history = await readTrendHistory(geo.id);
+      const prev = await readTrendBoardDirect(geo.id);
+      const history = await readTrendHistoryDirect(geo.id);
       const stamped = applyDeltas(items, prev, history, TREND_INTERVAL_HOURS);
 
       const board: TrendBoard = {
@@ -282,7 +282,7 @@ export async function runTrendPulseCycle(
  */
 export async function dueGeosOrdered(limit = Number.POSITIVE_INFINITY): Promise<TrendGeo[]> {
   const geos = effectiveGeos();
-  const boards = await Promise.all(geos.map((geo) => readTrendBoard(geo.id)));
+  const boards = await Promise.all(geos.map((geo) => readTrendBoardDirect(geo.id)));
   return orderDueGeos(geos, boards, Date.now(), limit);
 }
 
@@ -339,7 +339,7 @@ export interface TrendBacklog {
 
 export async function trendBacklog(now = Date.now()): Promise<TrendBacklog> {
   const geos = effectiveGeos();
-  const boards = await Promise.all(geos.map((geo) => readTrendBoard(geo.id)));
+  const boards = await Promise.all(geos.map((geo) => readTrendBoardDirect(geo.id)));
   let worstStaleMs = 0;
   let worstGeo: string | null = null;
   let dueNow = 0;
@@ -384,7 +384,7 @@ export async function dueGeos(): Promise<string[]> {
   const geos = effectiveGeos();
   const due: string[] = [];
   for (const geo of geos) {
-    const board = await readTrendBoard(geo.id);
+    const board = await readTrendBoardDirect(geo.id);
     if (!board || board.nextRunAt <= Date.now()) due.push(geo.id);
   }
   return due;
@@ -406,7 +406,7 @@ export async function trendPulseStatus(): Promise<{
   const geos = effectiveGeos();
   const rows = await Promise.all(
     geos.map(async (geo) => {
-      const board = await readTrendBoard(geo.id);
+      const board = await readTrendBoardDirect(geo.id);
       return {
         geo: geo.id,
         hasBoard: !!board,

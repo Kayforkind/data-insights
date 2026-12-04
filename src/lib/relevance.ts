@@ -51,6 +51,10 @@ const SOURCE_TIER: Record<SourceId, SourceTier> = {
   arstechnica: 0,
   "mit-tech-review": 0,
   "ftc-press": 0,
+  "npr-politics": 0,
+  thehill: 0,
+  politico: 0,
+  "bbc-world": 0,
   // General technology press
   verge: 1,
   defiant: 1,
@@ -79,7 +83,7 @@ const FOUNDER_SIGNALS: { re: RegExp; weight: number; label: string }[] = [
   // A money figure in the headline is itself capital news: "$183B", "$6.4B",
   // "$40M round". Word-boundary matching on verbs alone missed "acquires".
   { re: /[\$\u20ac\u00a3]\s?\d[\d.,]*\s?(?:[bmk]\b|billion|million|trillion)/i, weight: 8, label: "capital" },
-  { re: /\b(regulat|antitrust|compliance|ftc|doj|eu commission|dma\b|d(?:igital )?s(?:ervices )?a\b|fine[ds]?\b|lawsuit|ruling|court|policy|bill\b|tariff|ban(?:s|ned)?\b)\b/i, weight: 14, label: "policy exposure" },
+  { re: /\b(regulat|antitrust|compliance|ftc|doj|eu commission|dma\b|d(?:igital )?s(?:ervices )?a\b|fine[ds]?\b|lawsuit|ruling|court|policy|bill\b|tariff|ban(?:s|ned)?\b|supreme court|executive order|senate|congress|parliament|sanctions?|ceasefire|election|central bank|interest rate|geopolit|white house|legislation|trade war|treaty)\b/i, weight: 14, label: "policy exposure" },
   { re: /\b(breach|vulnerab|exploit|ransomware|zero-day|0day|cve-\d|supply chain attack|backdoor|phishing|credential|rce\b|patch tuesday|security patch)\b/i, weight: 15, label: "security risk" },
   { re: /\b(api\b|sdk\b|database|compiler|kernel|kubernetes|runtime|latency|infrastructure|data ?center|self-host|open[- ]source|open[- ]weight|deploy|devops|postgres|sqlite|wasm)\b/i, weight: 11, label: "infrastructure" },
   { re: /\b(model|llm|transformer|inference|fine[- ]tun|benchmark|context window|agent(?:ic|s)?\b|reasoning)\b/i, weight: 9, label: "AI capability" },

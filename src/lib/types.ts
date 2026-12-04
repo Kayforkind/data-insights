@@ -107,7 +107,11 @@ export type SourceId =
   | "bleepingcomputer"
   | "arstechnica"
   | "mit-tech-review"
-  | "ftc-press";
+  | "ftc-press"
+  | "npr-politics"
+  | "thehill"
+  | "politico"
+  | "bbc-world";
 
 export interface SourceMeta {
   id: SourceId;
@@ -149,6 +153,10 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   arstechnica: { id: "arstechnica", label: "Ars Technica", accent: "#ff4e00" },
   "mit-tech-review": { id: "mit-tech-review", label: "MIT Tech Review", accent: "#d9232e" },
   "ftc-press": { id: "ftc-press", label: "FTC Regulatory", accent: "#1e3a8a" },
+  "npr-politics": { id: "npr-politics", label: "NPR Politics", accent: "#2563eb" },
+  thehill: { id: "thehill", label: "The Hill", accent: "#1d4ed8" },
+  politico: { id: "politico", label: "Politico", accent: "#dc2626" },
+  "bbc-world": { id: "bbc-world", label: "BBC World", accent: "#b91c1c" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";
@@ -262,6 +270,12 @@ export interface StoryEnrichment {
   riskAngle?: string;
   /** Optional 1-sentence product wedge, cost/speed gain, or architecture upside. */
   opportunityAngle?: string;
+  /** Evidence and concrete signals examined to form this analysis. */
+  whatWeLookedAt?: string[];
+  /** Explicit thesis on why this initiative/shift could succeed, stall, or move the needle. */
+  whyItCouldSucceedOrMatter?: string;
+  /** Numbered 3-step tactical action checklist for founders and operators. */
+  actionChecklist?: string[];
   /** Companies/people/orgs mentioned. */
   entities: string[];
   /** Tone of the event for operators. */
@@ -310,6 +324,12 @@ export interface GeneratedIdea {
   audience?: string;
   /** Why this is newly possible or urgent. */
   whyNow?: string;
+  /** Specific signals, pain points, and market evidence examined. */
+  whatWeLookedAt?: string;
+  /** Explicit viability thesis explaining why this venture can win. */
+  whyItCanSucceed?: string;
+  /** Named incumbents or legacy workflows and the exact gap left open. */
+  incumbentGap?: string;
   /** Product form selected because it best fits the problem. */
   format?: string;
   /** Sections of the inspiration story (primary first). */
