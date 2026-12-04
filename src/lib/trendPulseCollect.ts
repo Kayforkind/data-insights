@@ -274,48 +274,19 @@ async function collectGoogleTrendsForCode(geoParam: string): Promise<TrendCandid
     const rss = await rawGet(
       `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geoParam)}`,
     );
-    if (rss.status === 200) {
-      const parsed = parseGoogleTrendsRss(rss.body);
-      if (parsed.length > 0) {
-        return parsed
-          .map((p) => mk(p.title, p.traffic ?? 1, "google"))
-          .filter((c): c is TrendCandidate => c != null)
-          .slice(0, 30);
-      }
-    }
-  } catch {
-    // fall through to legacy JSON endpoint
-  }
-
-  try {
-    const got = await rawGet(
-      `https://trends.google.com/trends/api/dailytrends?geo=${encodeURIComponent(geoParam)}&ns=15`,
-    );
-    if (got.status !== 200) {
-      lastCollectorErrors.set("google", `HTTP ${got.status}`);
+    if (rss.status !== 200) {
+      lastCollectorErrors.set("google", `HTTP ${rss.status}`);
       return [];
     }
-    const body = got.body;
-    // The endpoint prefixes )]}' — strip before parse.
-    const json = JSON.parse(body.replace(/^\)\]\}',?\s*/, "")) as {
-      default?: {
-        trendingSearchesDays?: {
-          trendingSearches?: { title?: { query?: string }; approxTraffic?: string }[];
-        }[];
-      };
-    };
-    const days = json.default?.trendingSearchesDays ?? [];
-    const out: TrendCandidate[] = [];
-    for (const day of days) {
-      for (const search of day.trendingSearches ?? []) {
-        const parsed = parseGoogleTrend(search as Record<string, unknown>);
-        if (parsed) {
-          const c = mk(parsed.title, parsed.traffic ?? 1, "google");
-          if (c) out.push(c);
-        }
-      }
+    const parsed = parseGoogleTrendsRss(rss.body);
+    if (parsed.length === 0) {
+      lastCollectorErrors.set("google", "200 OK but 0 RSS rows parsed");
+      return [];
     }
-    return out.slice(0, 30);
+    return parsed
+      .map((p) => mk(p.title, p.traffic ?? 1, "google"))
+      .filter((c): c is TrendCandidate => c != null)
+      .slice(0, 30);
   } catch (err) {
     lastCollectorErrors.set("google", err instanceof Error ? err.message : String(err));
     return [];
@@ -498,7 +469,11 @@ async function collectGoogleNewsFeed(feed: {
 }): Promise<TrendCandidate[]> {
   try {
     const url = `https://news.google.com/rss?hl=${encodeURIComponent(feed.hl)}&gl=${encodeURIComponent(feed.gl)}&ceid=${encodeURIComponent(feed.ceid)}`;
-    const res = await rawGet(url);
+    let res = await rawGet(url);
+    if (res.status === 503 || res.status === 429) {
+      await new Promise<void>((r) => setTimeout(r, 600));
+      res = await rawGet(url);
+    }
     if (res.status !== 200) {
       lastCollectorErrors.set("gnews", `HTTP ${res.status}`);
       return [];
@@ -524,7 +499,7 @@ async function collectGoogleNewsFeed(feed: {
 
 /**
  * Google News RSS for one macro-region — pools primary + extra regional feeds
- * in parallel so regional headlines reflect the whole bloc.
+ * with light pacing so Google News never trips burst-rate 503 throttling.
  * Keyless XML; titles + links only (rights model: never article text).
  */
 export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]> {
@@ -539,11 +514,18 @@ export async function collectGoogleNews(geo: TrendGeo): Promise<TrendCandidate[]
     seenKeys.add(k);
     return true;
   });
-  const batches = await Promise.all(
-    uniqueFeeds.map((f) =>
-      cachedCollect(`gnews-feed-${f.gl}-${f.hl}`, () => collectGoogleNewsFeed(f)),
-    ),
-  );
+  const batches: TrendCandidate[][] = [];
+  for (let i = 0; i < uniqueFeeds.length; i++) {
+    const f = uniqueFeeds[i]!;
+    const cacheKey = `gnews-feed-${f.gl}-${f.hl}`;
+    const wasWarm =
+      collectorCache.has(cacheKey) &&
+      Date.now() - (collectorCache.get(cacheKey)?.at ?? 0) < COLLECTOR_TTL_MS;
+    if (i > 0 && !wasWarm) {
+      await new Promise<void>((r) => setTimeout(r, 200));
+    }
+    batches.push(await cachedCollect(cacheKey, () => collectGoogleNewsFeed(f)));
+  }
   return mergeCandidates(batches.flat()).slice(0, 45);
 }
 

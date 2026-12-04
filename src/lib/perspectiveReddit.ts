@@ -25,6 +25,18 @@ import { guessLanguage } from "./perspectives";
 const SUBREDDITS = ["technology", "worldnews", "india", "indiatech", "pakistan", "programming", "computers", "science"];
 const UA = "Mozilla/5.0 (compatible; NavigatorsInsights/1.0; +https://localhost) research-sampler";
 
+function isWorkersRuntime(): boolean {
+  return (
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined"
+  );
+}
+
+function canFetchDirectRedditJson(): boolean {
+  if (!isWorkersRuntime()) return true;
+  return Boolean(process.env.REDDIT_CLIENT_ID?.trim() && process.env.REDDIT_CLIENT_SECRET?.trim());
+}
+
 interface RedditListingChild {
   data?: {
     id?: string;
@@ -120,8 +132,9 @@ export async function findReactionThread(
     } catch {
       rows = [];
     }
-    // Fallback: direct JSON (works from residential IPs; silently skipped when blocked).
-    if (rows.length === 0) {
+    // Fallback: direct JSON (works from residential IPs; skipped on Cloudflare
+    // Workers without OAuth credentials to eliminate guaranteed HTTP 403 loops).
+    if (rows.length === 0 && canFetchDirectRedditJson()) {
       const url = `https://www.reddit.com/r/${sub}/search.json?q=${encodeURIComponent(query)}&restrict_sr=1&sort=relevance&limit=5&t=month`;
       const payload = (await fetchJson(url)) as { data?: { children?: RedditListingChild[] } } | null;
       rows = (payload?.data?.children ?? [])
@@ -187,7 +200,8 @@ export async function fetchThreadComments(
     }
   }
 
-  // Fallback: direct JSON (residential IPs only; silently skipped when blocked).
+  // Fallback: direct JSON (residential IPs only; skipped on Workers without OAuth).
+  if (!canFetchDirectRedditJson()) return { comments: [], fetched: 0 };
   const url = `${permalink.replace(/\/$/, "")}.json?limit=${Math.min(cap, 100)}&sort=top&depth=1`;
   const payload = (await fetchJson(url)) as unknown;
   if (!Array.isArray(payload) || payload.length < 2) return { comments: [], fetched: 0 };

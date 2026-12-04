@@ -22,6 +22,14 @@ import { effectiveGeos } from "./trendGeos";
  */
 
 export const HEARTBEAT_DOC = "ops-heartbeat.json";
+export const ALERT_COOLDOWN_DOC = "ops-alert-cooldown.json";
+export const ALERT_COOLDOWN_MS = 6 * 3_600_000;
+export const ALERT_RATE_LIMIT_BACKOFF_MS = 12 * 3_600_000;
+
+export interface AlertCooldownState {
+  sentAtByCode: Record<string, number>;
+  rateLimitedUntil?: number;
+}
 
 /** One tick's worth of recorded truth. */
 export interface OpsHeartbeat {
@@ -166,25 +174,73 @@ export async function runWatchdog(now = Date.now()): Promise<{
 }
 
 /**
- * Deliver alerts. ntfy needs no account: subscribing to the topic on a phone
- * is the whole setup. Delivery is best-effort — an alert channel outage must
- * never break the watchdog's answer to the caller.
+ * Pure alert cooldown gate — prevents ntfy.sh HTTP 429 storms by ensuring each
+ * alert code fires at most once per cooldown window (default 6h) and respects
+ * a 12h backoff whenever ntfy answers 429.
  */
-export async function deliverAlerts(alerts: WatchdogAlert[]): Promise<void> {
+export function filterAlertsByCooldown(
+  alerts: readonly WatchdogAlert[],
+  state: AlertCooldownState,
+  now = Date.now(),
+  cooldownMs = ALERT_COOLDOWN_MS,
+): WatchdogAlert[] {
+  if (alerts.length === 0) return [];
+  if (state.rateLimitedUntil && now < state.rateLimitedUntil) return [];
+  return alerts.filter((a) => {
+    const last = state.sentAtByCode[a.code];
+    return !last || now - last >= cooldownMs;
+  });
+}
+
+/**
+ * Deliver alerts. ntfy needs no account: subscribing to the topic on a phone
+ * is the whole setup. Delivery is best-effort and deduplicated via KV cooldown
+ * so persistent degradations never trigger ntfy.sh HTTP 429 rate-limit loops.
+ */
+export async function deliverAlerts(
+  alerts: WatchdogAlert[],
+  now = Date.now(),
+): Promise<void> {
   if (alerts.length === 0) return;
   const topic = process.env.NTFY_TOPIC?.trim();
   const webhook = process.env.ALERT_WEBHOOK_URL?.trim();
-  const body = alerts.map((a) => `[${a.code}] ${a.message}\n  saw: ${a.observed}`).join("\n\n");
 
-  const posts: Promise<unknown>[] = [];
+  const stored = (await readDoc<AlertCooldownState>(ALERT_COOLDOWN_DOC).catch(() => null)) ?? {
+    sentAtByCode: {},
+  };
+  const state: AlertCooldownState = {
+    sentAtByCode: { ...(stored.sentAtByCode ?? {}) },
+    rateLimitedUntil: stored.rateLimitedUntil,
+  };
+  const dueAlerts = filterAlertsByCooldown(alerts, state, now);
+  if (dueAlerts.length === 0) return;
+
+  const body = dueAlerts.map((a) => `[${a.code}] ${a.message}\n  saw: ${a.observed}`).join("\n\n");
+
+  const posts: Promise<void>[] = [];
+  let deliveredAny = false;
+  let sawRateLimit = false;
+
   if (topic) {
     posts.push(
       fetch(`https://ntfy.sh/${topic}`, {
         method: "POST",
-        headers: { "Title": "Navigators Insights — ops alert", "Priority": "high", "Tags": "warning" },
+        headers: {
+          Title: "Navigators Insights — ops alert",
+          Priority: "high",
+          Tags: "warning",
+        },
         body,
         signal: AbortSignal.timeout(10_000),
-      }).catch((err) => console.warn("[ops] ntfy delivery failed:", err?.message ?? err)),
+      })
+        .then((res) => {
+          if (res.status === 429) {
+            sawRateLimit = true;
+          } else if (res.ok) {
+            deliveredAny = true;
+          }
+        })
+        .catch((err) => console.warn("[ops] ntfy delivery failed:", err?.message ?? err)),
     );
   }
   if (webhook) {
@@ -194,9 +250,27 @@ export async function deliverAlerts(alerts: WatchdogAlert[]): Promise<void> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: body, text: body }),
         signal: AbortSignal.timeout(10_000),
-      }).catch((err) => console.warn("[ops] webhook delivery failed:", err?.message ?? err)),
+      })
+        .then((res) => {
+          if (res.ok) deliveredAny = true;
+        })
+        .catch((err) => console.warn("[ops] webhook delivery failed:", err?.message ?? err)),
     );
   }
-  if (posts.length > 0) await Promise.allSettled(posts);
-  else console.warn(`[ops] alerts fired with no channel configured:\n${body}`);
+  if (posts.length > 0) {
+    await Promise.allSettled(posts);
+    if (sawRateLimit) {
+      state.rateLimitedUntil = now + ALERT_RATE_LIMIT_BACKOFF_MS;
+    }
+    if (deliveredAny) {
+      for (const a of dueAlerts) {
+        state.sentAtByCode[a.code] = now;
+      }
+    }
+    if (sawRateLimit || deliveredAny) {
+      await writeDoc(ALERT_COOLDOWN_DOC, state).catch(() => undefined);
+    }
+  } else {
+    console.warn(`[ops] alerts fired with no channel configured:\n${body}`);
+  }
 }

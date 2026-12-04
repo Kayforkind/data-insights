@@ -24,7 +24,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         return new Response(new Uint8Array(bytes), {
           headers: {
             "Content-Type": "image/jpeg",
-            "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+            "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800",
+            "CDN-Cache-Control": "public, max-age=604800",
             "X-Content-Type-Options": "nosniff",
           },
         });

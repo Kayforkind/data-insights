@@ -502,9 +502,21 @@ async function fetchRedditOAuthToken(): Promise<string | null> {
   }
 }
 
+function isWorkersRuntime(): boolean {
+  return (
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined"
+  );
+}
+
 async function fetchRedditJson(cursors: CursorBatch): Promise<SourcePayload> {
   const subs = ["technology", "science", "netsec"];
   const oauthToken = await fetchRedditOAuthToken();
+  // Reddit blocks unauthenticated .json requests from Cloudflare Worker IPs
+  // with HTTP 403; skip cleanly instead of burning 6 doomed subrequests/tick.
+  if (!oauthToken && isWorkersRuntime()) {
+    return { events: [], notModified: true };
+  }
   const baseHost = oauthToken ? "https://oauth.reddit.com" : "https://www.reddit.com";
   const extraHeaders = oauthToken ? { Authorization: `Bearer ${oauthToken}` } : undefined;
 

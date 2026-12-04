@@ -4,6 +4,28 @@ const nextConfig: NextConfig = {
   // The floating dev-tools badge overlaps buttons and images in the corner
   // of the page; keep it off so the UI is never obscured.
   devIndicators: false,
+  rewrites: async () => [
+    {
+      source: "/.well-known/security.txt",
+      destination: "/api/security-txt",
+    },
+  ],
+  redirects: async () => [
+    { source: "/security.txt", destination: "/.well-known/security.txt", permanent: true },
+    { source: "/security", destination: "/contact", permanent: true },
+    { source: "/bugbounty", destination: "/contact", permanent: true },
+    { source: "/bug-bounty", destination: "/contact", permanent: true },
+    { source: "/responsible-disclosure", destination: "/contact", permanent: true },
+    { source: "/vulnerability-disclosure", destination: "/contact", permanent: true },
+    { source: "/privacy-policy", destination: "/privacy", permanent: true },
+    { source: "/contact-us", destination: "/contact", permanent: true },
+    { source: "/about-us", destination: "/about", permanent: true },
+    { source: "/company", destination: "/about", permanent: true },
+    { source: "/team", destination: "/about", permanent: true },
+    { source: "/leadership", destination: "/about", permanent: true },
+    { source: "/press", destination: "/about", permanent: true },
+    { source: "/pricing", destination: "/", permanent: true },
+  ],
   headers: async () => [
     {
       source: "/:path*",
@@ -23,6 +45,28 @@ const nextConfig: NextConfig = {
       source: "/trends",
       headers: [
         { key: "Cache-Control", value: "public, s-maxage=60, stale-while-revalidate=300" },
+        { key: "CDN-Cache-Control", value: "public, max-age=60, stale-while-revalidate=300" },
+      ],
+    },
+    {
+      source: "/sitemap.xml",
+      headers: [
+        { key: "Cache-Control", value: "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" },
+        { key: "CDN-Cache-Control", value: "public, max-age=900, stale-while-revalidate=3600" },
+      ],
+    },
+    {
+      source: "/(robots\\.txt|llms\\.txt|ads\\.txt)",
+      headers: [
+        { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" },
+        { key: "CDN-Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+      ],
+    },
+    {
+      source: "/api/story-image/:path*",
+      headers: [
+        { key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800" },
+        { key: "CDN-Cache-Control", value: "public, max-age=604800, stale-while-revalidate=604800" },
       ],
     },
   ],

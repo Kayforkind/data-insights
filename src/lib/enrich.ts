@@ -125,13 +125,20 @@ async function cachedModels(key: string, fetcher: () => Promise<string[]>): Prom
  * live because its free pool rotates, with one alias kept as a floor so a
  * catalog hiccup cannot take the provider out of the chain entirely.
  */
+let kiloAuthRejectedUntil = 0;
+
 async function kiloModels(apiKey: string): Promise<string[]> {
+  if (Date.now() < kiloAuthRejectedUntil) return [];
   const discovered = await cachedModels("kilocode", async () => {
     try {
       const res = await fetch("https://api.kilo.ai/api/gateway/models", {
         headers: { Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(10_000),
       });
+      if (res.status === 401 || res.status === 403) {
+        kiloAuthRejectedUntil = Date.now() + 6 * 3_600_000;
+        return [];
+      }
       if (!res.ok) return [];
       const data = (await res.json()) as { data?: { id: string }[] };
       return freeKiloModels((data.data ?? []).map((m) => m.id));
@@ -139,6 +146,7 @@ async function kiloModels(apiKey: string): Promise<string[]> {
       return [];
     }
   });
+  if (Date.now() < kiloAuthRejectedUntil) return [];
   return discovered.length > 0 ? discovered : ["kilo-auto/free"];
 }
 
@@ -945,6 +953,13 @@ export async function chatJSON<T>(
 
       if (answer.kind === "http") {
         trace(`${provider.name}/${model} HTTP ${answer.status}`);
+        if (answer.status === 401 || answer.status === 403) {
+          if (provider.name === "kilocode") {
+            kiloAuthRejectedUntil = Date.now() + 6 * 3_600_000;
+          }
+          noteProviderMisconfigured(provider.name);
+          break modelLoop; // sibling models share the same rejected API key
+        }
         if (classifyHttpFailure(answer.status) === "provider") {
           noteProviderFailure(provider.name);
           continue;

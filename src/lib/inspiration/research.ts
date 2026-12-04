@@ -361,6 +361,12 @@ async function researchHackerNews(name: string): Promise<PersonFinding[]> {
 }
 
 async function researchReddit(name: string): Promise<PersonFinding[]> {
+  const isWorkers =
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+  if (isWorkers && !process.env.REDDIT_CLIENT_ID?.trim()) {
+    return [];
+  }
   const data = await fetchJson<{
     data?: {
       children?: {
