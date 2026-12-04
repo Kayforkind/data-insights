@@ -45,6 +45,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/trends" label="Trends" room="Live Story-Driven Trends" />
           <NavLink href="/analytics" label="Analytics" room="Data Analytics & Money Flows" />
           <NavLink href="/ideas" label="Ideas" room="Business & Startup Ideas" />
+          <NavLink href="/kits" label="Kits" room="Execution Operating Kits" />
           <NavLink href="/creators" label="Creators" room="Content Creator Studio" />
           <NavLink
             href="/report"
@@ -74,6 +75,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/trends" label="Trends" room="Live Trends" />
           <NavLink href="/analytics" label="Analytics" room="Data & Money Flows" />
           <NavLink href="/ideas" label="Ideas" room="Idea Engine" />
+          <NavLink href="/kits" label="Kits" room="Execution Kits" />
           <NavLink href="/creators" label="Creators" room="Creator Studio" />
           <MoreNavDropdown showInspiration={showInspiration} />
           <AdminNavBadge />

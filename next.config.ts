@@ -49,6 +49,13 @@ const nextConfig: NextConfig = {
       ],
     },
     {
+      source: "/kits/:path*",
+      headers: [
+        { key: "Cache-Control", value: "public, s-maxage=60, stale-while-revalidate=300" },
+        { key: "CDN-Cache-Control", value: "public, max-age=60, stale-while-revalidate=300" },
+      ],
+    },
+    {
       source: "/sitemap.xml",
       headers: [
         { key: "Cache-Control", value: "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" },

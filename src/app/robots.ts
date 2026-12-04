@@ -16,6 +16,7 @@ const PUBLIC_ALLOW = [
   "/api/capabilities",
   "/api/portal",
   "/api/ideas",
+  "/api/kits",
   "/api/trends",
   "/api/search",
   "/llms.txt",

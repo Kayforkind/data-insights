@@ -25,6 +25,7 @@ const TABS = [
 const GATED: Record<string, boolean> = { "/inspiration": true };
 
 const MORE = [
+  { href: "/kits", label: "Execution Kits", icon: "🧰" },
   { href: "/analytics", label: "Data & Money Flows", icon: "📊" },
   { href: "/creators", label: "Creator Studio", icon: "🎬" },
   { href: "/profile", label: "Saved & profile", icon: "🔖" },

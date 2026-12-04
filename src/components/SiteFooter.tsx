@@ -13,6 +13,7 @@ const ROOM_LINKS = [
   { href: "/trends", label: "Live Trends" },
   { href: "/analytics", label: "Data & Money Flows" },
   { href: "/ideas", label: "Startup Ideas" },
+  { href: "/kits", label: "Execution Kits" },
   { href: "/creators", label: "Creator Studio" },
   { href: "/report", label: "Daily Scout Report" },
   { href: "/weekly", label: "Weekly Synthesis" },

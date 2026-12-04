@@ -64,6 +64,8 @@ export const RATE_LIMITS = {
   profileWrite: { capacity: 15, refillPerMinute: 15 } as RateLimitConfig,
   // Bookmark toggle / note / share attribution calls.
   bookmarkWrite: { capacity: 40, refillPerMinute: 40 } as RateLimitConfig,
+  // Execution Kit personalized plan stress-test runs.
+  kitStressTest: { capacity: 10, refillPerMinute: 6 } as RateLimitConfig,
 } as const;
 
 /** Failure-streak backoff for the login route (token-bucket alone is too lenient). */

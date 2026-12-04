@@ -29,6 +29,7 @@ export async function GET() {
 - [Machine Capabilities & MCP Manifest (/api/capabilities)](${absUrl("/api/capabilities")})
 - [Live Stories Feed JSON (/api/portal)](${absUrl("/api/portal")})
 - [Searchable Opportunity Blueprints JSON (/api/ideas)](${absUrl("/api/ideas")})
+- [Execution Operating Kits & Evals JSON (/api/kits)](${absUrl("/api/kits")})
 - [Live Momentum & Trends JSON (/api/trends)](${absUrl("/api/trends")})
 - [Full-Text Story Search JSON (/api/search)](${absUrl("/api/search")})
 - [RSS 2.0 Media Feed (/feed.xml)](${absUrl("/feed.xml")})
@@ -45,6 +46,7 @@ export async function GET() {
 - [Daily Scout Report](${absUrl("/report")})
 - [Weekly Intelligence Synthesis](${absUrl("/weekly")})
 - [Startup & Business Opportunity Blueprints](${absUrl("/ideas")})
+- [Execution Operating Kits (Simulators, Redlines & Evals)](${absUrl("/kits")})
 - [Daily Brief Archive](${absUrl("/history")})
 
 ## Focus Topic Hubs

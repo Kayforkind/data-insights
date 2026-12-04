@@ -27,6 +27,7 @@ export async function GET() {
       { name: "search", method: "GET", path: "/api/search", description: "Weighted full-text search over the live archive (q, category, topic, limit, offset)." },
       { name: "trends", method: "GET", path: "/api/trends", description: "Topic/section momentum (last 24h vs 6-day baseline) plus cross-story themes." },
       { name: "ideas", method: "GET", path: "/api/ideas", description: "Full uncapped vault of grounded startup blueprints (limit, offset, category, sort=conviction|newest|signal|novelty, q)." },
+      { name: "execution_kits", method: "GET", path: "/api/kits", description: "Internet-challenged Execution Operating Kits with real-formula .xlsx simulators, verified directories, SKILL.md, and clean-room .jsonl AI evals." },
       { name: "generate_ideas", method: "POST", path: "/api/ideas/generate", description: "Create buildable ideas from live story assessments (requires X-Admin-Token header)." },
       { name: "story", method: "GET", path: "/story/{id}", description: "A single live story, its assessment, dissection anatomy, correction log, related stories, and moderated comments." },
       { name: "comments", method: "GET", path: "/api/stories/{id}/comments", description: "Moderated comments for a live story, including house-contributor replies. POST creates a comment (rate-limited, moderated)." },
