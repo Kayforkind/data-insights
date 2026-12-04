@@ -1,5 +1,6 @@
-import type { ExecutionKit, SimulatorInput } from "./types";
+import type { ExecutionKit, GenericSimulatorInput, SimulatorInput } from "./types";
 import { computeKitSimulation, DIASPORA_T1_RPM_USD, DOMESTIC_PK_RPM_USD } from "./simulation";
+import { computeGenericSimulation } from "./archetypeSimulator";
 import {
   buildWorkbookXlsx,
   buildZipArchive,
@@ -31,8 +32,192 @@ function csvCell(raw: string | number | boolean): string {
   return s;
 }
 
+function escXml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Generic 4-sheet OpenXML `.xlsx` builder with live recalculating Excel formulas for Archetype Kits. */
+function compileGenericKitWorkbookXlsx(
+  kit: ExecutionKit,
+  customGenericInput?: GenericSimulatorInput,
+): Uint8Array {
+  const spec = kit.archetypeSpec!;
+  const inp = customGenericInput ?? spec.defaults;
+  const sim = computeGenericSimulation(inp, spec);
+  const modelA = computeGenericSimulation({ ...inp, modelOption: "model-a" }, spec);
+  const modelB = computeGenericSimulation({ ...inp, modelOption: "model-b" }, spec);
+  const modelC = computeGenericSimulation({ ...inp, modelOption: "model-c" }, spec);
+
+  const sheet1: XlsxSheetSpec = {
+    name: "P&L & Unit Economics",
+    colWidths: [44, 20, 22, 46],
+    rows: [
+      [
+        { value: `${kit.title} — Financial Model`, style: "header" },
+        { value: "Input / Value", style: "header" },
+        { value: "Formula Output", style: "header" },
+        { value: "Benchmark & Source Notes", style: "header" },
+      ],
+      [
+        { value: "EDITABLE ASSUMPTIONS", style: "section" },
+        { value: "", style: "section" },
+        { value: "", style: "section" },
+        { value: "Modify Column B cells in Excel / Google Sheets to recalculate", style: "section" },
+      ],
+      [spec.sliders.volumeUnits.label, { value: inp.volumeUnits, style: "int" }, { value: spec.sliders.volumeUnits.unitSuffix }, "Primary operating volume over 9-month execution horizon"],
+      ["Loaded Unit Cost (USD)", { value: sim.unitCostUsd, style: "usd" }, { formula: "B3*B4", value: sim.totalBudgetUsd, style: "usd" }, `Selected tier & structure (${inp.tierOption} / ${inp.modelOption})`],
+      [spec.sliders.unitYieldUsd.label, { value: inp.unitYieldUsd, style: "usd" }, { formula: "B3*B5", value: Math.round(inp.volumeUnits * inp.unitYieldUsd), style: "usd" }, "Baseline gross economic yield before structure & mix"],
+      [spec.sliders.efficiencyOrMixPct.label, { value: inp.efficiencyOrMixPct / 100, style: "pct" }, { value: sim.effectiveLeakagePct / 100, style: "pct" }, "Column C = Effective Tax / Tariff / COGS / Denial Leakage Rate"],
+      [spec.sliders.receivableDelayDays.label, { value: inp.receivableDelayDays, style: "int" }, { value: "Days" }, "Working-capital cash settlement lag modeled on Sheet 2"],
+      [spec.sliders.upfrontBufferOrOffsetUsd.label, { value: inp.upfrontBufferOrOffsetUsd, style: "usd" }, { value: sim.revenueLines[3].amountUsd, style: "usd" }, "Net upfront buffer / offset captured in Months 1 & 3"],
+      [
+        { value: "PROGRAM / OPERATING COST BREAKDOWN", style: "section" },
+        { value: "Cost Share", style: "section" },
+        { value: "USD Formula Output", style: "section" },
+        { value: "Operational Notes", style: "section" },
+      ],
+      ...spec.costSplit.map((c, idx) => [
+        c.label,
+        { value: c.share, style: "pct" as const },
+        { formula: `B3*B4*B${10 + idx}`, value: sim.costLines[idx].amountUsd, style: "usd" as const },
+        c.note,
+      ]),
+      [
+        "TOTAL OPERATING / PROGRAM COST",
+        { formula: "SUM(B10:B14)", value: 1, style: "pct" },
+        { formula: "SUM(C10:C14)", value: sim.totalBudgetUsd, style: "usdBold" },
+        "Front-loaded cash outlay across Months 1–5",
+      ],
+      [
+        { value: "PROJECTED GROSS REVENUE / VALUE & NET P&L", style: "section" },
+        { value: "Stream", style: "section" },
+        { value: "USD Output", style: "section" },
+        { value: "Settlement & Value Mechanics", style: "section" },
+      ],
+      [sim.revenueLines[0].label, { value: "Core" }, { value: sim.revenueLines[0].amountUsd, style: "usd" }, sim.revenueLines[0].note],
+      [sim.revenueLines[1].label, { value: "Mix Premium" }, { value: sim.revenueLines[1].amountUsd, style: "usd" }, sim.revenueLines[1].note],
+      [sim.revenueLines[2].label, { value: "Expansion" }, { value: sim.revenueLines[2].amountUsd, style: "usd" }, sim.revenueLines[2].note],
+      [sim.revenueLines[3].label, { value: "Upfront Offset" }, { value: sim.revenueLines[3].amountUsd, style: "usd" }, sim.revenueLines[3].note],
+      [
+        "GROSS REVENUE / ECONOMIC VALUE",
+        { value: "Total" },
+        { formula: "SUM(C17:C20)", value: sim.grossRevenueUsd, style: "usdBold" },
+        "Combined 9-month operating revenue and offsets",
+      ],
+      [
+        `Less: ${spec.kpiLabels.leakageLabel}`,
+        { formula: "C6", value: sim.effectiveLeakagePct / 100, style: "pct" },
+        { formula: "(C17+C18+C19)*C6", value: sim.leakageUsd, style: "usd" },
+        "Effective leakage across tax, tariff, denial, or token COGS",
+      ],
+      [
+        "NET OPERATING PROFIT",
+        { value: "Formula →" },
+        { formula: "C21-C22-C15", value: sim.netProfitUsd, style: "usdBold" },
+        "Net profit after program CapEx/OpEx and structural leakage",
+      ],
+      [
+        "NET OPERATING MARGIN (%)",
+        { value: "Formula →" },
+        { formula: "IF(C21>0,C23/C21,0)", value: sim.netMarginPct / 100, style: "pct" },
+        "Target >= 20% buffer to survive execution & macro variance",
+      ],
+    ],
+  };
+
+  const cashRows: XlsxSheetSpec["rows"] = [
+    [
+      { value: "Month", style: "header" },
+      { value: "Operating Outflow (USD)", style: "header" },
+      { value: "Settled Cash Inflow (USD)", style: "header" },
+      { value: "Monthly Net Cash (USD)", style: "header" },
+      { value: "Cumulative Cash Position (USD)", style: "header" },
+    ],
+    ...sim.monthlyCashFlow.map((pt, idx) => {
+      const r = idx + 2;
+      const cumFormula = idx === 0 ? `D${r}` : `E${r - 1}+D${r}`;
+      return [
+        pt.label,
+        { value: pt.outflowUsd, style: "usd" as const },
+        { value: pt.inflowUsd, style: "usd" as const },
+        { formula: `C${r}-B${r}`, value: pt.inflowUsd - pt.outflowUsd, style: "usd" as const },
+        { formula: cumFormula, value: pt.cumulativeCashUsd, style: "usdBold" as const },
+      ];
+    }),
+    [
+      { value: "PEAK WORKING-CAPITAL TROUGH (MINIMUM CASH REQUIRED)", style: "section" },
+      { formula: "SUM(B2:B10)", value: sim.totalBudgetUsd, style: "usdBold" },
+      { formula: "SUM(C2:C10)", value: sim.monthlyCashFlow.reduce((a, b) => a + b.inflowUsd, 0), style: "usdBold" },
+      { value: "Worst Month Trough →", style: "section" },
+      { formula: "MIN(E2:E10)", value: -sim.peakCashTroughUsd, style: "usdBold" },
+    ],
+  ];
+
+  const sheet2: XlsxSheetSpec = {
+    name: "180-Day Cash Trough",
+    colWidths: [34, 24, 24, 24, 28],
+    rows: cashRows,
+  };
+
+  const sheet3: XlsxSheetSpec = {
+    name: "3-Scenario Sensitivity",
+    colWidths: [36, 28, 28, 28],
+    rows: [
+      [
+        { value: "Financial Metric", style: "header" },
+        { value: `A: ${spec.models[0].label}`, style: "header" },
+        { value: `B: ${spec.models[1].label}`, style: "header" },
+        { value: `C: ${spec.models[2].label}`, style: "header" },
+      ],
+      ["Total Cost / Budget (USD)", { value: modelA.totalBudgetUsd, style: "usd" }, { value: modelB.totalBudgetUsd, style: "usd" }, { value: modelC.totalBudgetUsd, style: "usd" }],
+      ["Gross Revenue / Value (USD)", { value: modelA.grossRevenueUsd, style: "usd" }, { value: modelB.grossRevenueUsd, style: "usd" }, { value: modelC.grossRevenueUsd, style: "usd" }],
+      [spec.kpiLabels.leakageLabel, { value: modelA.leakageUsd, style: "usd" }, { value: modelB.leakageUsd, style: "usd" }, { value: modelC.leakageUsd, style: "usd" }],
+      ["Net Operating Profit (USD)", { formula: "B3-B4-B2", value: modelA.netProfitUsd, style: "usdBold" }, { formula: "C3-C4-C2", value: modelB.netProfitUsd, style: "usdBold" }, { formula: "D3-D4-D2", value: modelC.netProfitUsd, style: "usdBold" }],
+      ["Net Operating Margin (%)", { formula: "IF(B3>0,B5/B3,0)", value: modelA.netMarginPct / 100, style: "pct" }, { formula: "IF(C3>0,C5/C3,0)", value: modelB.netMarginPct / 100, style: "pct" }, { formula: "IF(D3>0,D5/D3,0)", value: modelC.netMarginPct / 100, style: "pct" }],
+      ["Peak Working-Capital Trough (USD)", { value: modelA.peakCashTroughUsd, style: "usdBold" }, { value: modelB.peakCashTroughUsd, style: "usdBold" }, { value: modelC.peakCashTroughUsd, style: "usdBold" }],
+      ["Break-Even Volume Units", { value: modelA.breakEvenUnits, style: "int" }, { value: modelB.breakEvenUnits, style: "int" }, { value: modelC.breakEvenUnits, style: "int" }],
+    ],
+  };
+
+  const sheet4: XlsxSheetSpec = {
+    name: "Vetted Directory",
+    colWidths: [34, 24, 20, 40, 44, 44],
+    rows: [
+      [
+        { value: "Entity Name", style: "header" },
+        { value: "Category", style: "header" },
+        { value: "City / Region", style: "header" },
+        { value: "Verified URL", style: "header" },
+        { value: "Role / Typical Deal", style: "header" },
+        { value: "Recommended Outreach Angle", style: "header" },
+      ],
+      ...kit.directory.map((d) => [
+        d.name,
+        d.category,
+        d.cityOrRegion,
+        d.url,
+        d.typicalDealOrRole,
+        d.outreachAngle,
+      ]),
+    ],
+  };
+
+  return buildWorkbookXlsx([sheet1, sheet2, sheet3, sheet4]);
+}
+
 /** Tab 1–4 genuine OpenXML `.xlsx` workbook with real recalculating Excel formulas. */
-export function compileKitWorkbookXlsx(kit: ExecutionKit, customInput?: SimulatorInput): Uint8Array {
+export function compileKitWorkbookXlsx(
+  kit: ExecutionKit,
+  customInput?: SimulatorInput,
+  customGenericInput?: GenericSimulatorInput,
+): Uint8Array {
+  if (kit.archetypeSpec) {
+    return compileGenericKitWorkbookXlsx(kit, customGenericInput);
+  }
   const inp = customInput ?? kit.simulatorDefaults;
   const sim = computeKitSimulation(inp);
   const workForHire = computeKitSimulation({ ...inp, dealModel: "work-for-hire-tv" });
@@ -261,7 +446,7 @@ ${s.body}
   return `# Anti-Trap Contract Redlines, Deal Memo Clauses & Buyer Pitch Scripts
 > **Kit:** ${kit.title}  
 > **Jurisdiction:** ${kit.jurisdiction}  
-> **Disclaimer:** Commercial deal-structuring templates synthesized from practitioner benchmarks and regulatory frameworks. Review final executed contracts with qualified local legal counsel in Pakistan.
+> **Disclaimer:** Commercial deal-structuring templates synthesized from practitioner benchmarks and regulatory frameworks. Review final executed contracts with qualified legal counsel in ${kit.countryProfile.jurisdiction}.
 
 ---
 
@@ -323,7 +508,7 @@ ${kit.countryProfile.strategicAlignment.map((a) => `- ${a}`).join("\n")}
 
 ---
 
-## 12 Open-Internet Challenged Insider Claims
+## ${kit.challengedClaims.length} Open-Internet Challenged Insider Claims
 
 ${claims}
 
@@ -334,7 +519,35 @@ ${docu}
 `;
 }
 
-export function compileRpmSvgChart(): string {
+export function compileRpmSvgChart(kit?: ExecutionKit): string {
+  if (kit?.archetypeSpec) {
+    const chart = kit.archetypeSpec.primaryChartSpec;
+    const ys = [232, 328, 424] as const;
+    const barBlocks = chart.bars
+      .map((bar, idx) => {
+        const y = ys[idx];
+        const w = Math.max(40, Math.min(600, Math.round(bar.widthPx)));
+        const textX = Math.min(676, 64 + w + 14);
+        return `
+  <text x="64" y="${y}" fill="#dbe5f4" font-family="Arial, sans-serif" font-size="16" font-weight="bold">${escXml(bar.label)}</text>
+  <rect x="64" y="${y + 16}" width="600" height="42" rx="6" fill="#1a2f52"/>
+  <rect x="64" y="${y + 16}" width="${w}" height="42" rx="6" fill="${escXml(bar.color)}"/>
+  <text x="${textX}" y="${y + 43}" fill="#fde68a" font-family="Consolas, monospace" font-size="16" font-weight="bold">${escXml(bar.statText)}</text>`;
+      })
+      .join("\n");
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="${escXml(chart.title)}">
+  <rect width="960" height="540" fill="#0c172b"/>
+  <rect x="28" y="28" width="904" height="484" rx="14" fill="#11213d" stroke="#c89d4c" stroke-opacity="0.35"/>
+  <text x="64" y="82" fill="#e2bd6f" font-family="Georgia, serif" font-size="15" font-weight="bold" letter-spacing="3">${escXml(chart.kicker)}</text>
+  <text x="64" y="122" fill="#ffffff" font-family="Georgia, serif" font-size="28" font-weight="bold">${escXml(chart.title)}</text>
+  <text x="64" y="152" fill="#a8b7cf" font-family="Arial, sans-serif" font-size="15">${escXml(chart.subtitle)}</text>
+${barBlocks}
+  <text x="64" y="504" fill="#7c90b0" font-family="Arial, sans-serif" font-size="12">Source: NavigatorsLab Execution Operating Kit (${escXml(kit.slug)}) · Clean-room synthesis licensed for creator attribution</text>
+</svg>`;
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Diaspora vs Domestic YouTube RPM Asymmetry">
   <rect width="960" height="540" fill="#0c172b"/>
@@ -366,6 +579,54 @@ export function compileRpmSvgChart(): string {
 }
 
 export function compileCashFlowSvgChart(kit: ExecutionKit): string {
+  if (kit.archetypeSpec) {
+    const spec = kit.archetypeSpec;
+    const trap = computeGenericSimulation({ ...spec.defaults, modelOption: "model-a" }, spec);
+    const opt = computeGenericSimulation({ ...spec.defaults, modelOption: "model-c" }, spec);
+    const allVals = [
+      ...trap.monthlyCashFlow.map((p) => p.cumulativeCashUsd),
+      ...opt.monthlyCashFlow.map((p) => p.cumulativeCashUsd),
+      50_000,
+      -50_000,
+    ];
+    const maxV = Math.max(...allVals);
+    const minV = Math.min(...allVals);
+    const span = Math.max(1, maxV - minV);
+    const mapX = (m: number) => 90 + ((m - 1) / 8) * 790;
+    const mapY = (v: number) => 170 + ((maxV - v) / span) * 280;
+    const zeroY = mapY(0);
+    const trapPts = trap.monthlyCashFlow
+      .map((p) => `${mapX(p.month).toFixed(1)},${mapY(p.cumulativeCashUsd).toFixed(1)}`)
+      .join(" ");
+    const optPts = opt.monthlyCashFlow
+      .map((p) => `${mapX(p.month).toFixed(1)},${mapY(p.cumulativeCashUsd).toFixed(1)}`)
+      .join(" ");
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="9-Month Working-Capital Cash Trough Curve">
+  <rect width="960" height="540" fill="#0c172b"/>
+  <rect x="28" y="28" width="904" height="484" rx="14" fill="#11213d" stroke="#c89d4c" stroke-opacity="0.35"/>
+  <text x="64" y="76" fill="#e2bd6f" font-family="Georgia, serif" font-size="14" font-weight="bold" letter-spacing="3">NAVIGATORS INSIGHTS · 9-MONTH CASH-FLOW TROUGH</text>
+  <text x="64" y="114" fill="#ffffff" font-family="Georgia, serif" font-size="25" font-weight="bold">${escXml(spec.simulatorTitle)}</text>
+  <text x="64" y="142" fill="#a8b7cf" font-family="Arial, sans-serif" font-size="14">${escXml(spec.models[0].label)} vs. ${escXml(spec.models[2].label)}</text>
+  <line x1="90" y1="${zeroY.toFixed(1)}" x2="880" y2="${zeroY.toFixed(1)}" stroke="#64748b" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="52" y="${(zeroY + 4).toFixed(1)}" fill="#94a3b8" font-family="Consolas, monospace" font-size="12">$0</text>
+  <polyline fill="none" stroke="#ef4444" stroke-width="3.5" points="${trapPts}"/>
+  <polyline fill="none" stroke="#10b981" stroke-width="4" points="${optPts}"/>
+  ${opt.monthlyCashFlow
+    .map(
+      (p) =>
+        `<text x="${mapX(p.month).toFixed(1)}" y="476" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="13">${p.label}</text>`,
+    )
+    .join("")}
+  <rect x="470" y="176" width="14" height="14" rx="3" fill="#10b981"/>
+  <text x="492" y="188" fill="#6ee7b7" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Optimal Structure (Net: $${opt.netProfitUsd.toLocaleString("en-US")}, Trough: -$${opt.peakCashTroughUsd.toLocaleString("en-US")})</text>
+  <rect x="470" y="204" width="14" height="14" rx="3" fill="#ef4444"/>
+  <text x="492" y="216" fill="#fca5a5" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Trap Structure (Net: $${trap.netProfitUsd.toLocaleString("en-US")}, Trough: -$${trap.peakCashTroughUsd.toLocaleString("en-US")})</text>
+  <text x="64" y="502" fill="#7c90b0" font-family="Arial, sans-serif" font-size="12">Source: NavigatorsLab Execution Operating Kit (${escXml(kit.slug)})</text>
+</svg>`;
+  }
+
   const wf = computeKitSimulation({ ...kit.simulatorDefaults, dealModel: "work-for-hire-tv" });
   const hy = computeKitSimulation({ ...kit.simulatorDefaults, dealModel: "hybrid-digital-retained" });
   const allVals = [
@@ -418,6 +679,33 @@ export function compileCashFlowSvgChart(kit: ExecutionKit): string {
 }
 
 export function compileAgentSkillMarkdown(kit: ExecutionKit): string {
+  if (kit.archetypeSpec) {
+    const sk = kit.archetypeSpec.agentSkillSpec;
+    return `---
+name: ${sk.skillName}
+description: ${sk.description}
+version: 1.0.0
+source: https://insights.navigatorslab.com/admin/kits/${kit.slug}
+---
+
+# ${kit.title} — Personal Domain Advisor Skill
+
+${sk.roleSummary}
+
+## Non-Negotiable Ground-Truth Benchmarks
+${sk.nonNegotiableBenchmarks.map((b) => `- ${b}`).join("\n")}
+
+## Mandatory Checks When Advising a User
+${sk.mandatoryChecks.map((c, i) => `${i + 1}. ${c}`).join("\n")}
+
+## Verified Ecosystem Directory (${kit.directory.length} Live-Checked Entities)
+${kit.directory
+  .slice(0, 12)
+  .map((d) => `- **${d.name}** (${d.category} · ${d.cityOrRegion}): ${d.typicalDealOrRole} — ${d.url}`)
+  .join("\n")}
+`;
+  }
+
   return `---
 name: pakistan-drama-ott-economics-advisor
 description: Grounded insider advisor for Pakistani TV drama budgets, 180-day broadcaster cash-flow risk, YouTube diaspora RPM math, PEMRA/FBR/SBP rules, and contract redlines.
@@ -469,13 +757,14 @@ export function compileSingleArtifact(
   kit: ExecutionKit,
   artifact: KitArtifactKey,
   customInput?: SimulatorInput,
+  customGenericInput?: GenericSimulatorInput,
 ): CompiledArtifact {
   switch (artifact) {
     case "xlsx":
       return {
         filename: `${kit.slug}-pnl-simulator.xlsx`,
         contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        bytes: compileKitWorkbookXlsx(kit, customInput),
+        bytes: compileKitWorkbookXlsx(kit, customInput, customGenericInput),
       };
     case "directory":
       return {
@@ -503,9 +792,9 @@ export function compileSingleArtifact(
       };
     case "chart-rpm":
       return {
-        filename: "diaspora-vs-domestic-rpm-chart.svg",
+        filename: kit.archetypeSpec?.primaryChartFilename ?? "diaspora-vs-domestic-rpm-chart.svg",
         contentType: "image/svg+xml; charset=utf-8",
-        bytes: Buffer.from(compileRpmSvgChart(), "utf8"),
+        bytes: Buffer.from(compileRpmSvgChart(kit), "utf8"),
       };
     case "chart-cashflow":
       return {
@@ -530,13 +819,76 @@ export function compileSingleArtifact(
       return {
         filename: `${kit.slug}-complete-execution-kit.zip`,
         contentType: "application/zip",
-        bytes: compileKitBundleZip(kit, customInput),
+        bytes: compileKitBundleZip(kit, customInput, customGenericInput),
       };
   }
 }
 
 /** Compiles all 7 folders into one ready-to-unzip Complete Execution Kit bundle. */
-export function compileKitBundleZip(kit: ExecutionKit, customInput?: SimulatorInput): Uint8Array {
+export function compileKitBundleZip(
+  kit: ExecutionKit,
+  customInput?: SimulatorInput,
+  customGenericInput?: GenericSimulatorInput,
+): Uint8Array {
+  if (kit.archetypeSpec) {
+    const chartFile = kit.archetypeSpec.primaryChartFilename;
+    const readme = `# ${kit.title}
+
+Thank you for unlocking this NavigatorsLab Execution Operating Kit.
+
+## Contents (7-Part Action Bundle)
+1. \`01-financial-model/${kit.slug}-pnl-simulator.xlsx\` — 4-tab Excel/Google Sheets workbook with live recalculating formulas.
+2. \`02-vetted-directory/${kit.slug}-vetted-directory.csv\` — ${kit.directory.length} HTTP-verified regulators, vendors, benchmarks & ecosystem entities.
+3. \`03-contract-shield/anti-trap-deal-memo-and-redlines.md\` — ${kit.contractRedlines.length} protective contract redline clauses + ${kit.outreachTemplates.length} outreach scripts.
+4. \`04-master-dossier/internet-challenged-master-dossier.md\` — Jurisdiction structural matrix + ${kit.challengedClaims.length} open-internet challenged claims.
+5. \`05-execution-roadmap/90-day-execution-roadmap.csv\` — Sequenced 90-day rollout schedule with explicit kill-gates.
+6. \`06-creator-media-pack/\` — Broadcast-ready SVG data charts + documentary script architecture.
+7. \`07-ai-agent-pack/\` — Drop-in \`SKILL.md\` advisor + ${kit.evalScenarios.length} clean-room \`.jsonl\` domain evaluation scenarios.
+`;
+
+    const entries: ZipEntryInput[] = [
+      { name: "README.md", data: readme },
+      {
+        name: `01-financial-model/${kit.slug}-pnl-simulator.xlsx`,
+        data: compileKitWorkbookXlsx(kit, customInput, customGenericInput),
+      },
+      {
+        name: `02-vetted-directory/${kit.slug}-vetted-directory.csv`,
+        data: compileDirectoryCsv(kit),
+      },
+      {
+        name: "03-contract-shield/anti-trap-deal-memo-and-redlines.md",
+        data: compileRedlinesMarkdown(kit),
+      },
+      {
+        name: "04-master-dossier/internet-challenged-master-dossier.md",
+        data: compileMasterDossierMarkdown(kit),
+      },
+      {
+        name: "05-execution-roadmap/90-day-execution-roadmap.csv",
+        data: compileRoadmapCsv(kit),
+      },
+      {
+        name: `06-creator-media-pack/${chartFile}`,
+        data: compileRpmSvgChart(kit),
+      },
+      {
+        name: "06-creator-media-pack/180-day-cash-trough-chart.svg",
+        data: compileCashFlowSvgChart(kit),
+      },
+      {
+        name: "07-ai-agent-pack/SKILL.md",
+        data: compileAgentSkillMarkdown(kit),
+      },
+      {
+        name: `07-ai-agent-pack/${kit.slug}-ai-evals.jsonl`,
+        data: compileEvalJsonl(kit),
+      },
+    ];
+
+    return buildZipArchive(entries);
+  }
+
   const readme = `# ${kit.title}
 
 Thank you for unlocking this NavigatorsLab Execution Operating Kit.

@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { getExecutionKit } from "@/lib/kits/registry";
 import { clampSimulatorInput, computeKitSimulation } from "@/lib/kits/simulation";
+import { clampGenericInput, computeGenericSimulation } from "@/lib/kits/archetypeSimulator";
 import { clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
-import type { DealModel, ProductionTier, SimulationOutput } from "@/lib/kits/types";
+import type {
+  ArchetypeSpec,
+  DealModel,
+  GenericModelId,
+  GenericSimulationOutput,
+  GenericTierId,
+  ProductionTier,
+  SimulationOutput,
+} from "@/lib/kits/types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +29,12 @@ interface StressTestRequestBody {
   receivableDelayDays?: unknown;
   withholdingTaxPct?: unknown;
   brandSponsorshipUsd?: unknown;
+  modelOption?: unknown;
+  tierOption?: unknown;
+  volumeUnits?: unknown;
+  unitYieldUsd?: unknown;
+  efficiencyOrMixPct?: unknown;
+  upfrontBufferOrOffsetUsd?: unknown;
   goalNote?: unknown;
 }
 
@@ -28,10 +43,83 @@ export interface StressTestReport {
   headline: string;
   availableCashUsd: number;
   cashGapUsd: number;
-  simulation: SimulationOutput;
+  simulation: SimulationOutput | GenericSimulationOutput;
   redFlags: string[];
   recommendedMoves: string[];
   goalNoteEcho?: string;
+}
+
+function evaluateGenericStressTest(
+  availableCashUsd: number,
+  sim: GenericSimulationOutput,
+  spec: ArchetypeSpec,
+  goalNote?: string,
+): StressTestReport {
+  const redFlags: string[] = [];
+  const recommendedMoves: string[] = [];
+  const rules = spec.stressTestRules;
+  const cashGapUsd = Math.max(0, sim.peakCashTroughUsd - availableCashUsd);
+
+  if (cashGapUsd > 0) {
+    redFlags.push(
+      `Working-capital shortfall in Month ${sim.peakTroughMonth}: your $${availableCashUsd.toLocaleString("en-US")} cash reserve is $${cashGapUsd.toLocaleString("en-US")} below the $${sim.peakCashTroughUsd.toLocaleString("en-US")} peak cash trough.`,
+    );
+    recommendedMoves.push(
+      `Resize initial scope closer to ${Math.max(spec.sliders.volumeUnits.min, Math.floor((availableCashUsd / Math.max(1, sim.unitCostUsd)) * 0.72))} ${spec.sliders.volumeUnits.unitSuffix} OR secure at least $${Math.ceil(cashGapUsd * 1.15).toLocaleString("en-US")} in upfront deposits / offsets before Month 1 commitments.`,
+    );
+  }
+
+  if (sim.input.modelOption === rules.trapModelId) {
+    redFlags.push(rules.trapRedFlag);
+    recommendedMoves.push(rules.trapMove);
+  }
+
+  if (sim.input.efficiencyOrMixPct < rules.lowMixThresholdPct) {
+    redFlags.push(rules.lowMixRedFlag);
+    recommendedMoves.push(rules.lowMixMove);
+  }
+
+  if (sim.input.receivableDelayDays >= rules.highDelayThresholdDays) {
+    redFlags.push(rules.highDelayRedFlag);
+    recommendedMoves.push(rules.highDelayMove);
+  }
+
+  if (sim.netMarginPct < 15) {
+    redFlags.push(
+      `Thin operating margin (${sim.netMarginPct}%): a 10% cost overrun, regulatory hold, or pricing slip pushes this execution plan into net loss.`,
+    );
+    recommendedMoves.push(rules.fallbackMoves[0]);
+  }
+
+  if (recommendedMoves.length < 3) {
+    recommendedMoves.push(rules.fallbackMoves[0]);
+    recommendedMoves.push(rules.fallbackMoves[1]);
+  }
+
+  let verdict: StressTestReport["verdict"] = "GO";
+  let headline = `Fundable Structure — Projected +$${sim.netProfitUsd.toLocaleString("en-US")} Net Profit (${sim.netMarginPct}% Margin)`;
+
+  if (cashGapUsd > 0 || sim.netProfitUsd <= 0) {
+    verdict = "RESTRUCTURE";
+    headline =
+      cashGapUsd > 0
+        ? `Restructure Required — $${cashGapUsd.toLocaleString("en-US")} Cash Shortfall Hits in Month ${sim.peakTroughMonth}`
+        : `Restructure Required — Projected Net Loss of -$${Math.abs(sim.netProfitUsd).toLocaleString("en-US")}`;
+  } else if (redFlags.length >= 2 || sim.netMarginPct < 22) {
+    verdict = "CAUTION";
+    headline = `Viable With Guardrails — ${redFlags.length} Structural Risk${redFlags.length === 1 ? "" : "s"} Must Be Redlined First`;
+  }
+
+  return {
+    verdict,
+    headline,
+    availableCashUsd,
+    cashGapUsd,
+    simulation: sim,
+    redFlags,
+    recommendedMoves: Array.from(new Set(recommendedMoves)).slice(0, 4),
+    ...(goalNote ? { goalNoteEcho: goalNote } : {}),
+  };
 }
 
 function evaluateStressTest(
@@ -148,6 +236,40 @@ export async function POST(req: Request, { params }: RouteCtx) {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
+  const goalNote =
+    typeof body.goalNote === "string" ? body.goalNote.trim().slice(0, 280) : undefined;
+
+  if (kit.archetypeSpec) {
+    const spec = kit.archetypeSpec;
+    const genericInput = clampGenericInput(
+      {
+        modelOption: body.modelOption as GenericModelId | undefined,
+        tierOption: body.tierOption as GenericTierId | undefined,
+        volumeUnits: body.volumeUnits !== undefined ? Number(body.volumeUnits) : undefined,
+        unitYieldUsd: body.unitYieldUsd !== undefined ? Number(body.unitYieldUsd) : undefined,
+        efficiencyOrMixPct:
+          body.efficiencyOrMixPct !== undefined ? Number(body.efficiencyOrMixPct) : undefined,
+        receivableDelayDays:
+          body.receivableDelayDays !== undefined ? Number(body.receivableDelayDays) : undefined,
+        upfrontBufferOrOffsetUsd:
+          body.upfrontBufferOrOffsetUsd !== undefined
+            ? Number(body.upfrontBufferOrOffsetUsd)
+            : undefined,
+      },
+      spec,
+    );
+    const genericSim = computeGenericSimulation(genericInput, spec);
+    const rawCash = Number(body.availableCashUsd);
+    const availableCashUsd = Number.isFinite(rawCash)
+      ? Math.max(5_000, Math.min(25_000_000, Math.round(rawCash)))
+      : spec.defaultReserveUsd;
+    const report = evaluateGenericStressTest(availableCashUsd, genericSim, spec, goalNote);
+    return NextResponse.json(report, {
+      status: 200,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
+
   const input = clampSimulatorInput(
     {
       episodes: body.episodes !== undefined ? Number(body.episodes) : undefined,
@@ -173,9 +295,6 @@ export async function POST(req: Request, { params }: RouteCtx) {
   const availableCashUsd = Number.isFinite(rawCash)
     ? Math.max(5_000, Math.min(5_000_000, Math.round(rawCash)))
     : Math.round(sim.totalBudgetUsd * 0.6);
-
-  const goalNote =
-    typeof body.goalNote === "string" ? body.goalNote.trim().slice(0, 280) : undefined;
 
   const report = evaluateStressTest(availableCashUsd, sim, goalNote);
   return NextResponse.json(report, {

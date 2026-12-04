@@ -88,3 +88,19 @@ In 2026, consumers do not pay `$19` to read static homework — they pay for **f
 - **Phase 3 — Live Stripe Checkout + Metered Agent API (`v3.0` MCP):**
   - Connect Stripe `$19` single-kit / `$29/mo` Pro Pass + signed R2 downloads + metered developer API keys.
 - **Phase 4 — Clean-Room `.jsonl` AI Dataset Storefront (`/datasets`) + `HTTP 402` / TollBit Rollout.**
+
+
+---
+
+## 6. Batch #1 Shipped Log (2026-12-04 — Private Admin Review at `/admin/kits`)
+
+Per Salar's **5-at-a-time gated batch cadence**, built the **Universal Parameterized Archetype Simulator Engine (`src/lib/kits/archetypeSimulator.ts`)** and shipped **Batch #1 (5 new full-depth kits)** alongside Flagship Kit #1 (now **6 live kits total**, `72` challenged claims, `122` HTTP-200 verified directory entities, `42` contract redlines, and `96` clean-room `.jsonl` AI evaluation scenarios):
+
+1. `pakistan-drama-ott-studio-economics` — *Pakistan Prime-Time Drama, YouTube Diaspora & OTT Studio Operating Kit* (Flagship #1)
+2. `vp-engineering-90-day-ai-turnaround` — *VP Engineering First-90-Days, DORA Stability & AI Org Turnaround Operating Kit* (`93/100`)
+3. `us-independent-clinic-prior-auth-margins` — *US Independent Specialty Clinic, Prior-Auth Defense & Payer-Mix Operating Kit* (`94/100`)
+4. `cross-border-private-label-tariff-kit` — *Cross-Border Private-Label Supply Chain, Section 301 Tariff & Landed-Cost Operating Kit* (`94/100`)
+5. `b2b-ai-agent-enterprise-saas-soc2-kit` — *B2B AI Agent & Enterprise SaaS Unit Economics, Inference COGS & SOC2 Procurement Kit* (`94/100`)
+6. `uae-dubai-freezone-banking-tax-kit` — *Dubai & UAE Free-Zone Structuring, QFZP 0% Tax Compliance & Corporate Banking Operating Kit* (`95/100`)
+
+**Status:** All 6 kits remain gated inside `/admin/kits` behind admin auth. **Batch #2 (`5` kits) is paused awaiting Salar's review and explicit go-ahead.**

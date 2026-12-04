@@ -3,9 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { computeKitSimulation } from "@/lib/kits/simulation";
+import { computeGenericSimulation } from "@/lib/kits/archetypeSimulator";
 import type {
   DealModel,
   ExecutionKit,
+  GenericModelId,
+  GenericSimulatorInput,
+  GenericTierId,
   KitBuyerLens,
   ProductionTier,
   SimulatorInput,
@@ -76,24 +80,55 @@ export function ExecutionKitWorkspace({
   const [unlockStatus, setUnlockStatus] = useState<string | null>(null);
   const [unlockBusy, setUnlockBusy] = useState(false);
 
-  // Interactive P&L & Cash-Trough Simulator state
+  // Interactive P&L & Cash-Trough Simulator state (supports Flagship Kit #1 + Archetype Kits)
+  const spec = kit.archetypeSpec;
   const [simInput, setSimInput] = useState<SimulatorInput>(kit.simulatorDefaults);
   const sim = useMemo(() => computeKitSimulation(simInput), [simInput]);
+  const [genInput, setGenInput] = useState<GenericSimulatorInput>(
+    spec?.defaults ?? {
+      modelOption: "model-b",
+      tierOption: "tier-2",
+      volumeUnits: 10,
+      unitYieldUsd: 10_000,
+      efficiencyOrMixPct: 50,
+      receivableDelayDays: 60,
+      upfrontBufferOrOffsetUsd: 25_000,
+    },
+  );
+  const genSim = useMemo(
+    () => (spec ? computeGenericSimulation(genInput, spec) : null),
+    [genInput, spec],
+  );
 
   // Directory category filter & copy feedback
   const [dirFilter, setDirFilter] = useState<string>("All");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Stress-Test My Plan state
-  const [availableCashUsd, setAvailableCashUsd] = useState<number>(180_000);
+  const [availableCashUsd, setAvailableCashUsd] = useState<number>(
+    spec?.defaultReserveUsd ?? 180_000,
+  );
   const [goalNote, setGoalNote] = useState<string>(
-    "16-episode Karachi thriller targeting diaspora YouTube + MENA Arabic dubbing",
+    spec?.defaultGoalNote ??
+      "16-episode Karachi thriller targeting diaspora YouTube + MENA Arabic dubbing",
   );
   const [stressBusy, setStressBusy] = useState(false);
   const [stressResult, setStressResult] = useState<StressTestResult | null>(null);
   const [stressError, setStressError] = useState<string | null>(null);
 
   const downloadQuery = useMemo(() => {
+    if (spec) {
+      const p = new URLSearchParams({
+        model: genInput.modelOption,
+        tier: genInput.tierOption,
+        units: String(genInput.volumeUnits),
+        yield: String(genInput.unitYieldUsd),
+        mix: String(genInput.efficiencyOrMixPct),
+        delay: String(genInput.receivableDelayDays),
+        buffer: String(genInput.upfrontBufferOrOffsetUsd),
+      });
+      return p.toString();
+    }
     const p = new URLSearchParams({
       episodes: String(simInput.episodes),
       tier: simInput.productionTier,
@@ -106,7 +141,7 @@ export function ExecutionKitWorkspace({
       sponsor: String(simInput.brandSponsorshipUsd),
     });
     return p.toString();
-  }, [simInput]);
+  }, [genInput, simInput, spec]);
 
   const artifactHref = (artifact: string) =>
     `/api/kits/${kit.slug}/download?artifact=${encodeURIComponent(artifact)}&${downloadQuery}`;
@@ -172,11 +207,19 @@ export function ExecutionKitWorkspace({
       const res = await fetch(`/api/kits/${kit.slug}/stress-test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...simInput,
-          availableCashUsd,
-          goalNote,
-        }),
+        body: JSON.stringify(
+          spec
+            ? {
+                ...genInput,
+                availableCashUsd,
+                goalNote,
+              }
+            : {
+                ...simInput,
+                availableCashUsd,
+                goalNote,
+              },
+        ),
       });
       if (!res.ok) {
         const errData = (await res.json().catch(() => ({}))) as { error?: string };
@@ -193,18 +236,20 @@ export function ExecutionKitWorkspace({
   };
 
   // Inline SVG coordinates for the 9-Month Cumulative Cash-Flow Curve
+  const activeCashFlow = genSim ? genSim.monthlyCashFlow : sim.monthlyCashFlow;
+  const activeNetProfitUsd = genSim ? genSim.netProfitUsd : sim.netProfitUsd;
   const cashCurve = useMemo(() => {
-    const vals = [...sim.monthlyCashFlow.map((m) => m.cumulativeCashUsd), 25_000, -50_000];
+    const vals = [...activeCashFlow.map((m) => m.cumulativeCashUsd), 25_000, -50_000];
     const maxV = Math.max(...vals);
     const minV = Math.min(...vals);
     const span = Math.max(1, maxV - minV);
     const xOf = (m: number) => 42 + ((m - 1) / 8) * 530;
     const yOf = (v: number) => 18 + ((maxV - v) / span) * 144;
-    const points = sim.monthlyCashFlow
+    const points = activeCashFlow
       .map((p) => `${xOf(p.month).toFixed(1)},${yOf(p.cumulativeCashUsd).toFixed(1)}`)
       .join(" ");
     return { xOf, yOf, zeroY: yOf(0), points };
-  }, [sim.monthlyCashFlow]);
+  }, [activeCashFlow]);
 
   const visibleClaims = unlocked ? kit.challengedClaims : kit.challengedClaims.slice(0, 4);
 
@@ -308,7 +353,7 @@ export function ExecutionKitWorkspace({
             </h2>
           </div>
           <span className="rounded-full border border-rule bg-surface-2 px-3 py-1 text-xs font-medium text-muted">
-            World Bank 2025 + SBP + FBR Aligned
+            {spec?.regionBadgeLabel ?? "World Bank 2025 + SBP + FBR Aligned"}
           </span>
         </div>
 
@@ -373,7 +418,8 @@ export function ExecutionKitWorkspace({
               Deliverable #1 ($25 Value) · Interactive P&amp;L &amp; Working-Capital Model
             </div>
             <h2 className="mt-1 font-serif-display text-2xl font-semibold text-ink sm:text-3xl">
-              Live Drama Budget, Diaspora RPM &amp; 180-Day Cash-Trough Simulator
+              {spec?.simulatorTitle ??
+                "Live Drama Budget, Diaspora RPM & 180-Day Cash-Trough Simulator"}
             </h2>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -414,125 +460,257 @@ export function ExecutionKitWorkspace({
               )}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs">
-                <span className="font-medium text-ink">Deal Structure</span>
-                <select
+            {spec ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs">
+                    <span className="font-medium text-ink">{spec.modelLabel}</span>
+                    <select
+                      disabled={!unlocked}
+                      value={genInput.modelOption}
+                      onChange={(e) =>
+                        setGenInput((s) => ({
+                          ...s,
+                          modelOption: e.target.value as GenericModelId,
+                        }))
+                      }
+                      className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
+                    >
+                      {spec.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block text-xs">
+                    <span className="font-medium text-ink">{spec.tierLabel}</span>
+                    <select
+                      disabled={!unlocked}
+                      value={genInput.tierOption}
+                      onChange={(e) =>
+                        setGenInput((s) => ({
+                          ...s,
+                          tierOption: e.target.value as GenericTierId,
+                        }))
+                      }
+                      className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
+                    >
+                      {spec.tiers.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <SliderField
+                  label={spec.sliders.volumeUnits.label}
+                  valueDisplay={`${genInput.volumeUnits.toLocaleString("en-US")} ${spec.sliders.volumeUnits.unitSuffix}`}
+                  min={spec.sliders.volumeUnits.min}
+                  max={spec.sliders.volumeUnits.max}
+                  step={spec.sliders.volumeUnits.step}
+                  value={genInput.volumeUnits}
                   disabled={!unlocked}
-                  value={simInput.dealModel}
-                  onChange={(e) =>
-                    setSimInput((s) => ({ ...s, dealModel: e.target.value as DealModel }))
-                  }
-                  className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
-                >
-                  <option value="work-for-hire-tv">Work-for-Hire TV (0% YT)</option>
-                  <option value="hybrid-digital-retained">Hybrid Digital-Retained (45% YT)</option>
-                  <option value="diaspora-youtube-first">Diaspora YouTube-First (100% YT)</option>
-                </select>
-              </label>
+                  onChange={(v) => setGenInput((s) => ({ ...s, volumeUnits: v }))}
+                />
 
-              <label className="block text-xs">
-                <span className="font-medium text-ink">Production Tier</span>
-                <select
+                <SliderField
+                  label={spec.sliders.unitYieldUsd.label}
+                  valueDisplay={`${fmtUsd(genInput.unitYieldUsd)} ${spec.sliders.unitYieldUsd.unitSuffix}`}
+                  min={spec.sliders.unitYieldUsd.min}
+                  max={spec.sliders.unitYieldUsd.max}
+                  step={spec.sliders.unitYieldUsd.step}
+                  value={genInput.unitYieldUsd}
                   disabled={!unlocked}
-                  value={simInput.productionTier}
-                  onChange={(e) =>
-                    setSimInput((s) => ({
-                      ...s,
-                      productionTier: e.target.value as ProductionTier,
-                    }))
-                  }
-                  className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
-                >
-                  <option value="lean-digital">Lean Digital (PKR 1.75M/ep)</option>
-                  <option value="standard-primetime">Standard Prime-Time (PKR 3.2M/ep)</option>
-                  <option value="tentpole-a-list">A-List Tentpole (PKR 4.4M/ep)</option>
-                </select>
-              </label>
-            </div>
+                  onChange={(v) => setGenInput((s) => ({ ...s, unitYieldUsd: v }))}
+                />
 
-            <SliderField
-              label="Episodes in Serial"
-              valueDisplay={`${simInput.episodes} eps`}
-              min={6}
-              max={60}
-              step={2}
-              value={simInput.episodes}
-              disabled={!unlocked}
-              onChange={(v) => setSimInput((s) => ({ ...s, episodes: v }))}
-            />
+                <SliderField
+                  label={spec.sliders.efficiencyOrMixPct.label}
+                  valueDisplay={`${genInput.efficiencyOrMixPct}% (Leakage ${genSim?.effectiveLeakagePct ?? 0}%)`}
+                  min={spec.sliders.efficiencyOrMixPct.min}
+                  max={spec.sliders.efficiencyOrMixPct.max}
+                  step={spec.sliders.efficiencyOrMixPct.step}
+                  value={genInput.efficiencyOrMixPct}
+                  disabled={!unlocked}
+                  onChange={(v) => setGenInput((s) => ({ ...s, efficiencyOrMixPct: v }))}
+                />
 
-            <SliderField
-              label="Avg YouTube Views / Episode"
-              valueDisplay={`${simInput.viewsPerEpMillions.toFixed(1)}M views`}
-              min={1}
-              max={35}
-              step={0.5}
-              value={simInput.viewsPerEpMillions}
-              disabled={!unlocked}
-              onChange={(v) => setSimInput((s) => ({ ...s, viewsPerEpMillions: v }))}
-            />
+                <SliderField
+                  label={spec.sliders.receivableDelayDays.label}
+                  valueDisplay={`${genInput.receivableDelayDays} ${spec.sliders.receivableDelayDays.unitSuffix}`}
+                  min={spec.sliders.receivableDelayDays.min}
+                  max={spec.sliders.receivableDelayDays.max}
+                  step={spec.sliders.receivableDelayDays.step}
+                  value={genInput.receivableDelayDays}
+                  disabled={!unlocked}
+                  onChange={(v) => setGenInput((s) => ({ ...s, receivableDelayDays: v }))}
+                />
 
-            <SliderField
-              label="UK / US / UAE / CA Diaspora View Share"
-              valueDisplay={`${simInput.diasporaViewSharePct}% (Blended $${sim.blendedYoutubeRpmUsd.toFixed(2)} RPM)`}
-              min={5}
-              max={60}
-              step={1}
-              value={simInput.diasporaViewSharePct}
-              disabled={!unlocked}
-              onChange={(v) => setSimInput((s) => ({ ...s, diasporaViewSharePct: v }))}
-            />
+                <SliderField
+                  label={spec.sliders.upfrontBufferOrOffsetUsd.label}
+                  valueDisplay={fmtUsd(genInput.upfrontBufferOrOffsetUsd)}
+                  min={spec.sliders.upfrontBufferOrOffsetUsd.min}
+                  max={spec.sliders.upfrontBufferOrOffsetUsd.max}
+                  step={spec.sliders.upfrontBufferOrOffsetUsd.step}
+                  value={genInput.upfrontBufferOrOffsetUsd}
+                  disabled={!unlocked}
+                  onChange={(v) => setGenInput((s) => ({ ...s, upfrontBufferOrOffsetUsd: v }))}
+                />
+              </>
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs">
+                    <span className="font-medium text-ink">Deal Structure</span>
+                    <select
+                      disabled={!unlocked}
+                      value={simInput.dealModel}
+                      onChange={(e) =>
+                        setSimInput((s) => ({ ...s, dealModel: e.target.value as DealModel }))
+                      }
+                      className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
+                    >
+                      <option value="work-for-hire-tv">Work-for-Hire TV (0% YT)</option>
+                      <option value="hybrid-digital-retained">Hybrid Digital-Retained (45% YT)</option>
+                      <option value="diaspora-youtube-first">Diaspora YouTube-First (100% YT)</option>
+                    </select>
+                  </label>
 
-            <SliderField
-              label="Broadcaster Payment Delay"
-              valueDisplay={`${simInput.receivableDelayDays} days`}
-              min={30}
-              max={210}
-              step={15}
-              value={simInput.receivableDelayDays}
-              disabled={!unlocked}
-              onChange={(v) => setSimInput((s) => ({ ...s, receivableDelayDays: v }))}
-            />
+                  <label className="block text-xs">
+                    <span className="font-medium text-ink">Production Tier</span>
+                    <select
+                      disabled={!unlocked}
+                      value={simInput.productionTier}
+                      onChange={(e) =>
+                        setSimInput((s) => ({
+                          ...s,
+                          productionTier: e.target.value as ProductionTier,
+                        }))
+                      }
+                      className="mt-1 w-full rounded border border-rule bg-surface px-2.5 py-2 text-xs text-ink disabled:opacity-65"
+                    >
+                      <option value="lean-digital">Lean Digital (PKR 1.75M/ep)</option>
+                      <option value="standard-primetime">Standard Prime-Time (PKR 3.2M/ep)</option>
+                      <option value="tentpole-a-list">A-List Tentpole (PKR 4.4M/ep)</option>
+                    </select>
+                  </label>
+                </div>
 
-            <SliderField
-              label="Upfront Brand Integrations (USD)"
-              valueDisplay={fmtUsd(simInput.brandSponsorshipUsd)}
-              min={0}
-              max={150_000}
-              step={5_000}
-              value={simInput.brandSponsorshipUsd}
-              disabled={!unlocked}
-              onChange={(v) => setSimInput((s) => ({ ...s, brandSponsorshipUsd: v }))}
-            />
+                <SliderField
+                  label="Episodes in Serial"
+                  valueDisplay={`${simInput.episodes} eps`}
+                  min={6}
+                  max={60}
+                  step={2}
+                  value={simInput.episodes}
+                  disabled={!unlocked}
+                  onChange={(v) => setSimInput((s) => ({ ...s, episodes: v }))}
+                />
+
+                <SliderField
+                  label="Avg YouTube Views / Episode"
+                  valueDisplay={`${simInput.viewsPerEpMillions.toFixed(1)}M views`}
+                  min={1}
+                  max={35}
+                  step={0.5}
+                  value={simInput.viewsPerEpMillions}
+                  disabled={!unlocked}
+                  onChange={(v) => setSimInput((s) => ({ ...s, viewsPerEpMillions: v }))}
+                />
+
+                <SliderField
+                  label="UK / US / UAE / CA Diaspora View Share"
+                  valueDisplay={`${simInput.diasporaViewSharePct}% (Blended $${sim.blendedYoutubeRpmUsd.toFixed(2)} RPM)`}
+                  min={5}
+                  max={60}
+                  step={1}
+                  value={simInput.diasporaViewSharePct}
+                  disabled={!unlocked}
+                  onChange={(v) => setSimInput((s) => ({ ...s, diasporaViewSharePct: v }))}
+                />
+
+                <SliderField
+                  label="Broadcaster Payment Delay"
+                  valueDisplay={`${simInput.receivableDelayDays} days`}
+                  min={30}
+                  max={210}
+                  step={15}
+                  value={simInput.receivableDelayDays}
+                  disabled={!unlocked}
+                  onChange={(v) => setSimInput((s) => ({ ...s, receivableDelayDays: v }))}
+                />
+
+                <SliderField
+                  label="Upfront Brand Integrations (USD)"
+                  valueDisplay={fmtUsd(simInput.brandSponsorshipUsd)}
+                  min={0}
+                  max={150_000}
+                  step={5_000}
+                  value={simInput.brandSponsorshipUsd}
+                  disabled={!unlocked}
+                  onChange={(v) => setSimInput((s) => ({ ...s, brandSponsorshipUsd: v }))}
+                />
+              </>
+            )}
           </div>
 
           {/* Live Financial Output & Cash-Flow Curve */}
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <KpiTile
-                label="Total Production Budget"
-                primary={fmtUsd(sim.totalBudgetUsd)}
-                secondary={`${fmtCrore(sim.totalBudgetPkr)} (${fmtUsd(sim.costPerEpisodeUsd)}/ep)`}
-              />
-              <KpiTile
-                label="Projected Gross Revenue"
-                primary={fmtUsd(sim.revenueUsd.totalGross)}
-                secondary={`Diaspora YT: ${fmtUsd(sim.revenueUsd.diasporaYoutube)}`}
-              />
-              <KpiTile
-                label="Net Producer Profit"
-                primary={fmtUsd(sim.netProfitUsd)}
-                secondary={`${sim.netMarginPct}% Net Margin`}
-                tone={sim.netProfitUsd >= 0 ? "positive" : "danger"}
-              />
-              <KpiTile
-                label="Peak Cash Trough Needed"
-                primary={fmtUsd(sim.peakCashTroughUsd)}
-                secondary={`Hits Month ${sim.peakTroughMonth} (${fmtCrore(sim.peakCashTroughPkr)})`}
-                tone="warn"
-              />
-            </div>
+            {spec && genSim ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <KpiTile
+                  label={spec.kpiLabels.totalBudget}
+                  primary={fmtUsd(genSim.totalBudgetUsd)}
+                  secondary={`${fmtUsd(genSim.unitCostUsd)} / ${spec.sliders.volumeUnits.unitSuffix}`}
+                />
+                <KpiTile
+                  label={spec.kpiLabels.grossRevenue}
+                  primary={fmtUsd(genSim.grossRevenueUsd)}
+                  secondary={`Mix Premium: ${fmtUsd(genSim.revenueLines[1].amountUsd)}`}
+                />
+                <KpiTile
+                  label={spec.kpiLabels.netProfit}
+                  primary={fmtUsd(genSim.netProfitUsd)}
+                  secondary={`${genSim.netMarginPct}% Net Margin`}
+                  tone={genSim.netProfitUsd >= 0 ? "positive" : "danger"}
+                />
+                <KpiTile
+                  label={spec.kpiLabels.peakTrough}
+                  primary={fmtUsd(genSim.peakCashTroughUsd)}
+                  secondary={`Hits Month ${genSim.peakTroughMonth} · Break-even ${genSim.breakEvenUnits.toLocaleString("en-US")}`}
+                  tone="warn"
+                />
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <KpiTile
+                  label="Total Production Budget"
+                  primary={fmtUsd(sim.totalBudgetUsd)}
+                  secondary={`${fmtCrore(sim.totalBudgetPkr)} (${fmtUsd(sim.costPerEpisodeUsd)}/ep)`}
+                />
+                <KpiTile
+                  label="Projected Gross Revenue"
+                  primary={fmtUsd(sim.revenueUsd.totalGross)}
+                  secondary={`Diaspora YT: ${fmtUsd(sim.revenueUsd.diasporaYoutube)}`}
+                />
+                <KpiTile
+                  label="Net Producer Profit"
+                  primary={fmtUsd(sim.netProfitUsd)}
+                  secondary={`${sim.netMarginPct}% Net Margin`}
+                  tone={sim.netProfitUsd >= 0 ? "positive" : "danger"}
+                />
+                <KpiTile
+                  label="Peak Cash Trough Needed"
+                  primary={fmtUsd(sim.peakCashTroughUsd)}
+                  secondary={`Hits Month ${sim.peakTroughMonth} (${fmtCrore(sim.peakCashTroughPkr)})`}
+                  tone="warn"
+                />
+              </div>
+            )}
 
             {/* Revenue Mix Bar */}
             <div className="rounded-lg border border-rule bg-surface-2 p-4">
@@ -540,9 +718,11 @@ export function ExecutionKitWorkspace({
                 <span>9-Month Working-Capital Cash-Flow Curve (USD)</span>
                 <span className="font-mono text-[11px] text-muted">
                   Break-even:{" "}
-                  {sim.breakEvenViewsPerEpMillions > 0
-                    ? `${sim.breakEvenViewsPerEpMillions}M views/ep`
-                    : "Covered by broadcast + sponsor fees"}
+                  {spec && genSim
+                    ? `${genSim.breakEvenUnits.toLocaleString("en-US")} ${spec.sliders.volumeUnits.unitSuffix}`
+                    : sim.breakEvenViewsPerEpMillions > 0
+                      ? `${sim.breakEvenViewsPerEpMillions}M views/ep`
+                      : "Covered by broadcast + sponsor fees"}
                 </span>
               </div>
               <svg
@@ -565,11 +745,11 @@ export function ExecutionKitWorkspace({
                 </text>
                 <polyline
                   fill="none"
-                  stroke={sim.netProfitUsd >= 0 ? "#10b981" : "#ef4444"}
+                  stroke={activeNetProfitUsd >= 0 ? "#10b981" : "#ef4444"}
                   strokeWidth="3"
                   points={cashCurve.points}
                 />
-                {sim.monthlyCashFlow.map((pt) => {
+                {activeCashFlow.map((pt) => {
                   const cx = cashCurve.xOf(pt.month);
                   const cy = cashCurve.yOf(pt.cumulativeCashUsd);
                   return (
@@ -594,13 +774,39 @@ export function ExecutionKitWorkspace({
                   );
                 })}
               </svg>
-              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-rule pt-3 text-[11.5px] text-ink-soft sm:grid-cols-5">
-                <div>TV Fee: <strong className="text-ink">{fmtUsd(sim.revenueUsd.broadcastFee)}</strong></div>
-                <div>PK YT: <strong className="text-ink">{fmtUsd(sim.revenueUsd.domesticYoutube)}</strong></div>
-                <div>Diaspora YT: <strong className="text-emerald-700 dark:text-emerald-300">{fmtUsd(sim.revenueUsd.diasporaYoutube)}</strong></div>
-                <div>Dubbing: <strong className="text-ink">{fmtUsd(sim.revenueUsd.dubbingAndSyndication)}</strong></div>
-                <div>Tax Leak: <strong className="text-rose-600 dark:text-rose-400">-{fmtUsd(sim.withholdingTaxUsd)}</strong></div>
-              </div>
+              {spec && genSim ? (
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-rule pt-3 text-[11.5px] text-ink-soft sm:grid-cols-5">
+                  <div>
+                    Core: <strong className="text-ink">{fmtUsd(genSim.revenueLines[0].amountUsd)}</strong>
+                  </div>
+                  <div>
+                    Mix Upside:{" "}
+                    <strong className="text-emerald-700 dark:text-emerald-300">
+                      {fmtUsd(genSim.revenueLines[1].amountUsd)}
+                    </strong>
+                  </div>
+                  <div>
+                    Expansion: <strong className="text-ink">{fmtUsd(genSim.revenueLines[2].amountUsd)}</strong>
+                  </div>
+                  <div>
+                    Offset: <strong className="text-ink">{fmtUsd(genSim.revenueLines[3].amountUsd)}</strong>
+                  </div>
+                  <div>
+                    Leakage ({genSim.effectiveLeakagePct}%):{" "}
+                    <strong className="text-rose-600 dark:text-rose-400">
+                      -{fmtUsd(genSim.leakageUsd)}
+                    </strong>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-rule pt-3 text-[11.5px] text-ink-soft sm:grid-cols-5">
+                  <div>TV Fee: <strong className="text-ink">{fmtUsd(sim.revenueUsd.broadcastFee)}</strong></div>
+                  <div>PK YT: <strong className="text-ink">{fmtUsd(sim.revenueUsd.domesticYoutube)}</strong></div>
+                  <div>Diaspora YT: <strong className="text-emerald-700 dark:text-emerald-300">{fmtUsd(sim.revenueUsd.diasporaYoutube)}</strong></div>
+                  <div>Dubbing: <strong className="text-ink">{fmtUsd(sim.revenueUsd.dubbingAndSyndication)}</strong></div>
+                  <div>Tax Leak: <strong className="text-rose-600 dark:text-rose-400">-{fmtUsd(sim.withholdingTaxUsd)}</strong></div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -814,10 +1020,11 @@ export function ExecutionKitWorkspace({
               Deliverable #7 ($15 Value) · Grounded Feasibility Auditor
             </div>
             <h2 className="mt-1 font-serif-display text-2xl font-semibold text-ink">
-              Stress-Test Your Exact Production Plan
+              {spec?.stressTestTitle ?? "Stress-Test Your Exact Production Plan"}
             </h2>
             <p className="mt-1.5 text-sm text-ink-soft">
-              Enter your actual working-capital reserve and goal; we test it against the simulator, 150-day receivable trough, and Pakistan tax/contract constraints.
+              {spec?.stressTestSubtitle ??
+                "Enter your actual working-capital reserve and goal; we test it against the simulator, 150-day receivable trough, and Pakistan tax/contract constraints."}
             </p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-[220px_1fr_auto]">
@@ -912,7 +1119,8 @@ export function ExecutionKitWorkspace({
                   Deliverable #2 ($20 Value) · HTTP-Verified Ecosystem Directory
                 </div>
                 <h2 className="mt-1 font-serif-display text-2xl font-semibold text-ink">
-                  {kit.directory.length} Live-Verified Regulators, Broadcasters, Studios &amp; Global Buyers
+                  {spec?.directoryHeading ??
+                    `${kit.directory.length} Live-Verified Regulators, Broadcasters, Studios & Global Buyers`}
                 </h2>
               </div>
               {unlocked ? (
@@ -1128,7 +1336,7 @@ export function ExecutionKitWorkspace({
                   href={artifactHref("chart-rpm")}
                   className="rounded-md border border-gold/50 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold hover:bg-gold/20"
                 >
-                  Download RPM Chart (.svg) ↓
+                  {spec?.primaryChartButtonLabel ?? "Download RPM Chart (.svg) ↓"}
                 </a>
                 <a
                   href={artifactHref("chart-cashflow")}
@@ -1227,7 +1435,7 @@ export function ExecutionKitWorkspace({
                       href={artifactHref("evals")}
                       className="gold-gradient rounded-md px-3 py-1.5 text-xs font-semibold text-navy-deep"
                     >
-                      Download 16 Evals (.jsonl) ↓
+                      Download {kit.evalScenarios.length} Evals (.jsonl) ↓
                     </a>
                   </>
                 ) : null}

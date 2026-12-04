@@ -50,13 +50,7 @@ export interface CountryStructuralProfile {
 
 export interface ChallengedClaim {
   id: string;
-  category:
-    | "Unit Economics"
-    | "Distribution & RPM"
-    | "Cash-Flow & Payment Terms"
-    | "IP & Contract Traps"
-    | "Regulatory & Tax"
-    | "Platform & Market Structure";
+  category: string;
   headline: string;
   trustTier: ClaimTrustTier;
   insiderClaim: string;
@@ -72,13 +66,7 @@ export interface ChallengedClaim {
 export interface DirectoryEntity {
   id: string;
   name: string;
-  category:
-    | "Regulator & Tax"
-    | "Broadcaster / Buyer"
-    | "Production House"
-    | "Regional OTT"
-    | "Global Buyer / Platform"
-    | "Macro & Research";
+  category: string;
   cityOrRegion: string;
   url: string;
   httpVerified: boolean;
@@ -215,6 +203,142 @@ export interface SimulationOutput {
   monthlyCashFlow: readonly MonthlyCashPoint[];
 }
 
+export type GenericModelId = "model-a" | "model-b" | "model-c";
+export type GenericTierId = "tier-1" | "tier-2" | "tier-3";
+
+export interface GenericSimulatorInput {
+  modelOption: GenericModelId;
+  tierOption: GenericTierId;
+  volumeUnits: number;
+  unitYieldUsd: number;
+  efficiencyOrMixPct: number;
+  receivableDelayDays: number;
+  upfrontBufferOrOffsetUsd: number;
+}
+
+export interface GenericSimulationOutput {
+  input: GenericSimulatorInput;
+  unitCostUsd: number;
+  totalBudgetUsd: number;
+  costLines: readonly { label: string; amountUsd: number; note: string }[];
+  revenueLines: readonly { label: string; amountUsd: number; note: string }[];
+  grossRevenueUsd: number;
+  effectiveLeakagePct: number;
+  leakageUsd: number;
+  netProfitUsd: number;
+  netMarginPct: number;
+  peakCashTroughUsd: number;
+  peakTroughMonth: number;
+  breakEvenUnits: number;
+  monthlyCashFlow: readonly MonthlyCashPoint[];
+}
+
+export interface ArchetypeSliderSpec {
+  label: string;
+  unitSuffix: string;
+  min: number;
+  max: number;
+  step: number;
+  isUsd?: boolean;
+  isPct?: boolean;
+}
+
+export interface ArchetypeModelSpec {
+  id: GenericModelId;
+  label: string;
+  unitCostMultiplier: number;
+  grossCaptureMultiplier: number;
+  ancillaryPerUnitUsd: number;
+  leakageMultiplier: number;
+  upfrontCaptureShare: number;
+}
+
+export interface ArchetypeTierSpec {
+  id: GenericTierId;
+  label: string;
+  baseUnitCostUsd: number;
+}
+
+export interface ArchetypeChartBar {
+  label: string;
+  widthPx: number;
+  color: string;
+  statText: string;
+}
+
+export interface ArchetypeSpec {
+  archetypeId: string;
+  simulatorTitle: string;
+  regionBadgeLabel: string;
+  directoryHeading: string;
+  stressTestTitle: string;
+  stressTestSubtitle: string;
+  defaultReserveUsd: number;
+  defaultGoalNote: string;
+  primaryChartFilename: string;
+  primaryChartButtonLabel: string;
+  primaryChartSpec: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    bars: readonly [ArchetypeChartBar, ArchetypeChartBar, ArchetypeChartBar];
+  };
+  agentSkillSpec: {
+    skillName: string;
+    description: string;
+    roleSummary: string;
+    nonNegotiableBenchmarks: readonly string[];
+    mandatoryChecks: readonly string[];
+  };
+  modelLabel: string;
+  models: readonly [ArchetypeModelSpec, ArchetypeModelSpec, ArchetypeModelSpec];
+  tierLabel: string;
+  tiers: readonly [ArchetypeTierSpec, ArchetypeTierSpec, ArchetypeTierSpec];
+  sliders: {
+    volumeUnits: ArchetypeSliderSpec;
+    unitYieldUsd: ArchetypeSliderSpec;
+    efficiencyOrMixPct: ArchetypeSliderSpec;
+    receivableDelayDays: ArchetypeSliderSpec;
+    upfrontBufferOrOffsetUsd: ArchetypeSliderSpec;
+  };
+  baseLeakageRatePct: number;
+  mixYieldBoostFactor: number;
+  mixLeakageCutFactor: number;
+  costSplit: readonly [
+    { label: string; share: number; note: string },
+    { label: string; share: number; note: string },
+    { label: string; share: number; note: string },
+    { label: string; share: number; note: string },
+    { label: string; share: number; note: string },
+  ];
+  revenueLabels: readonly [
+    { label: string; note: string },
+    { label: string; note: string },
+    { label: string; note: string },
+    { label: string; note: string },
+  ];
+  kpiLabels: {
+    totalBudget: string;
+    grossRevenue: string;
+    netProfit: string;
+    peakTrough: string;
+    leakageLabel: string;
+  };
+  stressTestRules: {
+    trapModelId: GenericModelId;
+    trapRedFlag: string;
+    trapMove: string;
+    lowMixThresholdPct: number;
+    lowMixRedFlag: string;
+    lowMixMove: string;
+    highDelayThresholdDays: number;
+    highDelayRedFlag: string;
+    highDelayMove: string;
+    fallbackMoves: readonly [string, string];
+  };
+  defaults: GenericSimulatorInput;
+}
+
 export interface ExecutionKit {
   slug: string;
   badge: string;
@@ -237,6 +361,7 @@ export interface ExecutionKit {
   newsDeltaKeywords: readonly string[];
   countryProfile: CountryStructuralProfile;
   simulatorDefaults: SimulatorInput;
+  archetypeSpec?: ArchetypeSpec;
   challengedClaims: readonly ChallengedClaim[];
   directory: readonly DirectoryEntity[];
   outreachTemplates: readonly OutreachTemplate[];

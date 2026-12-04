@@ -44,8 +44,8 @@ export default async function AdminHubPage() {
       href: "/admin/kits",
       kicker: "Monetization Prototype · v3",
       title: "Execution Operating Kits Lab",
-      stat: "Flagship Kit #1 + Master Plan",
-      desc: "Review the $125 → $19 Execution Kit prototype, test the interactive P&L and cash-trough simulator, download the 7-folder ZIP, and read the recorded v3 Master Plan.",
+      stat: "6 Live Kits (Flagship #1 + Batch #1) + Master Plan",
+      desc: "Review all 6 live Execution Kits (Pakistan Drama, VP Eng, US Clinic, Cross-Border Tariffs, B2B AI SaaS, Dubai/UAE Tax), test interactive simulators, download 7-folder ZIPs, and inspect the v3 Master Plan.",
     },
     {
       href: "/admin/subscribers",
@@ -138,27 +138,28 @@ export default async function AdminHubPage() {
               </span>
             </div>
             <h2 className="mt-1.5 font-serif-display text-2xl font-semibold text-ink sm:text-3xl">
-              Flagship Execution Kit #1 — Pakistan Drama, YouTube Diaspora &amp; OTT Studio Economics
+              6 Live Execution Operating Kits Ready for Review (Flagship #1 + Batch #1 of 5)
             </h2>
             <p className="mt-1.5 text-[13.5px] leading-6 text-ink-soft">
-              4-sheet real-formula <code className="text-xs">.xlsx</code> · 180-day cash-trough
-              simulator · 22 HTTP-verified entities · 7 contract redlines · broadcast SVG charts ·{" "}
-              <code className="text-xs">SKILL.md</code> + 16 <code className="text-xs">.jsonl</code>{" "}
-              evals · Plan Stress-Tester + recorded <code className="text-xs">v3</code> Master Plan.
+              Pakistan Drama &amp; OTT · VP Engineering Turnaround · US Specialty Clinic ·
+              Cross-Border Tariffs · B2B AI Agent SaaS · Dubai/UAE Free-Zone Tax — 122 HTTP-verified
+              entities · 42 contract redlines · 96 clean-room <code className="text-xs">.jsonl</code>{" "}
+              evals · live formula <code className="text-xs">.xlsx</code> &amp; stress-testers.
+              Batch #2 is paused awaiting your go-ahead.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              href="/admin/kits/pakistan-drama-ott-studio-economics"
+              href="/admin/kits"
               className="gold-gradient rounded-sm px-4 py-2 text-xs font-semibold text-navy-deep shadow transition hover:brightness-105"
             >
-              Review Flagship Kit #1 →
+              Review All 6 Kits in Lab →
             </Link>
             <Link
-              href="/admin/kits"
+              href="/admin/kits/vp-engineering-90-day-ai-turnaround"
               className="rounded-sm border border-rule px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-gold hover:text-gold"
             >
-              Kits Hub &amp; Master Plan
+              Open Batch #1 Kit #2
             </Link>
           </div>
         </div>

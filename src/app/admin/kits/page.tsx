@@ -135,42 +135,46 @@ export default async function AdminExecutionKitsPage() {
             Execution Operating Kits Lab (v3)
           </h1>
           <p className="mt-3 max-w-3xl text-[15px] leading-7 text-white/75">
-            Private operator staging room for Flagship Kit #1, downloadable Excel &amp; ZIP bundles,
-            and the recorded <code className="text-gold-soft">v1 → v3</code> Master Plan. Public{" "}
+            Private operator staging room for all{" "}
+            <strong className="text-white">{kits.length} live Execution Operating Kits</strong>{" "}
+            (Flagship #1 + Batch #1 of 5), downloadable Excel &amp; ZIP bundles, and the recorded{" "}
+            <code className="text-gold-soft">v1 → v3</code> Master Plan. Public{" "}
             <code className="text-gold-soft">/kits</code> URLs redirect here and all{" "}
             <code className="text-gold-soft">/api/kits/*</code> endpoints enforce admin auth until
-            you approve public launch.
+            you approve public launch. Batch #2 is paused awaiting your go-ahead.
           </p>
 
           <div className="mt-7 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-white/15 bg-white/5 p-3.5">
+              <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Live Review Kits</div>
+              <div className="mt-1 font-serif-display text-2xl font-semibold text-gold">{kits.length} Kits</div>
+            </div>
+            <div className="rounded-lg border border-white/15 bg-white/5 p-3.5">
               <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Value Stack</div>
-              <div className="mt-1 font-serif-display text-2xl font-semibold text-gold">$125 → $19</div>
+              <div className="mt-1 font-serif-display text-2xl font-semibold">$125+ → $19</div>
             </div>
             <div className="rounded-lg border border-white/15 bg-white/5 p-3.5">
-              <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Deliverables</div>
-              <div className="mt-1 font-serif-display text-2xl font-semibold">7-Part ZIP</div>
-            </div>
-            <div className="rounded-lg border border-white/15 bg-white/5 p-3.5">
-              <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Buyer Lenses</div>
-              <div className="mt-1 font-serif-display text-2xl font-semibold">3 Views</div>
+              <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Clean-Room Evals</div>
+              <div className="mt-1 font-serif-display text-2xl font-semibold">
+                {kits.reduce((acc, k) => acc + k.evalScenarios.length, 0)} JSONL
+              </div>
             </div>
             <div className="rounded-lg border border-white/15 bg-white/5 p-3.5">
               <div className="text-[10.5px] uppercase tracking-[0.16em] text-white/55">Quality Gate</div>
-              <div className="mt-1 font-serif-display text-2xl font-semibold">&ge; 85 / 100</div>
+              <div className="mt-1 font-serif-display text-2xl font-semibold">&ge; 90 / 100</div>
             </div>
           </div>
         </div>
       </header>
 
       <div className="mx-auto max-w-7xl space-y-12 px-5 py-10 sm:px-8">
-        {/* Live Flagship Prototype */}
+        {/* Live Flagship + Batch #1 Prototypes */}
         <section>
           <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
-            01 / Prototype Ready for Review
+            01 / Ready for Review · Flagship #1 + Batch #1 (5 New Verticals)
           </div>
           <h2 className="mt-1 font-serif-display text-3xl font-semibold text-ink">
-            Explore, Simulate &amp; Download Flagship Kit #1
+            Explore, Simulate &amp; Download All {kits.length} Live Kits
           </h2>
 
           <div className="mt-6 grid gap-6">
@@ -353,14 +357,14 @@ export default async function AdminExecutionKitsPage() {
         {/* Upcoming Synthesis Queue */}
         <section>
           <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
-            03 / Open-Internet Synthesis Queue
+            03 / Batch #2 Candidate Queue (Paused — Awaiting Your Go-Ahead)
           </div>
           <h2 className="mt-1 font-serif-display text-2xl font-semibold text-ink">
-            Next Flagship Kits Planned After Review
+            Next 5 Kits Queued After You Review Batch #1
           </h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Every upcoming kit must pass our 85/100 multi-source verification and working-calculator
-            gate before launch.
+            Per your 5-at-a-time rule, Batch #2 will not start until you review these 6 kits and
+            confirm which 5 verticals (or custom YouTube interviews) to run next.
           </p>
 
           <div className="mt-5 grid gap-4 md:grid-cols-3">

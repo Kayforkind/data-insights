@@ -32,17 +32,28 @@ function readZipEntries(buf: Uint8Array): Map<string, Buffer> {
   return out;
 }
 
-test("Flagship Kit #1 passes >= 85/100 completeness gate with real verified depth", () => {
+test("All 6 Execution Kits (Flagship #1 + Batch #1) pass >= 85/100 completeness gate with verified depth", () => {
   const kits = listExecutionKits();
-  assert.ok(kits.length >= 1);
-  const kit = getExecutionKit("pakistan-drama-ott-studio-economics");
-  assert.ok(kit, "Flagship Kit #1 must exist");
-  assert.ok(kit.completenessScore >= 85);
-  assert.ok(kit.challengedClaims.length >= 12);
-  assert.ok(kit.directory.length >= 20);
-  assert.ok(kit.contractRedlines.length >= 7);
-  assert.ok(kit.evalScenarios.length >= 15);
-  assert.ok(kit.directory.every((d) => d.url.startsWith("https://") && d.httpVerified));
+  assert.equal(kits.length, 6, "Expected Flagship #1 + 5 Batch #1 kits");
+
+  const seenSlugs = new Set<string>();
+  for (const kit of kits) {
+    assert.ok(!seenSlugs.has(kit.slug), `Duplicate kit slug: ${kit.slug}`);
+    seenSlugs.add(kit.slug);
+    assert.ok(kit.completenessScore >= 85, `${kit.slug} completenessScore below 85`);
+    assert.ok(kit.challengedClaims.length >= 12, `${kit.slug} must have >=12 challenged claims`);
+    assert.ok(kit.directory.length >= 20, `${kit.slug} must have >=20 verified entities`);
+    assert.ok(kit.contractRedlines.length >= 7, `${kit.slug} must have >=7 contract redlines`);
+    assert.ok(kit.outreachTemplates.length >= 3, `${kit.slug} must have >=3 outreach templates`);
+    assert.ok(kit.roadmap.length >= 5, `${kit.slug} must have >=5 roadmap milestones`);
+    assert.ok(kit.creatorHooks.length >= 8, `${kit.slug} must have >=8 creator hooks`);
+    assert.ok(kit.documentaryOutline.length >= 6, `${kit.slug} must have >=6 documentary acts`);
+    assert.ok(kit.evalScenarios.length >= 16, `${kit.slug} must have >=16 clean-room evals`);
+    assert.ok(
+      kit.directory.every((d) => d.url.startsWith("https://") && d.httpVerified),
+      `${kit.slug} has unverified or non-HTTPS directory URL`,
+    );
+  }
 });
 
 test("computeKitSimulation models diaspora RPM arbitrage and 180-day cash-flow trough accurately", () => {
@@ -124,7 +135,44 @@ test("compileKitBundleZip packs all 7 folders cleanly with valid JSONL and SVG c
   assert.match(Buffer.from(chart.bytes).toString("utf8"), /<svg /);
 });
 
-test("/api/kits and POST /api/kits/[slug]/stress-test enforce admin auth and return live structured verdicts", async () => {
+test("compileKitWorkbookXlsx and compileKitBundleZip produce valid 4-sheet formulas and 10-file bundles for ALL 6 kits", () => {
+  for (const kit of listExecutionKits()) {
+    const xlsxBytes = compileKitWorkbookXlsx(kit);
+    assert.equal(xlsxBytes[0], 0x50, `${kit.slug} xlsx missing PK header`);
+    assert.equal(xlsxBytes[1], 0x4b, `${kit.slug} xlsx missing PK header`);
+    const xEntries = readZipEntries(xlsxBytes);
+    assert.ok(xEntries.has("[Content_Types].xml"));
+    assert.ok(xEntries.has("xl/worksheets/sheet1.xml"));
+    assert.ok(xEntries.has("xl/worksheets/sheet2.xml"));
+    assert.ok(xEntries.has("xl/worksheets/sheet3.xml"));
+    assert.ok(xEntries.has("xl/worksheets/sheet4.xml"));
+
+    const sheet1 = xEntries.get("xl/worksheets/sheet1.xml")!.toString("utf8");
+    const sheet2 = xEntries.get("xl/worksheets/sheet2.xml")!.toString("utf8");
+    assert.match(sheet1, /<f>SUM\(/, `${kit.slug} sheet1 missing SUM formula`);
+    assert.match(sheet2, /<f>MIN\(E2:E10\)<\/f>/, `${kit.slug} sheet2 missing MIN trough formula`);
+
+    const zipBytes = compileKitBundleZip(kit);
+    const zEntries = readZipEntries(zipBytes);
+    assert.equal(zEntries.size, 10, `${kit.slug} bundle should contain 10 entries`);
+    assert.ok(zEntries.has("README.md"));
+    assert.ok(zEntries.has("07-ai-agent-pack/SKILL.md"));
+
+    const lines = compileEvalJsonl(kit).trim().split("\n");
+    assert.equal(lines.length, kit.evalScenarios.length);
+    for (const line of lines) {
+      const parsed = JSON.parse(line) as { id: string; prompt: string; ground_truth_facts: string[] };
+      assert.ok(parsed.id && parsed.prompt && parsed.ground_truth_facts.length >= 2);
+    }
+
+    const chart = compileSingleArtifact(kit, "chart-rpm");
+    assert.match(Buffer.from(chart.bytes).toString("utf8"), /<svg /);
+    const cashChart = compileSingleArtifact(kit, "chart-cashflow");
+    assert.match(Buffer.from(cashChart.bytes).toString("utf8"), /<svg /);
+  }
+});
+
+test("/api/kits and POST /api/kits/[slug]/stress-test enforce admin auth across Flagship + Batch #1 Archetype Kits", async () => {
   const prevAdminToken = process.env.ADMIN_TOKEN;
   process.env.ADMIN_TOKEN = "unit-test-secret";
   try {
@@ -188,6 +236,71 @@ test("/api/kits and POST /api/kits/[slug]/stress-test enforce admin auth and ret
     assert.ok(report.cashGapUsd > 150_000);
     assert.ok(report.redFlags.length >= 2);
     assert.ok(report.recommendedMoves.length >= 2);
+
+    // Verify parameterized Archetype Kit stress-test (VP Engineering Turnaround)
+    const vpStressRes = await postStressTest(
+      new Request(
+        "https://insights.navigatorslab.com/api/kits/vp-engineering-90-day-ai-turnaround/stress-test",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "198.51.100.43",
+            cookie: "nav_admin=unit-test-secret",
+          },
+          body: JSON.stringify({
+            availableCashUsd: 500_000,
+            modelOption: "model-a",
+            tierOption: "tier-2",
+            volumeUnits: 40,
+            unitYieldUsd: 190_000,
+            efficiencyOrMixPct: 35,
+            receivableDelayDays: 105,
+            upfrontBufferOrOffsetUsd: 50_000,
+          }),
+        },
+      ),
+      { params: Promise.resolve({ slug: "vp-engineering-90-day-ai-turnaround" }) },
+    );
+    assert.equal(vpStressRes.status, 200);
+    const vpReport = (await vpStressRes.json()) as {
+      verdict: string;
+      redFlags: string[];
+      recommendedMoves: string[];
+    };
+    assert.equal(vpReport.verdict, "RESTRUCTURE");
+    assert.ok(vpReport.redFlags.length >= 3);
+    assert.ok(vpReport.recommendedMoves.length >= 2);
+
+    // Verify UAE Free-Zone QFZP 5% breach detection
+    const uaeStressRes = await postStressTest(
+      new Request(
+        "https://insights.navigatorslab.com/api/kits/uae-dubai-freezone-banking-tax-kit/stress-test",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "198.51.100.44",
+            cookie: "nav_admin=unit-test-secret",
+          },
+          body: JSON.stringify({
+            availableCashUsd: 180_000,
+            modelOption: "model-c",
+            tierOption: "tier-2",
+            volumeUnits: 14,
+            unitYieldUsd: 34_000,
+            efficiencyOrMixPct: 98,
+            receivableDelayDays: 30,
+            upfrontBufferOrOffsetUsd: 60_000,
+          }),
+        },
+      ),
+      { params: Promise.resolve({ slug: "uae-dubai-freezone-banking-tax-kit" }) },
+    );
+    assert.equal(uaeStressRes.status, 200);
+    const uaeReport = (await uaeStressRes.json()) as { verdict: string; cashGapUsd: number };
+    assert.equal(uaeReport.verdict, "GO");
+    assert.equal(uaeReport.cashGapUsd, 0);
   } finally {
     if (prevAdminToken === undefined) {
       delete process.env.ADMIN_TOKEN;
