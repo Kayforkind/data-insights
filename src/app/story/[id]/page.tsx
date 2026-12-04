@@ -39,7 +39,7 @@ import { PostedDate } from "@/components/PostedDate";
 import { contributorForCategories } from "@/lib/contributors";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
-import { DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
+import { clampMetaText, DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
 import { categorySlug } from "@/lib/themes";
 import { StoryPostView, type StoryViewMode } from "@/components/story/StoryPostView";
 import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
@@ -63,14 +63,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const hasAssessment = isRealAssessment(story.enrichment);
   const primaryDesk = primaryCategory(story.categories);
   const pageTitle = storyMetaTitle(story.title, { desk: primaryDesk, hasAssessment });
-  const description = storyMetaDescription({
-    title: story.title,
-    sourceLabel: SOURCES[story.source]?.label ?? story.source,
-    publishedAt: story.publishedAt,
-    excerpt: story.excerpt,
-    assessmentSummary: story.enrichment?.summary,
-    hasAssessment,
-  });
+  const description = clampMetaText(
+    storyMetaDescription({
+      title: story.title,
+      sourceLabel: SOURCES[story.source]?.label ?? story.source,
+      publishedAt: story.publishedAt,
+      excerpt: story.excerpt,
+      assessmentSummary: story.enrichment?.summary,
+      hasAssessment,
+    }),
+    160,
+  );
   const previewImage = isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl;
   const ogImageUrl = previewImage
     ? `/api/img?u=${encodeURIComponent(previewImage)}`
@@ -534,9 +537,9 @@ function StorySkeleton({ title, contributorName }: { title: string; contributorN
         <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E4C78A]">
           Preparing Causal Flow brief · {contributorName}
         </div>
-        <h1 className="mt-3 font-serif-display text-3xl font-semibold text-white sm:text-4xl">
+        <div className="mt-3 font-serif-display text-3xl font-semibold text-white sm:text-4xl">
           {title}
-        </h1>
+        </div>
         <div className="mt-8 space-y-4">
           <div className="h-40 animate-pulse rounded-md border border-[#243450] bg-[#111B2E]" />
           <div className="grid gap-4 md:grid-cols-2">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { loadLayoutExampleData } from "@/lib/layoutExamples";
 import { FusionLayout } from "@/components/layouts/FusionLayout";
 import { AtriumHome } from "@/components/atrium/AtriumHome";
+import { buildPageMetadata } from "@/lib/seoMeta";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -20,26 +21,13 @@ export function launchMode(): boolean {
 
 export async function generateMetadata(): Promise<Metadata> {
   if (launchMode()) {
-    return {
-      title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
+    return buildPageMetadata({
+      title: "Navigators Insights — Global News, Analytics & Idea Engine",
       description:
-        "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and problem-first startup ideas for founders and builders.",
-      alternates: { canonical: "/" },
-      openGraph: {
-        type: "website",
-        url: "/",
-        siteName: "Navigators Insights",
-        title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
-        description:
-          "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and startup ideas.",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: "Navigators Insights — AI, Tech, Politics & Startup Intelligence",
-        description:
-          "Live 38-source intelligence across 18 categories: evidence-backed story briefs, regional trend boards, and startup ideas.",
-      },
-    };
+        "One-stop intelligence across AI, markets, crypto, government, fraud safety, insurance, cosmos, science, and world religions — from multiple verified sources.",
+      path: "/",
+      rssPath: "/feed.xml",
+    });
   }
   return {
     title: "Navigators Insights — opening soon",
