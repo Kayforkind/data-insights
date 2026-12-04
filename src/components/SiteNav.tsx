@@ -118,7 +118,7 @@ function MoreNavDropdown({ showInspiration }: { showInspiration: boolean }) {
   const items = [
     { href: "/weekly", label: "Weekly Digest", desc: "7-day executive synthesis" },
     { href: "/history", label: "Full Archive", desc: "Zero-roll-off historical vault" },
-    { href: "/sources", label: "All 38 Sources", desc: "Live feeds & Digg clusters" },
+    { href: "/sources", label: "All 50 Sources", desc: "Global, IEEE, science & local feeds" },
     ...(showInspiration
       ? [{ href: "/inspiration", label: "Hall of Fame", desc: "Founder & builder dossiers" }]
       : []),

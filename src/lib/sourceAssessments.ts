@@ -830,6 +830,234 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       failureMode: "Vertical unavailable or markup changed — gracefully skipped.",
     },
   },
+  {
+    id: "rest-of-world",
+    coverage: ["Startups & Funding", "Artificial Intelligence", "Consumer Tech", "Hardware & Chips"],
+    description:
+      "Rest of World — non-Western technology, startup ecosystems, digital labor, fintech, and industrial policy across Asia, Latin America, Africa, and MENA.",
+    reliability: {
+      type: "editorial",
+      bias: "Deliberately focuses outside Silicon Valley; strong on emerging-market tech adoption, mobile payments, and cross-border platforms.",
+      quality: "high",
+      notes: "High originality — surfaces breakout business models and regulatory trends months before US trade press notices.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RSS 2.0 feed (restofworld.org/feed/latest/)",
+      auth: "None (public)",
+      rateLimit: "Polite hourly polling with ETag cursors",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "sifted",
+    coverage: ["Startups & Funding", "Artificial Intelligence", "Climate Tech", "Developer Tools"],
+    description:
+      "Sifted — Financial Times-backed European startup, venture capital, deep-tech, and EU AI Act ecosystem reporting.",
+    reliability: {
+      type: "editorial",
+      bias: "European founder and investor lens across London, Paris, Berlin, Stockholm, and Amsterdam.",
+      quality: "high",
+      notes: "Essential counterbalance to Bay Area startup coverage; strong on European deep tech and sovereign AI.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (sifted.eu/feed)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "nikkei-asia",
+    coverage: ["Hardware & Chips", "Startups & Funding", "Artificial Intelligence", "Climate Tech"],
+    description:
+      "Nikkei Asia — authoritative East & Southeast Asia semiconductor supply-chain, manufacturing, capital markets, and trade coverage.",
+    reliability: {
+      type: "editorial",
+      bias: "Tokyo-anchored Asian business and industrial supply-chain perspective (Japan, Taiwan, South Korea, China, ASEAN, India).",
+      quality: "high",
+      notes: "Often breaks TSMC, Kioxia, Sony, Samsung, and EV battery manufacturing shifts first.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RDF/RSS 1.0 feed (asia.nikkei.com/rss/feed/nar)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "dw-world",
+    coverage: ["Climate Tech", "Cybersecurity", "Startups & Funding"],
+    description:
+      "DW (Deutsche Welle) — German public international broadcaster covering European Union regulation, energy transition, defense, and world affairs.",
+    reliability: {
+      type: "editorial",
+      bias: "European public-service newsroom with broad coverage across EU institutions, Africa, Asia, and Latin America.",
+      quality: "high",
+      notes: "Strong coverage of EU digital regulation, industrial competitiveness, and international diplomacy.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (rss.dw.com/xml/rss-en-all)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "france24",
+    coverage: ["Climate Tech", "Startups & Funding", "Cybersecurity"],
+    description:
+      "France 24 — international news desk covering Europe, Africa, the Middle East, sovereign policy, and global macro developments.",
+    reliability: {
+      type: "editorial",
+      bias: "Paris-based global newsroom; especially strong on Francophone Africa, EU policy, and Mediterranean/Middle East diplomacy.",
+      quality: "high",
+      notes: "Supplies verified feed photography and fast wire-grade international breaking coverage.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (france24.com/en/rss)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "aljazeera",
+    coverage: ["Climate Tech", "Startups & Funding", "Cybersecurity"],
+    description:
+      "Al Jazeera — global affairs, Middle East, South Asia, Africa, energy markets, and Global South economic & political developments.",
+    reliability: {
+      type: "editorial",
+      bias: "Doha-based international network offering perspectives under-covered by US/UK wire services.",
+      quality: "high",
+      notes: "Sports scores are automatically filtered out by the founder relevance gate so macro and geopolitical signals stay clean.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (aljazeera.com/xml/rss/all.xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "scmp",
+    coverage: ["Hardware & Chips", "Artificial Intelligence", "Startups & Funding", "Climate Tech"],
+    description:
+      "South China Morning Post (SCMP) — Greater China and Asia-Pacific technology, AI labs, EVs, energy grids, and cross-border trade reporting.",
+    reliability: {
+      type: "editorial",
+      bias: "Hong Kong-based newsroom with deep on-the-ground reporting on Chinese tech giants, chip policy, and APAC infrastructure.",
+      quality: "high",
+      notes: "Rich feed photography and early coverage of Asian power-grid, AI chip, and trade developments.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (scmp.com/rss/91/feed)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "cna-asia",
+    coverage: ["Startups & Funding", "Artificial Intelligence", "Cybersecurity"],
+    description:
+      "CNA (Channel NewsAsia) — Singapore and ASEAN/Indo-Pacific business, trade policy, sovereign tech, and regional security reporting.",
+    reliability: {
+      type: "editorial",
+      bias: "Singapore-anchored regional newsroom covering ASEAN, East Asia, India, and Australia.",
+      quality: "high",
+      notes: "Clean public RSS with photography; strong on Southeast Asian fintech, shipping corridors, and regional policy.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "nature-news",
+    coverage: ["Research", "Biotech & Health", "Quantum Computing", "Climate Tech", "Artificial Intelligence"],
+    description:
+      "Nature — flagship peer-reviewed science journal and newsroom covering breakthroughs in biology, physics, materials, AI, and climate.",
+    reliability: {
+      type: "editorial",
+      bias: "Peer-reviewed scientific rigor; prioritizes landmark primary papers and global research policy.",
+      quality: "high",
+      notes: "World-class scientific signal for biotech, quantum, energy storage, and frontier computing.",
+    },
+    cadence: "daily",
+    access: {
+      method: "RDF/RSS 1.0 feed (nature.com/nature.rss)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "quanta",
+    coverage: ["Research", "Quantum Computing", "Artificial Intelligence", "Biotech & Health"],
+    description:
+      "Quanta Magazine — Simons Foundation editorial publication illuminating deep breakthroughs in computer science, mathematics, physics, and biology.",
+    reliability: {
+      type: "editorial",
+      bias: "Long-form conceptual science journalism; low volume, extraordinarily high signal per piece.",
+      quality: "high",
+      notes: "Ideal fuel for first-principles technical insights and frontier innovation ideas.",
+    },
+    cadence: "weekly",
+    access: {
+      method: "RSS 2.0 feed (quantamagazine.org/feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "phys-org",
+    coverage: ["Research", "Hardware & Chips", "Robotics", "Climate Tech", "Space Tech", "Quantum Computing"],
+    description:
+      "Phys.org — rapid global university and national-lab R&D wire spanning nanotech, photonics, batteries, robotics, and aerospace engineering.",
+    reliability: {
+      type: "editorial",
+      bias: "University press-release and journal-summary aggregator; broad worldwide lab coverage across North America, Europe, and Asia.",
+      quality: "high",
+      notes: "Surfaces pre-commercial lab prototypes and materials breakthroughs years before mainstream VC press.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (phys.org/rss-feed/)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
+  {
+    id: "fast-company",
+    coverage: ["Startups & Funding", "Consumer Tech", "Artificial Intelligence", "Climate Tech"],
+    description:
+      "Fast Company — applied business innovation, industrial product design, creator/workplace shifts, and breakout consumer/enterprise brands.",
+    reliability: {
+      type: "editorial",
+      bias: "Design-led business and innovation focus; bridges technical shifts with real-world product adoption.",
+      quality: "medium",
+      notes: "Strong ideation fuel for product positioning, design wedges, and non-obvious industry workflows.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "RSS 2.0 feed (fastcompany.com/latest/rss)",
+      auth: "None (public)",
+      rateLimit: "None documented",
+      failureMode: "Feed unavailable — gracefully skipped.",
+    },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----

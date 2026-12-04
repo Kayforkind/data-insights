@@ -32,7 +32,7 @@ const MORE = [
   { href: "/search", label: "Search all stories", icon: "🔍" },
   { href: "/inspiration", label: "Inspiration", icon: "✨" },
   { href: "/history", label: "The archive", icon: "🗂️" },
-  { href: "/sources", label: "All 38 sources", icon: "📡" },
+  { href: "/sources", label: "All 50 sources", icon: "📡" },
   { href: "/methodology", label: "Methodology", icon: "📐" },
   { href: "/about", label: "About", icon: "ℹ️" },
 ];

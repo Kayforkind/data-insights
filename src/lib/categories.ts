@@ -248,6 +248,9 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "simon-willison":
       return "AI";
     case "producthunt":
+    case "rest-of-world":
+    case "sifted":
+    case "fast-company":
       return "Startups & Products";
     case "youtube":
     case "instagram":
@@ -257,6 +260,9 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "arxiv-ai":
     case "ieee-spectrum":
     case "mit-tech-review":
+    case "nature-news":
+    case "quanta":
+    case "phys-org":
       return "Research";
     case "arxiv-robotics":
       return "Robotics & Makers";
@@ -271,8 +277,14 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "politico":
       return "Politics";
     case "bbc-world":
+    case "dw-world":
+    case "france24":
+    case "aljazeera":
+    case "scmp":
+    case "cna-asia":
       return "International";
     case "techcrunch":
+    case "nikkei-asia":
       return "Business & Finance";
     case "canary-media":
     case "carbon-brief":

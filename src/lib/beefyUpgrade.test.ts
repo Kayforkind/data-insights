@@ -20,7 +20,8 @@ import type { TrendCandidate } from "./trendPulseCollect";
 import { buildThemeClusters } from "./themeSynthesis";
 import { buildDailyDigest } from "./dailyDigest";
 import { classifyCategories } from "./categories";
-import { hasDecisiveFounderSignal } from "./relevance";
+import { hasDecisiveFounderSignal, isConsumerFluff } from "./relevance";
+import { mapRssItem, rssChannelItems } from "./feedParse";
 
 function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   return {
@@ -49,16 +50,41 @@ function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   };
 }
 
-test("38 configured sources include Digg and 4 verified politics & world affairs feeds with accurate desk mapping", () => {
-  assert.equal(Object.keys(SOURCES).length, 38);
-  for (const id of ["npr-politics", "thehill", "politico", "bbc-world", "digg"] as const) {
+test("50 configured sources include Digg, politics, international desks, and deep science/innovation feeds with accurate desk mapping", () => {
+  assert.equal(Object.keys(SOURCES).length, 50);
+  for (const id of [
+    "npr-politics",
+    "thehill",
+    "politico",
+    "bbc-world",
+    "digg",
+    "rest-of-world",
+    "sifted",
+    "nikkei-asia",
+    "dw-world",
+    "france24",
+    "aljazeera",
+    "scmp",
+    "cna-asia",
+    "nature-news",
+    "quanta",
+    "phys-org",
+    "fast-company",
+  ] as const) {
     assert.ok(SOURCES[id], `Missing source ${id}`);
   }
   assert.equal(classifyCategories("Weekly briefing from Washington", "", "politico")[0], "Politics");
   assert.equal(classifyCategories("Regional ferry operations resume after storm", "", "bbc-world")[0], "International");
   assert.equal(classifyCategories("Diplomatic summit concludes", "", "bbc-world")[0], "Politics");
+  assert.equal(classifyCategories("Room-temperature photonic quantum prototype demonstrated", "", "nature-news")[0], "Research");
+  assert.equal(classifyCategories("Regional port corridor expands freight rail capacity", "", "nikkei-asia")[0], "Business & Finance");
+  assert.equal(classifyCategories("Regional port corridor expands freight rail capacity", "", "dw-world")[0], "International");
   assert.equal(
     hasDecisiveFounderSignal("Supreme Court weighs executive order on federal tariffs"),
+    true,
+  );
+  assert.equal(
+    hasDecisiveFounderSignal("Photonic quantum prototype breaks room-temperature barrier"),
     true,
   );
 });
@@ -387,4 +413,40 @@ test("buildDailyDigest generates cross-desk Top 3 Signals, #1 Idea, #1 Trend, an
   assert.match(digest.emailMarkdown, /What We Looked At:/);
   assert.match(digest.emailMarkdown, /Why It Can Succeed:/);
   assert.match(digest.socialDraft, /3 shifts moving the needle/);
+});
+
+test("rssChannelItems and mapRssItem parse RDF/RSS 1.0 feeds with dc:date (Nature & Nikkei Asia)", () => {
+  const rdfXml = `<?xml version="1.0" encoding="UTF-8"?>
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <item rdf:about="https://www.nature.com/articles/d41586-026-00001-x">
+      <title>Photonic chip slashes AI inference energy by 80%</title>
+      <link>https://www.nature.com/articles/d41586-026-00001-x</link>
+      <description>Researchers demonstrate wafer-scale optical matrix multiplication.</description>
+      <dc:date>2026-12-04T08:30:00Z</dc:date>
+      <dc:creator>Nature News</dc:creator>
+    </item>
+  </rdf:RDF>`;
+  const items = rssChannelItems(rdfXml);
+  assert.equal(items.length, 1);
+  const mapped = mapRssItem("nature-news", items[0]!, ["science", "innovation"]);
+  assert.equal(mapped.source, "nature-news");
+  assert.equal(mapped.title, "Photonic chip slashes AI inference energy by 80%");
+  assert.equal(mapped.url, "https://www.nature.com/articles/d41586-026-00001-x");
+  assert.equal(mapped.publishedAt, Date.parse("2026-12-04T08:30:00Z"));
+  assert.equal(mapped.author, "Nature News");
+});
+
+test("sports box-scores from world feeds are flagged as fluff and blocked from founder ideas", () => {
+  const sportsTitle = "Blazers rally from 18 down to beat Jazz in NBA";
+  assert.equal(isConsumerFluff(sportsTitle), true);
+  const sportsStory = makeStory({
+    id: "sports-1",
+    source: "dw-world",
+    title: sportsTitle,
+    excerpt: "Portland closed on a 24-6 run in the fourth quarter.",
+    categories: ["International"],
+    signals: [],
+    topics: [],
+  });
+  assert.equal(isIdeaWorthyStory(sportsStory), false);
 });

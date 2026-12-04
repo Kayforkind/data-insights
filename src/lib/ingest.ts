@@ -819,6 +819,19 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "bbc-world", fn: () => fetchRss("https://feeds.bbci.co.uk/news/world/rss.xml", "bbc-world", ["international", "geopolitics", "world"], 12, cursors) },
     // P4: Multi-Source Curated Intelligence Aggregator (AI, Tech, World Business, Science)
     { id: "digg", fn: () => fetchDigg(cursors) },
+    // P5: Global Regional News, Non-US Tech/Startups & Deep Science/Innovation
+    { id: "rest-of-world", fn: () => fetchRss("https://restofworld.org/feed/latest/", "rest-of-world", ["international", "global-tech", "innovation"], 10, cursors) },
+    { id: "sifted", fn: () => fetchRss("https://sifted.eu/feed", "sifted", ["europe", "startups", "innovation"], 10, cursors) },
+    { id: "nikkei-asia", fn: () => fetchRss("https://asia.nikkei.com/rss/feed/nar", "nikkei-asia", ["asia", "business", "supply-chain"], 10, cursors) },
+    { id: "dw-world", fn: () => fetchRss("https://rss.dw.com/xml/rss-en-all", "dw-world", ["europe", "international", "policy"], 10, cursors) },
+    { id: "france24", fn: () => fetchRss("https://www.france24.com/en/rss", "france24", ["europe", "africa", "international"], 10, cursors) },
+    { id: "aljazeera", fn: () => fetchRss("https://www.aljazeera.com/xml/rss/all.xml", "aljazeera", ["mena", "global-south", "international"], 10, cursors) },
+    { id: "scmp", fn: () => fetchRss("https://www.scmp.com/rss/91/feed", "scmp", ["asia", "china", "international"], 10, cursors) },
+    { id: "cna-asia", fn: () => fetchRss("https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml", "cna-asia", ["asean", "apac", "international"], 10, cursors) },
+    { id: "nature-news", fn: () => fetchRss("https://www.nature.com/nature.rss", "nature-news", ["science", "research", "innovation"], 10, cursors) },
+    { id: "quanta", fn: () => fetchRss("https://www.quantamagazine.org/feed/", "quanta", ["science", "math", "quantum", "research"], 10, cursors) },
+    { id: "phys-org", fn: () => fetchRss("https://phys.org/rss-feed/", "phys-org", ["science", "engineering", "innovation"], 10, cursors) },
+    { id: "fast-company", fn: () => fetchRss("https://www.fastcompany.com/latest/rss", "fast-company", ["innovation", "design", "startups"], 10, cursors) },
   ];
 }
 

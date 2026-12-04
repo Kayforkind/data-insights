@@ -56,11 +56,23 @@ const SOURCE_TIER: Record<SourceId, SourceTier> = {
   politico: 0,
   "bbc-world": 0,
   digg: 0,
-  // General technology press
+  "rest-of-world": 0,
+  sifted: 0,
+  "nikkei-asia": 0,
+  "dw-world": 0,
+  france24: 0,
+  aljazeera: 0,
+  scmp: 0,
+  "cna-asia": 0,
+  "nature-news": 0,
+  quanta: 0,
+  "phys-org": 0,
+  // General technology & applied innovation press
   verge: 1,
   defiant: 1,
   producthunt: 1,
   youtube: 1,
+  "fast-company": 1,
   // Consumer-facing
   engadget: 2,
   reddit: 2,
@@ -90,6 +102,8 @@ const FOUNDER_SIGNALS: { re: RegExp; weight: number; label: string }[] = [
   { re: /\b(model|llm|transformer|inference|fine[- ]tun|benchmark|context window|agent(?:ic|s)?\b|reasoning)\b/i, weight: 9, label: "AI capability" },
   { re: /\b(chip|semiconductor|gpu|tpu|wafer|foundry|nm\b|nvidia|amd\b|arm\b|risc-v|fab\b)\b/i, weight: 11, label: "silicon" },
   { re: /\b(robot|autonomous|humanoid|drone|lidar|actuator|battery|solar|grid|fusion|nuclear)\b/i, weight: 8, label: "deep tech" },
+  { re: /\b(quantum|photonics|nanotech|materials? science|superconduct|breakthrough|prototype|patent|manufacturing|supply chain|aerospace|desalinat|neurotech|agritech|ieee|peer[- ]review)\b/i, weight: 10, label: "innovation" },
+  { re: /\b(european union|\beu\b|asean|indo-pacific|middle east|latin america|africa|sovereign|trade corridor|semiconductor export)\b/i, weight: 8, label: "global macro" },
   { re: /\b(clinical trial|fda\b|biotech|crispr|genom|drug|therapeutic|diagnostic)\b/i, weight: 10, label: "bio" },
   { re: /\b(hi(?:re|ring|res)|layoff|headcount|talent|compensation|remote work)\b/i, weight: 6, label: "talent" },
   { re: /\b(price|pricing|per[- ]seat|subscription|enterprise tier|free tier|rate limit)\b/i, weight: 7, label: "pricing" },
@@ -119,6 +133,7 @@ const CONSUMER_FLUFF: { re: RegExp; label: string; strong?: boolean }[] = [
   { re: /\b(should you (buy|upgrade)|worth (it|the upgrade))\b/i, label: "buying advice", strong: true },
   { re: /\b(force ?quit|media creation tool|screen recording|emoji|wallpaper|ringtones?|keyboard shortcut)\b/i, label: "device tip", strong: true },
   { re: /\b(apple music|spotify playlist|netflix|tiktok trend|instagram feature)\b/i, label: "consumer app" },
+  { re: /\b(nba\b|nfl\b|mlb\b|nhl\b|premier league|champions league|la liga|world cup qualifier|shield ton|slam dunk|touchdown|quarterback|cricket match)\b/i, label: "sports score", strong: true },
 ];
 
 export function consumerFluffReasons(title: string, excerpt?: string): string[] {
@@ -142,7 +157,7 @@ export function isConsumerFluff(title: string, excerpt?: string): boolean {
 }
 
 /** Signal classes that outrank a consumer-content penalty outright. */
-const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon"]);
+const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon", "innovation"]);
 
 /** Which founder signals a block of text carries. */
 export function founderSignalLabels(title: string, excerpt?: string | null): string[] {

@@ -18,7 +18,7 @@ import type { RelevanceInput } from "./relevance";
  * board is today's board, and twenty stories from a busy morning always sit
  * inside the newest few hundred.
  */
-export const BOARD_WINDOW = 400;
+export const BOARD_WINDOW = 600;
 
 export interface BoardCard extends Clusterable, RelevanceInput {
   alsoOn?: SourceId[] | null;

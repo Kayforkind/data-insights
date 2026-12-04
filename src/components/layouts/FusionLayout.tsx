@@ -35,8 +35,8 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
     totals,
   } = data;
   const visibleSections = sections.filter((s) => s.stories.length > 0);
-  const sectionCounts = new Map(sections.map((s) => [s.id, s.totalCount]));
   const allCategories = NEWS_CATEGORIES.filter((c) => c.id !== "Top News");
+  const totalSourceCount = Object.keys(SOURCES).length;
   const homeLd = [
     {
       "@context": "https://schema.org",
@@ -66,23 +66,51 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
       <JsonLd data={homeLd} />
       <SiteNav />
 
-      {/* Masthead — BroadSheet print discipline */}
+      {/* Masthead — BroadSheet print discipline with crisp top CTAs */}
       <header className="border-b-2 border-ink/80">
-        <div className="mx-auto max-w-7xl px-5 pt-6 text-center sm:px-8">
-          <p className="text-[10px] uppercase tracking-[0.4em] text-muted">
-            {briefing.date} · {briefing.sourceCount} live sources · {totals.stories.toLocaleString("en-US")} archived stories
-          </p>
-          <h1 className="mt-1 font-serif-display text-5xl font-semibold tracking-tight text-ink sm:text-7xl">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-5 pb-4 pt-5 sm:px-8">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <p className="text-[10px] uppercase tracking-[0.28em] text-muted">
+              {briefing.date} · {briefing.sourceCount}/{totalSourceCount} global sources ·{" "}
+              {totals.stories.toLocaleString("en-US")} archived stories
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/report"
+                className="gold-gradient inline-flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-[11.5px] font-semibold text-navy-deep shadow-sm transition hover:-translate-y-0.5"
+              >
+                Today&apos;s Report →
+              </Link>
+              <Link
+                href="/categories"
+                className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
+              >
+                All {allCategories.length} Categories
+              </Link>
+              <Link
+                href="/sources"
+                className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
+              >
+                {totalSourceCount} Sources
+              </Link>
+            </div>
+          </div>
+
+          <h1 className="font-serif-display text-4xl font-semibold tracking-tight text-ink sm:text-6xl">
             Navigators<span className="text-gold">.</span>Insights
           </h1>
         </div>
-        <div className="mx-auto mt-4 max-w-7xl border-y border-rule px-5 sm:px-8">
-          <nav className="rail-strip justify-center gap-x-5 gap-y-1 py-2 sm:flex-wrap sm:justify-center">
+
+        <div className="mx-auto max-w-7xl border-t border-rule px-5 sm:px-8">
+          <nav
+            aria-label="Homepage sections"
+            className="rail-strip items-center gap-x-5 py-2"
+          >
             <a href="#fs-lead" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               The Lead
             </a>
             <Link href="/categories" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink transition hover:text-ink">
-              All {allCategories.length} Categories
+              All Categories
             </Link>
             {visibleSections.map((s) => (
               <a
@@ -101,68 +129,6 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
           </nav>
         </div>
       </header>
-
-      {/* Above the fold: today's scout brief banner */}
-      <section className="border-b border-rule bg-surface-2">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
-              Today&apos;s scout report · {briefing.date}
-            </p>
-            <p className="mt-1.5 max-w-3xl font-serif-display text-[17px] leading-6 text-ink sm:text-[19px]">
-              {firstSentence(briefing.executiveSummary)}
-            </p>
-            <p className="mt-1.5 text-[12px] text-muted">
-              {briefing.storyCount} fresh signals in today&apos;s cycle from {briefing.sourceCount} sources — ranked for founders, with noise filtered out.
-            </p>
-          </div>
-          <Link
-            href="/report"
-            className="gold-gradient shrink-0 self-start rounded-sm px-5 py-3 text-sm font-semibold text-navy-deep transition hover:-translate-y-0.5 md:self-auto"
-          >
-            Open today&apos;s report →
-          </Link>
-        </div>
-      </section>
-
-      {/* Complete 18-category directory bar */}
-      <section aria-label="All categories directory" className="border-b border-rule bg-surface/60">
-        <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
-              All {allCategories.length} Intelligence Categories
-            </p>
-            <Link
-              href="/categories"
-              className="gold-gradient inline-flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-[11.5px] font-semibold text-navy-deep transition hover:-translate-y-0.5"
-            >
-              Browse All Categories &amp; All Stories →
-            </Link>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {allCategories.map((cat) => {
-              const count = sectionCounts.get(cat.id) ?? 0;
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/category/${categorySlug(cat.id)}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition hover:border-gold hover:text-gold-ink"
-                >
-                  <span
-                    aria-hidden
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ background: cat.color }}
-                  />
-                  <span>{cat.id}</span>
-                  {count > 0 ? (
-                    <span className="tnum text-[10px] text-muted">{count}</span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
 
       {/* The story slider — 6 distinct top stories carrying the front-page brief */}
       {sliderStories.length > 0 ? <StorySlider stories={sliderStories} /> : null}
@@ -298,12 +264,6 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
       </section>
     </main>
   );
-}
-
-/** The lead sentence only: the banner is a doorway, not the room. */
-function firstSentence(text: string): string {
-  const match = text.match(/^[\s\S]*?[.!?](?=\s|$)/);
-  return match ? match[0].trim() : text;
 }
 
 function DeskTile({ card, color }: { card: PortalCardData; color: string }) {

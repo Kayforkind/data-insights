@@ -8,8 +8,8 @@ import { DeskStories } from "@/components/news/DeskStories";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { readLikes } from "@/lib/likes";
 import { groupByPrimaryDesk, leadDesk, storiesFiledFrom } from "@/lib/archiveQuery";
-import { categoryColor } from "@/lib/categories";
 import { layoutFromSearchParam } from "@/lib/prefs";
+import { SOURCE_ASSESSMENTS } from "@/lib/sourceAssessments";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,25 +22,24 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ layout?:
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  if (!(id in SOURCES)) return { title: "Desk not found — Navigators Insights" };
-  const stories = storiesFiledFrom(await readArchiveStories(), id as SourceId);
-  const lead = leadDesk(groupByPrimaryDesk(stories));
+  if (!(id in SOURCES)) return { title: "Source not found — Navigators Insights" };
+  const meta = SOURCES[id as SourceId];
+  const assessment = SOURCE_ASSESSMENTS.find((s) => s.id === id);
   return {
-    title: lead ? `${lead} — Navigators Insights` : "Our desks — Navigators Insights",
-    description: `Everything we have archived from this source, with the desk it lands on and how often it is read.`,
+    title: `${meta.label} — Source Signals & Briefs | Navigators Insights`,
+    description:
+      assessment?.description ??
+      `Assessed signals and founder insights synthesized from ${meta.label} on Navigators Insights.`,
     alternates: { canonical: `/sources/${id}` },
   };
 }
 
-/**
- * Intake URL kept for old links. This is not an aggregator front page for
- * Hacker News / Verge / etc. We load assessed stories from the archive and
- * file them onto our desks (topics). Each story id appears once.
- */
 export default async function SourceDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
   if (!(id in SOURCES)) notFound();
   const sourceId = id as SourceId;
+  const meta = SOURCES[sourceId];
+  const assessment = SOURCE_ASSESSMENTS.find((s) => s.id === sourceId);
   const initialLayout = layoutFromSearchParam((await searchParams).layout);
 
   const [allStories, likes] = await Promise.all([readArchiveStories(), readLikes()]);
@@ -53,20 +52,30 @@ export default async function SourceDetailPage({ params, searchParams }: Props) 
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60">
-            <span className="inline-block h-3 w-3 rounded-full" style={{ background: lead ? categoryColor(lead) : "#c99b45" }} />
-            Our desks
+          <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.2em] text-white/65">
+            <Link href="/sources" className="transition hover:text-gold-soft">
+              ← All {Object.keys(SOURCES).length} Sources
+            </Link>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-2">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ background: meta.accent }}
+              />
+              {lead ? `Primary desk: ${lead}` : "Live intelligence feed"}
+            </span>
           </div>
-          <h1 className="mt-4 font-serif-display text-3xl font-semibold text-white md:text-4xl">
-            {lead ?? "Assessed stories"}
+          <h1 className="mt-4 font-serif-display text-3xl font-semibold text-white md:text-5xl">
+            {meta.label}
           </h1>
-          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-white/70">
-            Stories we assessed and filed here. We don&apos;t reprint another site&apos;s front
-            page — each piece is stored once in our archive and shown on its desk.
+          <p className="mt-3 max-w-3xl text-[14.5px] leading-relaxed text-white/75">
+            {assessment?.description ??
+              "Signals assessed and filed by Navigators Insights. Each piece is stored once in our archive and linked back to the original publisher."}
           </p>
-          <p className="mt-4 text-sm text-white/55">
-            {stories.length} {stories.length === 1 ? "story" : "stories"} · {desks.length}{" "}
-            {desks.length === 1 ? "desk" : "desks"} · switch Edition, Gallery, or Digest below
+          <p className="mt-4 text-sm text-white/60 tnum">
+            {stories.length} {stories.length === 1 ? "archived story" : "archived stories"} ·{" "}
+            {desks.length} {desks.length === 1 ? "category desk" : "category desks"}
+            {assessment ? ` · ${assessment.access.method}` : ""}
           </p>
         </div>
       </header>

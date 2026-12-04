@@ -112,7 +112,19 @@ export type SourceId =
   | "thehill"
   | "politico"
   | "bbc-world"
-  | "digg";
+  | "digg"
+  | "rest-of-world"
+  | "sifted"
+  | "nikkei-asia"
+  | "dw-world"
+  | "france24"
+  | "aljazeera"
+  | "scmp"
+  | "cna-asia"
+  | "nature-news"
+  | "quanta"
+  | "phys-org"
+  | "fast-company";
 
 export interface SourceMeta {
   id: SourceId;
@@ -159,6 +171,18 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   politico: { id: "politico", label: "Politico", accent: "#dc2626" },
   "bbc-world": { id: "bbc-world", label: "BBC World", accent: "#b91c1c" },
   digg: { id: "digg", label: "Digg", accent: "#1c66eb" },
+  "rest-of-world": { id: "rest-of-world", label: "Rest of World", accent: "#0f766e" },
+  sifted: { id: "sifted", label: "Sifted (Europe)", accent: "#be185d" },
+  "nikkei-asia": { id: "nikkei-asia", label: "Nikkei Asia", accent: "#1e3a8a" },
+  "dw-world": { id: "dw-world", label: "DW (Deutsche Welle)", accent: "#0369a1" },
+  france24: { id: "france24", label: "France 24", accent: "#0284c7" },
+  aljazeera: { id: "aljazeera", label: "Al Jazeera", accent: "#b45309" },
+  scmp: { id: "scmp", label: "SCMP (Asia)", accent: "#1d4ed8" },
+  "cna-asia": { id: "cna-asia", label: "CNA (Asia-Pacific)", accent: "#dc2626" },
+  "nature-news": { id: "nature-news", label: "Nature", accent: "#7c2d12" },
+  quanta: { id: "quanta", label: "Quanta Magazine", accent: "#c2410c" },
+  "phys-org": { id: "phys-org", label: "Phys.org", accent: "#047857" },
+  "fast-company": { id: "fast-company", label: "Fast Company", accent: "#334155" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";

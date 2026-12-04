@@ -14,7 +14,11 @@ function parser() {
 
 export function rssChannelItems(xml: string): Record<string, unknown>[] {
   const doc = parser().parse(xml);
-  const items = doc?.rss?.channel?.item ?? [];
+  const items =
+    doc?.rss?.channel?.item ??
+    doc?.["rdf:RDF"]?.item ??
+    doc?.RDF?.item ??
+    [];
   const list = Array.isArray(items) ? items : [items];
   return list.filter((item) => item && typeof item === "object") as Record<
     string,
@@ -65,12 +69,14 @@ export function mapRssItem(
   tags: string[],
 ): RawEvent {
   const excerpt = excerptFromFeedItem(source, item);
+  const pub = feedText(item.pubDate) || feedText(item["dc:date"]);
+  const parsedPub = pub ? Date.parse(pub) : NaN;
   return {
     source,
     title: decodeEntities(feedText(item.title)),
     url: hrefOf(item.link),
     author: feedText(item["dc:creator"]) || undefined,
-    publishedAt: item.pubDate ? Date.parse(feedText(item.pubDate)) : Date.now(),
+    publishedAt: Number.isFinite(parsedPub) ? parsedPub : Date.now(),
     excerpt,
     imageUrl: imageFromFeedItem(item),
     contentBasis: contentBasisFor(source, excerpt, "feed"),

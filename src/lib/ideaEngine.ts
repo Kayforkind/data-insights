@@ -60,7 +60,7 @@ interface RawIdea {
 }
 
 const DEAL_OR_GOSSIP_RE =
-  /\b(\$\d+\s*off|\d+%\s*off|cyber monday|black friday|prime day|best deals?|deal of the day|promo code|coupon|gift guide|save \$\d+|on sale now|lowest price ever|shopping guide|celebrity gossip|red carpet|horoscope|box office weekend)\b/i;
+  /\b(\$\d+\s*off|\d+%\s*off|cyber monday|black friday|prime day|best deals?|deal of the day|promo code|coupon|gift guide|save \$\d+|on sale now|lowest price ever|shopping guide|celebrity gossip|red carpet|horoscope|box office weekend|nba\b|nfl\b|mlb\b|nhl\b|premier league|champions league|la liga|world cup qualifier|shield ton|slam dunk|touchdown|quarterback|cricket match)\b/i;
 
 /**
  * Commercializability gate for the startup idea engine: filters out retail

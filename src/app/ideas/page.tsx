@@ -25,7 +25,7 @@ const STEPS = [
   {
     n: "01",
     title: "Signal in",
-    body: "The autonomous loop pulls 38 live tech, Digg, politics & global feeds into a permanent zero-roll-off vault.",
+    body: "The autonomous loop pulls 50 live global, international, IEEE, science, Digg & policy feeds into a permanent zero-roll-off vault.",
   },
   {
     n: "02",

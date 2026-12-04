@@ -45,6 +45,8 @@ export const FAMILIES: FamilyMeta[] = [
       "carbon-brief", "defiant", "openai-news", "cisa-kev", "krebs-security",
       "bleepingcomputer", "arstechnica", "ftc-press", "npr-politics",
       "thehill", "politico", "bbc-world", "digg",
+      "rest-of-world", "sifted", "nikkei-asia", "dw-world", "france24",
+      "aljazeera", "scmp", "cna-asia", "fast-company",
     ],
   },
   {
@@ -73,7 +75,7 @@ export const FAMILIES: FamilyMeta[] = [
     label: "Research",
     blurb: "Preprints, frontier labs & engineering journals",
     color: "#0891b2",
-    sources: ["arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog", "mit-tech-review"],
+    sources: ["arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog", "mit-tech-review", "nature-news", "quanta", "phys-org"],
   },
 ];
 
