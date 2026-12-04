@@ -1,22 +1,25 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { JsonLd } from "@/components/JsonLd";
 import { TrustPage, TrustSection } from "@/components/trust/TrustPage";
 import { summarizeSourceAudit } from "@/lib/adminProcessAudit";
 import { readIngestionRuns } from "@/lib/rawLog";
 import { sourceTier, TIER_LABEL } from "@/lib/relevance";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { SOURCES, type SourceId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Global, Government, Financial & Research Sources — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Global, Government & Market Sources — Navigators Insights",
   description:
-    "Directory of the multiple government, central bank, stock market, crypto, commodity, demographic, labor, international news, IEEE/science, and developer sources powering Navigators Insights.",
-  alternates: { canonical: "/sources" },
-};
+    "Explore the multiple verified government, central bank, market, crypto, fraud-safety, insurance, cosmos, faith, and science feeds behind Navigators Insights.",
+  path: "/sources",
+});
 
 interface SourceGroup {
   id: string;
@@ -154,12 +157,53 @@ const SOURCE_GROUPS: readonly SourceGroup[] = [
       "krebs-security",
       "thehackernews",
       "bleepingcomputer",
+      "dark-reading",
       "stat-news",
       "endpoints",
       "gen-biotech",
+      "healthcare-dive",
       "canary-media",
       "carbon-brief",
       "spacenews",
+    ],
+  },
+  {
+    id: "fraud-safety-insurance-industries",
+    title: "Cybercrime, Fraud, User Safety, Insurance & Real-World Industries",
+    regionTag: "FTC · DOJ · CPSC · InsurTech · Logistics · Manufacturing · Retail · Housing",
+    subtitle:
+      "Consumer scam & recall alerts, cybercrime enforcement, catastrophe & P&C underwriting, and physical-economy industry operations.",
+    sources: [
+      "ftc-scams",
+      "doj-press",
+      "malwarebytes",
+      "cpsc-recalls",
+      "insurance-jrnl",
+      "artemis-ins",
+      "supplychain-dive",
+      "mfg-dive",
+      "retail-dive",
+      "housingwire",
+    ],
+  },
+  {
+    id: "cosmos-discoveries-religion",
+    title: "Stars, Galaxies, Discoveries & World Religions / Cultural Events",
+    regionTag: "NASA · Astrophysics · Natural Discoveries · World Faiths & Interfaith",
+    subtitle:
+      "Deep-space astronomy, exoplanets, Earth & history discoveries, and nonsectarian coverage of world religions, holidays, and pilgrimages.",
+    sources: [
+      "nasa-universe",
+      "nasa-breaking",
+      "universe-today",
+      "earthsky",
+      "sciencedaily-sp",
+      "sciencedaily-top",
+      "smithsonian-sci",
+      "religion-news",
+      "pew-religion",
+      "vatican-news",
+      "conv-religion",
     ],
   },
   {
@@ -252,8 +296,36 @@ export default async function SourcesPage() {
     storyCountBySource.set(s.source, (storyCountBySource.get(s.source) ?? 0) + 1);
   }
 
+  const sourcesLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Global, Government & Market Sources — Navigators Insights",
+      url: absUrl("/sources"),
+      description:
+        "Directory of multiple verified public government, financial, safety, insurance, science, cosmos, religion, and global news feeds.",
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: Object.keys(SOURCES).length,
+        itemListElement: Object.entries(SOURCES)
+          .slice(0, 30)
+          .map(([id, meta], idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            name: meta.label,
+            url: absUrl(`/sources/${id}`),
+          })),
+      },
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Sources", path: "/sources" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={sourcesLd} />
       <SiteNav />
       <TrustPage
         eyebrow="Global & Public Intelligence Registry · Multiple Verified Sources"

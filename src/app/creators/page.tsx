@@ -6,6 +6,7 @@ import { CreatorStudioExplorer } from "@/components/creators/CreatorStudioExplor
 import { buildCreatorBriefs } from "@/lib/creatorStudio";
 import { readIdeas } from "@/lib/ideaStore";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { readAllStoryViews } from "@/lib/storyViews";
 import { readTrendBoard } from "@/lib/trendPulseStore";
@@ -13,20 +14,12 @@ import { readTrendBoard } from "@/lib/trendPulseStore";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Content Creators Studio — Scored Video, Short & Post Ideas | Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Creator Studio — Scored Video & Post Ideas | Navigators Insights",
   description:
-    "Discover high-value content ideas for YouTube, Shorts, Reels, X, LinkedIn, and newsletters — scored on live Trend Velocity, Hook Strength, Audience Value-Add, and Shelf-Life from our assessed stories.",
-  alternates: { canonical: "/creators" },
-  openGraph: {
-    type: "website",
-    url: "/creators",
-    siteName: "Navigators Insights",
-    title: "Content Creators Studio — Scored Video, Short & Post Ideas",
-    description:
-      "Turn verified global, financial, AI, career, and science signals into high-retention videos, Shorts, posts, and newsletters with transparent Trend & Value scoring.",
-  },
-};
+    "Scored YouTube, Shorts, Reels, X, LinkedIn, and newsletter ideas ranked on Trend Velocity, Hook Strength, Value-Add, and Shelf-Life from live stories.",
+  path: "/creators",
+});
 
 export default async function CreatorsStudioPage() {
   const [stories, board, views, ideas] = await Promise.all([

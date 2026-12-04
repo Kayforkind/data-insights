@@ -10,12 +10,12 @@ import {
   summarizeSourceAudit,
 } from "./adminProcessAudit";
 
-test("summarizeSourceAudit reports all 83 sources as untried when no runs exist", () => {
+test("summarizeSourceAudit reports all 106 sources as untried when no runs exist", () => {
   const summary = summarizeSourceAudit([]);
   assert.equal(summary.totalConfigured, Object.keys(SOURCES).length);
-  assert.equal(summary.totalConfigured, 83);
+  assert.equal(summary.totalConfigured, 106);
   assert.equal(summary.runsAnalyzed, 0);
-  assert.equal(summary.untriedCount, 83);
+  assert.equal(summary.untriedCount, 106);
   assert.equal(summary.healthyCount, 0);
   assert.equal(summary.degradedCount, 0);
   assert.equal(summary.failingCount, 0);
@@ -48,7 +48,7 @@ test("summarizeSourceAudit classifies healthy, degraded, and failing sources acc
   assert.equal(summary.healthyCount, 1);
   assert.equal(summary.degradedCount, 1);
   assert.equal(summary.failingCount, 1);
-  assert.equal(summary.untriedCount, 80);
+  assert.equal(summary.untriedCount, 103);
 
   // Failing sorts first, degraded second, healthy third.
   assert.equal(summary.rows[0]?.id, "gen-biotech");

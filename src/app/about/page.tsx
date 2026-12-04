@@ -1,17 +1,36 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { TrustPage, TrustList, TrustSection } from "@/components/trust/TrustPage";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About — Navigators Insights",
   description:
-    "What Navigators Insights is, who it is for, and what it deliberately is not: a decision brief for technical founders, built from public sources with honest labels.",
-  alternates: { canonical: "/about" },
-};
+    "What Navigators Insights is and how it turns multiple verified global, market, government, safety, and science sources into daily decision briefs.",
+  path: "/about",
+});
 
 export default function AboutPage() {
+  const aboutLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "AboutPage",
+      name: "About Navigators Insights",
+      url: absUrl("/about"),
+      description:
+        "Editorial mission, provenance discipline, and intelligence architecture behind Navigators Insights.",
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "About", path: "/about" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={aboutLd} />
       <SiteNav />
       <TrustPage
         eyebrow="About"

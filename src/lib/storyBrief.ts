@@ -20,6 +20,14 @@ export interface StoryMetricCallout {
   label: string;
 }
 
+export interface StoryDissection {
+  lens: string;
+  frictionPoint: string;
+  affectedGroup: string;
+  riskOrSafetyVector: string;
+  bestIdeaWedge: string;
+}
+
 export interface DistilledStoryBrief {
   hasAI: boolean;
   scanTimeLabel: string;
@@ -53,6 +61,8 @@ export interface DistilledStoryBrief {
   watchSignals: string[];
   /** Named entities extracted by the engine (excluding placeholder "Industry participant"). */
   entities: string[];
+  /** Explicit 4-part story-to-opportunity dissection anatomy. */
+  dissection: StoryDissection;
   impactScore: number | null;
   sentiment: "positive" | "neutral" | "negative" | null;
   confidence: "high" | "medium" | "low" | null;
@@ -93,6 +103,9 @@ export function textOverlapRatio(a: string, b: string): number {
 
 interface ArchetypeInsight {
   pattern: RegExp;
+  lens: string;
+  affectedGroup: string;
+  friction: string;
   why: string;
   riskHeadline: string;
   risk: string;
@@ -105,7 +118,27 @@ interface ArchetypeInsight {
 
 const ARCHETYPES: ArchetypeInsight[] = [
   {
+    pattern: /\b(scam|fraud|deepfake|impersonat|identity theft|pig butchering|romance scam|elder fraud|extortion|sextortion|consumer safety|product recall|recall|choking hazard|cybercrime|data broker|stalkerware|wire fraud|smishing|vishing|account takeover|sim swap)\b/i,
+    lens: "Fraud & User Safety Shield",
+    affectedGroup: "Everyday consumers, families, SMB finance teams, trust-and-safety teams, and vulnerable households",
+    friction: "Scammers, impersonators, and defective-product hazards move faster than manual consumer alerts, leaving households and SMBs exposed before warnings reach them.",
+    why: "Active fraud campaigns, AI impersonation tactics, and consumer safety recalls cause immediate financial or physical harm—creating high-urgency demand for automated verification and early-warning protection.",
+    riskHeadline: "Consumer Fraud, Impersonation & Safety Exposure",
+    risk: "Unverified calls, spoofed invoices, hijacked accounts, or unflagged product recalls can drain funds or endanger users before official advisories circulate broadly.",
+    opportunityHeadline: "Consumer Safety & Anti-Fraud Shield Wedge",
+    opportunity: "Simple verification tools—call/invoice authenticity checks, family scam alerts, and automated product-recall monitors—solve acute everyday pain with clear subscription willingness to pay.",
+    opportunityTag: "HARDEN STACK",
+    move: "Audit customer-facing trust surfaces, out-of-band payment verification, and automated recall or impersonation alert workflows this week.",
+    watch: [
+      "FTC/DOJ consumer advisories, CPSC recall lot numbers, and takedown enforcement notices",
+      "Banks, telecom carriers, and platforms shipping updated anti-spoofing or refund protections",
+    ],
+  },
+  {
     pattern: /\b(cve-\d{4}-\d+|zero[- ]day|ransomware|breach|exploit|vulnerabilit|rce|backdoor|supply[- ]chain|malware|phishing|leaked|auth bypass|credential|patch)\b/i,
+    lens: "Cyber & Infrastructure Defense",
+    affectedGroup: "AppSec engineers, CISOs, IT/OT security teams, and enterprise SaaS operators",
+    friction: "The gap between public exploit disclosure and verified production mitigation leaves shared dependencies and identity gateways exposed.",
     why: "Active vulnerabilities and compromises change operational risk immediately: any shared dependency, identity provider, or exposed endpoint in your stack becomes a near-term attack surface.",
     riskHeadline: "Security & Blast-Radius Exposure",
     risk: "Unpatched transitive dependencies, leaked tokens, or exposed edge gateways can turn a disclosed flaw into active exploitation within 24–72 hours.",
@@ -119,7 +152,61 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
+    pattern: /\b(insur|reinsur|underwrit|actuar|catastrophe bond|cat bond|loss ratio|claim denial|deductible|premium hike|wildfire risk|flood insurance|parametric insurance|cyber insurance|health plan|malpractice|liability coverage)\b/i,
+    lens: "Insurance & Risk Architecture",
+    affectedGroup: "Specialty underwriters, MGAs, insurance brokers, commercial risk managers, and property/business policyholders",
+    friction: "Legacy actuarial models and opaque policy exclusions lag behind fast-shifting weather, cyber, and liability loss patterns, triggering abrupt renewals and surprise claim denials.",
+    why: "Insurance and reinsurance repricing is the real-world price tag of risk: when carriers tighten underwriting or pull out of a geography or coverage line, every downstream business and homeowner feels it at renewal.",
+    riskHeadline: "Underwriting Tightening & Coverage Gap Risk",
+    risk: "Sudden premium spikes, higher deductibles, or carrier exits can break project financing, stall real estate closings, or leave cyber and catastrophe losses uninsured.",
+    opportunityHeadline: "Risk Telemetry, Claims & Parametric Wedge",
+    opportunity: "Parcel-level hazard scoring, policy-exclusion parsers, and automated claims-evidence tools directly cut loss ratios for MGAs while saving brokers and policyholders thousands at renewal.",
+    opportunityTag: "BUILD WEDGE",
+    move: "Map which coverage exclusions, loss-ratio drivers, or parametric triggers shift in this announcement and benchmark your current policy or risk-scoring pipeline.",
+    watch: [
+      "State insurance commissioner rate filings, reinsurance treaty renewals, and cat-bond spreads",
+      "Major carrier underwriting pullbacks, revised cyber-insurance security questionnaires, or MGA launches",
+    ],
+  },
+  {
+    pattern: /\b(religion|religious|interfaith|pilgrimage|hajj|ramadan|eid|vatican|pope|church|mosque|synagogue|temple|diwali|passover|easter|lent|christmas|congregation|clergy|faith community|sacred|denominat|theolog|worship|diocese)\b/i,
+    lens: "Faith & Cultural Events",
+    affectedGroup: "Faith communities, congregation administrators, religious nonprofits, pilgrimage travelers, and cultural event organizers",
+    friction: "Major religious gatherings, seasonal observances, and community charities still rely on fragmented WhatsApp groups, outdated spreadsheets, and unverified travel/donation channels.",
+    why: "Religious events, demographic shifts, and institutional faith milestones mobilize hundreds of millions of people worldwide—shaping travel surges, charitable giving, community governance, and cultural calendars.",
+    riskHeadline: "Event Logistics, Trust & Misinformation Risk",
+    risk: "Peak pilgrimage and holiday windows amplify crowd-coordination breakdowns, fraudulent travel or charity solicitations, and communication gaps across multilingual congregations.",
+    opportunityHeadline: "Faith Community & Event Enablement Wedge",
+    opportunity: "Respectful, verified software for congregation logistics, multilingual holiday/pilgrimage guides, transparent charitable giving, and interfaith civic coordination serves massive underserved communities.",
+    opportunityTag: "BUILD WEDGE",
+    move: "Identify the seasonal calendar, travel/logistics bottleneck, or community communication need revealed here and validate it directly with local organizers.",
+    watch: [
+      "Official institutional decrees, pilgrimage quota announcements, and global holiday attendance figures",
+      "Demographic survey updates from Pew Research and regional civic/charitable coordination bodies",
+    ],
+  },
+  {
+    pattern: /\b((?:spiral|distant|early|dwarf|elliptical)\s+galaxy|galaxy cluster|galaxies|exoplanet|black hole|supernova|nebula|jwst|james webb|hubble|pulsar|quasar|dark matter|dark energy|asteroid|comet|solar flare|eclipse|meteor|cosmos|astronomy|astrophysic|telescope|mars rover|lunar|interstellar|fossil|archaeolog|species discovered)\b/i,
+    lens: "Cosmos & Scientific Discovery",
+    affectedGroup: "Amateur astronomers, STEM educators, planetariums, science creators, aerospace engineers, and open-data researchers",
+    friction: "Breakthrough telescope datasets, sky-event windows, and discovery papers stay locked inside dense observatory archives and FITS tables instead of accessible interactive tools.",
+    why: "Major astronomical and scientific discoveries spark massive global public curiosity while opening fresh public datasets, imaging techniques, and educational/creator storytelling waves.",
+    riskHeadline: "Data Complexity & Hype-vs-Evidence Gap",
+    risk: "Sensationalized headlines often blur preliminary observatory detections with peer-reviewed confirmation, while raw telescope datasets remain inaccessible to non-specialists.",
+    opportunityHeadline: "Discovery Explorer, Sky-Event & Creator Wedge",
+    opportunity: "Interactive sky-event trackers, open-catalog visualizers (JWST/NASA/ESA feeds), classroom explainers, and data-backed creator kits convert awe into durable education and media products.",
+    opportunityTag: "EARLY SIGNAL",
+    move: "Pull the primary observatory dataset, sky-visibility window, or paper abstract to build a visual explainer, interactive tracker, or educator kit while curiosity peaks.",
+    watch: [
+      "Follow-up peer-reviewed confirmation papers, raw archive data releases (MAST/NASA), and sky-event dates",
+      "Downstream educational programs, planetarium visuals, and sensor/imaging hardware spinouts",
+    ],
+  },
+  {
     pattern: /\b(llm|model|weights|inference|reasoning|benchmark|tokens|context window|multimodal|gpt|claude|gemini|llama|qwen|deepseek|mistral|agent|fine[- ]tun|diffusion|video model)\b/i,
+    lens: "AI Economics & Tooling",
+    affectedGroup: "VP Engineering, AI platform teams, FinOps leads, and vertical software founders",
+    friction: "Rapid model drops reprice unit economics every quarter, stranding teams locked into expensive APIs or unmeasured prompt pipelines.",
     why: "Frontier and open-weights releases reset the quality-per-dollar curve, quickly turning paid API workflows into commodity features or newly viable local/edge capabilities.",
     riskHeadline: "Wrapper Commoditization & API Lock-In",
     risk: "Thin prompt wrappers and single-vendor inference pipelines risk rapid margin erosion as newer open-weights or cheaper frontier tiers absorb standalone features.",
@@ -134,6 +221,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(open[- ]source|github|sdk|cli|framework|compiler|runtime|database|postgres|sqlite|kubernetes|docker|rust|typescript|python|library|release v?\d|self[- ]host)\b/i,
+    lens: "Developer Infrastructure",
+    affectedGroup: "Software engineers, DevOps/platform teams, and technical founders",
+    friction: "Teams spend weeks maintaining brittle internal glue code or evaluating immature OSS dependencies with unclear upgrade paths.",
     why: "Developer infrastructure shifts compound fast: an ergonomic tool or faster runtime can erase weeks of glue code, while immature dependencies introduce long-term maintenance drag.",
     riskHeadline: "Dependency Churn & Maintenance Drag",
     risk: "Adopting fast-moving OSS tooling before API stability or clear license governance risks breaking upgrades and mid-sprint migration overhead.",
@@ -148,6 +238,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(raises|funding|series [a-e]|seed round|valuation|acquir|acquisition|merger|ipo|billion|million|launches|launched|startup|unicorn)\b/i,
+    lens: "Capital & Market Wedge",
+    affectedGroup: "Founders, product leaders, enterprise buyers, and category challengers",
+    friction: "Heavily funded incumbents push upmarket into complex enterprise deals, leaving mid-market buyers underserved and overpaying.",
     why: "Fresh capital and M&A show where enterprise buyers are actively signing checks—and where incumbents leave high-margin workflow wedges open for focused challengers.",
     riskHeadline: "Competitive Crowding & Pricing Pressure",
     risk: "Well-capitalized entrants and incumbent roll-ups quickly raise customer acquisition costs and bundle adjacent point solutions into existing contracts.",
@@ -162,6 +255,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(sec|ftc|doj|antitrust|regulat|export control|tariff|lawsuit|court|ban|legislation|eu ai act|gdpr|compliance|fda|fcc|senate|congress|policy|pricing|mfn|election|white house|executive order|parliament|sanctions?|ceasefire|geopolit|central bank|interest rate|diplomat|trade war|treaty)\b/i,
+    lens: "Policy & Regulatory Shift",
+    affectedGroup: "Compliance leads, supply-chain directors, general counsel, and regulated B2B operators",
+    friction: "Fast-changing rules, tariffs, and enforcement orders arrive as dense legal prose without clear SKU-level or workflow-level operational checklists.",
     why: "Policy, geopolitical, and enforcement shifts redraw distribution, trade, and compliance boundaries within 1–2 quarters, penalizing brittle assumptions while rewarding compliant-by-default operators.",
     riskHeadline: "Policy, Trade & Compliance Exposure",
     risk: "New rules, tariffs, sanctions, or enforcement mandates can invalidate legacy pricing clauses, cross-border supply chains, or distribution agreements faster than legal and ops teams adapt.",
@@ -176,6 +272,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(chip|gpu|npu|tpu|silicon|semiconductor|tsmc|nvidia|amd|intel|robot|humanoid|drone|battery|solar|nuclear|grid|data center|power|energy|satellite|rocket|orbit|launch vehicle)\b/i,
+    lens: "Hardware, Energy & Compute",
+    affectedGroup: "Infrastructure developers, hardware ops leads, and energy/compute site-selection teams",
+    friction: "Physical bottlenecks in silicon supply, grid interconnection queues, and power envelopes cap growth well before software hits limits.",
     why: "Hardware, compute, and energy constraints set the real physical ceiling on software margins—changes in unit cost, power envelope, or supply lead times cascade straight into cloud pricing.",
     riskHeadline: "Supply-Chain & Compute Cost Bottlenecks",
     risk: "Concentrated silicon supply, power-grid queues, and long hardware lead times can trigger sudden cloud capacity limits or steep unit-cost jumps.",
@@ -189,7 +288,27 @@ const ARCHETYPES: ArchetypeInsight[] = [
     ],
   },
   {
+    pattern: /\b(supply chain|freight|port congestion|shipping lane|warehouse|logistics|manufactur|factory|reshoring|retail|store closure|shrinkage|inventory|hospital|health system|ehr|clinic|mortgage|housing|real estate|homebuilder|foreclosure|commercial property|construction)\b/i,
+    lens: "Physical Industry Ops",
+    affectedGroup: "Supply-chain directors, plant & retail ops managers, hospital/clinic administrators, and housing/property operators",
+    friction: "Physical-world operations across freight, factories, retail stores, clinics, and real estate still bleed margin to spreadsheet handoffs, stale lead times, and manual compliance.",
+    why: "Real-world industry bottlenecks in freight, manufacturing, retail, healthcare delivery, and housing affect multi-trillion-dollar budgets where even a 2% efficiency gain pays back software immediately.",
+    riskHeadline: "Margin Compression & Physical Bottleneck Risk",
+    risk: "Port disruptions, factory downtime, retail shrinkage, staffing shortages, or mortgage rate swings squeeze thin operating margins far faster than quarterly ERP cycles adapt.",
+    opportunityHeadline: "Vertical Industry Workflow Automation Wedge",
+    opportunity: "Focused vertical software—automated supplier/freight exception alerts, clinic intake triage, inventory shrinkage tracking, or property underwriting copilots—wins sticky, low-churn B2B contracts.",
+    opportunityTag: "BUILD WEDGE",
+    move: "Pinpoint the exact manual spreadsheet or handoff bottleneck exposed in this industry report and interview 5 frontline operators about its weekly dollar cost.",
+    watch: [
+      "Freight rate indices, ISM manufacturing/inventory readings, hospital staffing metrics, and housing starts",
+      "ERP and incumbent vendor pricing or consolidation moves across this physical vertical",
+    ],
+  },
+  {
     pattern: /\b(clinical trial|biotech|fda|drug|therap|gene|crispr|protein|paper|arxiv|study|researchers|breakthrough|quantum|qubit|fusion|pharma|licensing)\b/i,
+    lens: "Frontier Science & Clinical",
+    affectedGroup: "Biotech BD leads, R&D teams, clinical ops managers, and applied-science founders",
+    friction: "Translating dense preprints, clinical protocol revisions, and lab breakthroughs into commercial workflows takes quarters of manual literature and docket tracking.",
     why: "Early scientific and clinical milestones rarely ship next week, but they signal which datasets, simulation pipelines, and specialized workflows will command budgets over the next 12–24 months.",
     riskHeadline: "Replication & Commercialization Lag",
     risk: "Over-indexing on unverified preprints or shifting clinical/licensing terms can stall roadmaps when regulatory review or real-world replication falls short.",
@@ -204,6 +323,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(outage|downtime|postmortem|incident|degraded|offline|failure|corrupt|memory leak|latency spike)\b/i,
+    lens: "Reliability & Resilience",
+    affectedGroup: "SREs, platform engineers, CTOs, and uptime-sensitive SaaS teams",
+    friction: "Hidden upstream DNS, auth, or control-plane single points of failure knock out downstream products simultaneously when failover paths go untested.",
     why: "Major production outages expose hidden single points of failure shared across modern cloud stacks—and create immediate urgency for failover and observability improvements.",
     riskHeadline: "Single-Point-Of-Failure Blast Radius",
     risk: "Shared upstream DNS, auth, or control-plane dependencies can take down customer-facing apps simultaneously if graceful degradation is untested.",
@@ -218,6 +340,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(price hike|quota|rate limit|api change|deprecat|sunset|paywall|subscription|monetiz|terms of service|app store)\b/i,
+    lens: "Platform Economics & Portability",
+    affectedGroup: "App builders, SaaS founders, creators, and platform-dependent SMBs",
+    friction: "Unilateral API rate-limit cuts, fee hikes, or terms changes trap dependent teams who lack an abstraction layer or migration path.",
     why: "Upstream pricing and API policy shifts directly compress gross margins and can break core distribution loops overnight if you lack an abstraction layer.",
     riskHeadline: "Platform Dependency & Margin Squeeze",
     risk: "Unilateral quota cuts, fee increases, or API deprecations can wipe out thin SaaS margins or break acquisition channels with minimal notice.",
@@ -232,6 +357,9 @@ const ARCHETYPES: ArchetypeInsight[] = [
   },
   {
     pattern: /\b(layoff|cuts jobs|restructur|hiring|workforce|enterprise|earnings|revenue|guidance|margin)\b/i,
+    lens: "Workforce & Budget Reallocation",
+    affectedGroup: "Operators, hiring managers, B2B sales leaders, and career-transitioning professionals",
+    friction: "Tighter budgets lengthen procurement and displace skilled teams, rewarding tools with hard immediate ROI and clear reskilling pathways.",
     why: "Headcount and earnings shifts signal where enterprise IT budgets are tightening or reallocating—affecting both sales cycle length and senior engineering hiring availability.",
     riskHeadline: "Longer Procurement & Budget Scrutiny",
     risk: "Tighter enterprise spending extends deal cycles and puts discretionary tools without measurable ROI first on the renewal chopping block.",
@@ -251,12 +379,23 @@ const DESK_FALLBACK_WATCH: Partial<Record<NewsCategory, string>> = {
   "Software & Dev": "Release notes, repository adoption, or breaking-change migration guides",
   "Robotics & Makers": "Hardware spec sheets, customer pilots, or commercial shipment dates",
   Cybersecurity: "CVE details, vendor patches, and active exploitation indicators",
+  "Fraud & User Safety": "FTC/DOJ scam alerts, CPSC recall lot numbers, and platform trust-and-safety updates",
+  "Insurance & Industries": "Carrier rate filings, reinsurance renewals, freight indices, or vertical operational KPIs",
+  "Religion & Culture": "Official institutional statements, pilgrimage/event attendance data, and demographic surveys",
+  "Cosmos & Discoveries": "Observatory raw data releases, peer-reviewed follow-up studies, and sky-event timelines",
   "Biotech & Health": "Clinical trial filings, peer-reviewed data, or regulator actions",
   "Climate & Energy": "Deployment capacity, permitting decisions, or project financing updates",
   Space: "Launch manifests, licensing updates, or commercial contract awards",
   "Startups & Products": "Pricing details, customer traction, or follow-on corroboration",
   "Business & Finance": "Official filings, earnings disclosures, or peer market reaction",
+  "Stocks & Markets": "Earnings revisions, central-bank yield reactions, and institutional flow data",
+  "Commodities & Trade": "Spot price spreads, inventory reports, and shipping-corridor bottlenecks",
   "Web3 & Crypto": "On-chain usage metrics, security audits, or regulatory filings",
+  "Data & Analytics": "Primary survey methodology, longitudinal cohort updates, and open dataset downloads",
+  "Jobs & Careers": "BLS payroll revisions, hiring velocity benchmarks, and skill-demand shifts",
+  "Business Opportunities": "SBA grant/contract awards, franchise economics, and local SMB demand signals",
+  "Demographics & Migration": "Census cohort releases, immigration visa quotas, and regional labor balances",
+  "Motivation & Mindset": "Empirical behavioral studies, habit-retention evidence, and practitioner playbooks",
   Politics: "Roll-call votes, agency rulemaking text, executive orders, or court injunctions",
   International: "Official ministry communiques, trade-corridor shifts, or sovereign policy responses",
   Research: "Published paper artifacts, open benchmarks, or independent replication",
@@ -434,6 +573,9 @@ function matchArchetype(story: ReportEvent): Omit<ArchetypeInsight, "pattern"> {
   }
   const desk = primaryCategory(story.categories);
   return {
+    lens: `${desk} Signal`,
+    affectedGroup: `${desk} operators, founders, and affected practitioners`,
+    friction: `Frontline teams on the ${desk} desk still rely on slow manual checks to react when distribution defaults or buyer expectations shift.`,
     why: `Signals on the ${desk} desk often surface early shifts in tooling, distribution, or buyer behavior before they appear in lagging industry reports.`,
     riskHeadline: "Strategic & Positioning Exposure",
     risk: `Waiting for lagging industry reports on the ${desk} desk risks reacting late after distribution defaults or buyer expectations have already reset.`,
@@ -652,6 +794,15 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     hasAI,
   );
 
+  const entityContext = entities.length > 0 ? ` (${entities.slice(0, 3).join(", ")})` : "";
+  const dissection: StoryDissection = {
+    lens: arch.lens,
+    frictionPoint: anchorSentence("Friction around", arch.friction),
+    affectedGroup: `${arch.affectedGroup}${entityContext}`,
+    riskOrSafetyVector: riskSummary,
+    bestIdeaWedge: opportunitySummary,
+  };
+
   return {
     hasAI,
     scanTimeLabel: hasAI ? "~45 sec dossier" : "~30 sec brief",
@@ -672,6 +823,7 @@ export function distillStoryBrief(story: ReportEvent): DistilledStoryBrief {
     actionChecklist,
     watchSignals,
     entities,
+    dissection,
     impactScore,
     sentiment,
     confidence: e ? e.confidence : null,

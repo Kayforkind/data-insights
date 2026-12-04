@@ -22,6 +22,7 @@ import { layoutFromSearchParam } from "@/lib/prefs";
 import { PostedDate } from "@/components/PostedDate";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 import { storyPath } from "@/lib/storySlug";
 
 export const dynamic = "force-dynamic";
@@ -40,18 +41,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const category = categoryFromSlug(slug, ALL_IDS);
   if (!category) return { title: "Category not found — Navigators Insights" };
-  return {
-    title: `${category} News & Signals — Navigators Insights`,
-    description: `Live ${category} news, daily assessments, and founder impact signals tracked continuously on Navigators Insights.`,
-    alternates: { canonical: `/category/${slug}` },
-    openGraph: {
-      type: "website",
-      url: `/category/${slug}`,
-      siteName: "Navigators Insights",
-      title: `${category} — Navigators Insights`,
-      description: `Live ${category} news and daily impact analysis for technical founders.`,
-    },
-  };
+  return buildPageMetadata({
+    title: `${category} News, Signals & Briefs — Navigators Insights`,
+    description: `Live ${category} stories, dissected briefs, risk signals, and startup opportunities updated daily from multiple verified sources.`,
+    path: `/category/${slug}`,
+  });
 }
 
 function orderPhotosFirst(events: ReportEvent[]): ReportEvent[] {

@@ -3,7 +3,7 @@ import { NEWS_CATEGORIES } from "./categories";
 import { chatJSON, ensureEnriched, HOUSE_VOICE } from "./enrich";
 import { hasDecisiveFounderSignal, isConsumerFluff } from "./relevance";
 import { fetchSocialPulse } from "./socialTrends";
-import { buildDeterministicVentureIdea } from "./ideaQuality";
+import { buildDeterministicVentureIdea, ideaConvictionScore } from "./ideaQuality";
 import {
   upsertIdeas,
   readIdeas,
@@ -22,16 +22,23 @@ import { readArchiveStories, updateStorySocialPulse } from "./storyArchive";
  */
 
 const SYSTEM_PROMPT = [
-  "You are the idea engine of a founder intelligence platform — a blunt, experienced venture operator and product strategist.",
+  "You are the idea engine of a cross-domain intelligence platform — a sharp venture operator, industry strategist, and product architect who extracts the single best, highest-conviction ideas from real-world events.",
   HOUSE_VOICE,
-  "Given the current UTC date, a news story, and its assessment (including evidence examined, 90-day risk exposure, and builder opportunity wedge), invent 1-2 concrete, high-conviction startup or product ideas (B2B micro-SaaS, developer tool, security CLI, compliance workflow, vertical intelligence product, creator tool, or small-team venture):",
-  "(1) solve a REAL, painful, monetizable problem the story reveals or implies — lead with the problem, never generic 'AI for X' filler;",
-  "(2) explicitly show WHAT WE LOOKED AT (specific figures, filings, pain quotes, or market shifts from the story), WHY IT CAN SUCCEED (willingness to pay, urgency, distribution edge, small-team defensibility), and the INCUMBENT GAP (named legacy tools or manual workflows and why they miss this);",
-  "(3) give a crisp, memorable product name (max 6 words — NEVER start with 'Productize:' or copy the headline);",
-  "(4) name the specific PAYING BUYER / ICP persona under 'audience' (never the news company itself), give a concrete 2-week MVP build + pricing/distribution wedge under 'approach', and state the exact 'whyNow' catalyst;",
-  "(5) include a concrete, cheap 7-day validation plan: how would a founder TEST real buyer demand before writing heavy code?",
+  "Great ideas come from EVERY domain, not just Silicon Valley developer tools. Dissect the story across these 5 explicit idea-mining lenses and pick whichever fits the story authentically:",
+  "Lens 1 — Safety, Anti-Fraud & Consumer Protection Shield (scam/deepfake verifiers, elder/family alerts, product-recall trackers, breach & account-takeover defense);",
+  "Lens 2 — Insurance & Real-World Physical Industry Workflow (specialty underwriting/hazard radar, claims evidence, freight/supply-chain exception alerts, factory/retail ops, healthcare clinic ops, housing/mortgage tools);",
+  "Lens 3 — Community, Faith & Cultural Event Enablement (pilgrimage/holiday travel & crowd logistics, verified charitable giving, congregation ops, multilingual cultural calendars);",
+  "Lens 4 — Discovery, Open-Catalog, Education & Creator Tooling (sky-event/exoplanet/JWST trackers, interactive science visualizers, STEM classroom kits, high-retention creator data-story packs);",
+  "Lens 5 — B2B Micro-SaaS, DevTools & Compliance Automation (tariff/regulatory impact monitors, AI FinOps/evals, vertical intelligence, OSS infra).",
+  "Tournament selection: internally brainstorm 3 distinct angles across the most relevant lenses, immediately discard generic 'AI wrapper' or vague concepts that ignore the story's real mechanism, and return ONLY the top 2 best-of-the-best, non-overlapping, story-grounded ideas with the clearest buyer urgency and buildability.",
+  "Given the current UTC date, a news story, and its assessment (including evidence examined, 90-day risk exposure, and builder opportunity wedge), ensure each returned idea:",
+  "(1) solves a REAL, painful, monetizable problem the story reveals or implies — lead with the problem, never generic 'AI for X' filler;",
+  "(2) explicitly shows WHAT WE LOOKED AT (specific figures, filings, advisories, observatory findings, pain quotes, or market shifts from the story), WHY IT CAN SUCCEED (willingness to pay, urgency, distribution edge, small-team defensibility), and the INCUMBENT GAP (named legacy tools or manual workflows and why they miss this);",
+  "(3) gives a crisp, memorable product name (max 6 words — NEVER start with 'Productize:' or copy the headline);",
+  "(4) names the specific PAYING BUYER / ICP persona under 'audience' (never the news company itself), gives a concrete 2-week MVP build + pricing/distribution wedge under 'approach', and states the exact 'whyNow' catalyst;",
+  "(5) includes a concrete, cheap 7-day validation plan with a numeric successMetric proving or killing real demand before heavy coding.",
   "Respond with ONLY compact JSON (no markdown fences):",
-  '{"ideas":[{"title":"short memorable name (max 6 words)","format":"e.g. DevSecOps CLI + SaaS","problem":"the specific pain this removes, 2 sentences","inspiration":"which concrete detail of the story sparked this, 1 sentence","whatWeLookedAt":"1-2 sentences citing the exact story facts, numbers, regulatory triggers, or audience reactions examined","whyItCanSucceed":"2-3 direct sentences explaining why this venture can win (buyer urgency, distribution wedge, pricing power, and small-team moat)","incumbentGap":"1-2 sentences naming existing incumbents or manual workflows and the exact gap they leave open","description":"3-4 concrete sentences: what the product is, how it works end-to-end, and the immediate workflow payoff","approach":"concrete 2-week MVP build spec and initial pricing or distribution wedge","audience":"specific paying buyer persona (title + team + budget)","whyNow":"exact regulatory, cost, political, or tech trigger making this urgent right now","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the number that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
+  '{"ideas":[{"title":"short memorable name (max 6 words)","format":"e.g. Consumer Safety App + Alert API / InsurTech SaaS / DevSecOps CLI / Community SaaS / Interactive Science App","problem":"the specific pain this removes, 2 sentences","inspiration":"which concrete detail of the story sparked this, 1 sentence","whatWeLookedAt":"1-2 sentences citing the exact story facts, numbers, regulatory/safety triggers, or audience reactions examined","whyItCanSucceed":"2-3 direct sentences explaining why this venture can win (buyer urgency, distribution wedge, pricing power, and small-team moat)","incumbentGap":"1-2 sentences naming existing incumbents or manual workflows and the exact gap they leave open","description":"3-4 concrete sentences: what the product is, how it works end-to-end, and the immediate workflow payoff","approach":"concrete 2-week MVP build spec and initial pricing or distribution wedge","audience":"specific paying buyer persona (title + team/community + budget)","whyNow":"exact regulatory, safety, seasonal, discovery, cost, or tech trigger making this urgent right now","validation":{"hypothesis":"the falsifiable bet, 1 sentence","firstExperiment":"the cheapest real test to run first","successMetric":"the numeric threshold that proves or kills it","weekOne":["3 concrete first-week steps"],"costEstimate":"rough time/money for the experiment"},"novelty":0-100,"feasibility":0-100}]}',
   "Never invent facts not present in or implied by the story. No generic ideas that ignore the story.",
   "If an audience pulse is provided (winning comments from Reddit/YouTube/Instagram/HN), treat it as demand evidence: name the tension people are already voicing.",
 ].join(" ");
@@ -206,8 +213,8 @@ function buildIdea(
 
 async function generateForStory(story: ReportEvent): Promise<GeneratedIdea[]> {
   const out = await chatJSON<{ ideas: RawIdea[] }>(SYSTEM_PROMPT, userPrompt(story), {
-    maxTokens: 1300,
-    temperature: 0.75, // ideation wants range, unlike analysis
+    maxTokens: 1600,
+    temperature: 0.65,
     validate: (parsed) => {
       const ideas = Array.isArray(parsed.ideas) ? parsed.ideas : [];
       return ideas.length > 0 && ideas.some((i) => passesIdeaGate(i as RawIdea));
@@ -216,10 +223,12 @@ async function generateForStory(story: ReportEvent): Promise<GeneratedIdea[]> {
 
   if (out) {
     const raws = Array.isArray(out.data.ideas) ? out.data.ideas : [];
+    const now = Date.now();
     const ideas = raws
       .filter((r) => passesIdeaGate(r as RawIdea))
-      .slice(0, 2)
-      .map((r) => buildIdea(story, clampIdea(r as RawIdea), out.model));
+      .map((r) => buildIdea(story, clampIdea(r as RawIdea), out.model))
+      .sort((a, b) => ideaConvictionScore(b, now) - ideaConvictionScore(a, now))
+      .slice(0, 2);
     if (ideas.length > 0) return ideas;
   }
   return [buildDeterministicVentureIdea(story)];
@@ -249,11 +258,29 @@ const EDITORIAL_CATEGORIES: readonly NewsCategory[] = NEWS_CATEGORIES.filter(
   (c) => c.id !== "Top News",
 ).map((c) => c.id);
 
+const PRIORITY_DIVERSITY_DESKS = new Set<NewsCategory>([
+  "Religion & Culture",
+  "Cosmos & Discoveries",
+  "Fraud & User Safety",
+  "Insurance & Industries",
+]);
+
+const HARD_DATA_RE =
+  /(?:\$\d|\b\d+(?:\.\d+)?%|CVE-\d{4}-\d+|\b\d+(?:\.\d+)?\s?(?:billion|million|trillion|GW|MW|light[- ]years?)\b)/i;
+
+function storyCandidatePriority(s: ReportEvent): number {
+  const impact = s.enrichment?.impactScore ?? 45;
+  const corroboration = Math.min(18, (s.alsoOn?.length ?? 0) * 6);
+  const hasHardNumbers = HARD_DATA_RE.test(`${s.title} ${s.excerpt ?? ""}`) ? 5 : 0;
+  const diversityBoost = (s.categories ?? []).some((c) => PRIORITY_DIVERSITY_DESKS.has(c)) ? 4 : 0;
+  return impact + corroboration + hasHardNumbers + diversityBoost;
+}
+
 function rankCandidateStories(stories: ReportEvent[]): ReportEvent[] {
   return [...stories].sort((a, b) => {
-    const ai = a.enrichment?.impactScore ?? -1;
-    const bi = b.enrichment?.impactScore ?? -1;
-    if (ai !== bi) return bi - ai;
+    const pa = storyCandidatePriority(a);
+    const pb = storyCandidatePriority(b);
+    if (pa !== pb) return pb - pa;
     return b.publishedAt - a.publishedAt;
   });
 }

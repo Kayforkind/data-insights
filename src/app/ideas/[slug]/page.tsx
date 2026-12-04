@@ -11,6 +11,7 @@ import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { buildIdeaSlug, cleanMvpText, ideaPath } from "@/lib/ideaSlug";
 import { readIdeaById, readIdeas } from "@/lib/ideaStore";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata, DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
 import { readArchiveStories, readStory } from "@/lib/storyArchive";
 import { isWeakStoryImage } from "@/lib/storyImageQuality";
 import { storyPath } from "@/lib/storySlug";
@@ -35,19 +36,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const primaryDesk = primaryCategory(idea.categories);
   const canonicalPath = ideaPath(idea);
-  const pageTitle = `${idea.title} — ${primaryDesk} Startup & Business Opportunity | Navigators Insights`;
+  const pageTitle = `${idea.title} — ${primaryDesk} Opportunity | Navigators Insights`;
   const description = clampDescription(
     `${idea.problem} ${idea.whyItCanSucceed ?? idea.whyNow ?? idea.description}`,
+    156,
   );
   const originStory = await readStory(idea.storyId).catch(() => null);
   const previewImg =
     originStory?.imageUrl && !isWeakStoryImage(originStory.imageUrl)
-      ? originStory.imageUrl
-      : undefined;
+      ? `/api/img?u=${encodeURIComponent(originStory.imageUrl)}`
+      : DEFAULT_OG_IMAGE;
 
-  return {
+  return buildPageMetadata({
     title: pageTitle,
     description,
+    path: canonicalPath,
+    type: "article",
+    ogImage: previewImg,
+    ogAlt: `${idea.title} — ${primaryDesk} Opportunity Blueprint`,
+    publishedTime: new Date(idea.generatedAt).toISOString(),
+    maxTitleLen: 70,
     keywords: [
       idea.title,
       primaryDesk,
@@ -55,23 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       "Business Opportunity Blueprint",
       ...(idea.topics ?? []),
     ],
-    alternates: { canonical: canonicalPath },
-    openGraph: {
-      type: "article",
-      url: canonicalPath,
-      siteName: "Navigators Insights",
-      title: pageTitle,
-      description,
-      publishedTime: new Date(idea.generatedAt).toISOString(),
-      ...(previewImg ? { images: [{ url: `/api/img?u=${encodeURIComponent(previewImg)}` }] } : {}),
-    },
-    twitter: {
-      card: previewImg ? "summary_large_image" : "summary",
-      title: pageTitle,
-      description,
-      ...(previewImg ? { images: [`/api/img?u=${encodeURIComponent(previewImg)}`] } : {}),
-    },
-  };
+  });
 }
 
 export default async function IdeaDetailPage({ params }: Props) {
@@ -145,7 +137,11 @@ export default async function IdeaDetailPage({ params }: Props) {
       keywords: [primaryDesk, idea.format ?? "Business Opportunity", ...(idea.topics ?? [])].join(", "),
       author: { "@type": "Organization", name: "Navigators Insights Idea Engine" },
       publisher: { "@type": "Organization", name: "Navigators Insights", url: absUrl("/") },
-      ...(originHero ? { image: [absUrl(`/api/img?u=${encodeURIComponent(originHero)}`)] } : {}),
+      image: [
+        originHero
+          ? absUrl(`/api/img?u=${encodeURIComponent(originHero)}`)
+          : absUrl(DEFAULT_OG_IMAGE),
+      ],
     },
     {
       "@context": "https://schema.org",

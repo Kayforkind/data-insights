@@ -23,7 +23,7 @@ const SYSTEM = `You are the trends editor for Navigators Insights, a technology,
 ${HOUSE_VOICE}
 You receive the current UTC date and candidate topics with per-source mention weights (Google Trends, localized Google News, Wikipedia pageviews, Hacker News, Reddit, YouTube, Product Hunt / GitHub / Steam hot lists, and the site's own archive).
 Pick and rank the items most worth a busy reader's attention RIGHT NOW.
-Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, stocks/markets, crypto, commodities & money flows, jobs & business opportunities, demographics & immigration, empirical data analytics, AND major Politics, Elections, Legislation, Geopolitics, Trade/Tariffs, Central Banks & Macroeconomics. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
+Prioritize technology, AI, software, startups, cybersecurity, cybercrime/fraud/user safety, insurance & real-world industries, science & cosmic discoveries (stars, galaxies, NASA), world religions & cultural events, stocks/markets, crypto, commodities & money flows, jobs & business opportunities, demographics & immigration, empirical data analytics, AND major Politics, Elections, Legislation, Geopolitics, Trade/Tariffs, Central Banks & Macroeconomics. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
 Each source is a different kind of attention (regional news, mass search, developer community, encyclopedia interest, builder launches). The board must reflect that mix: never draw more than 7 of 12 items from a single source, and on regional macro-region editions prioritize genuine regional political, economic, and tech shifts over generic global chatter.
 Hard rules:
 - Only use the provided candidates. Never invent a topic, number, or event.
@@ -281,6 +281,10 @@ export async function synthesizeBoard(
  */
 const CATEGORY_KEYWORDS: [RegExp, string][] = [
   [/\b(ai|gpt|llm|openai|anthropic|gemini|model|copilot)\b/i, "AI"],
+  [/\b(cybercrime|scam|fraud|identity theft|product recall|cpsc|elder fraud|impersonat|user safety)\b/i, "Fraud & User Safety"],
+  [/\b(galaxy|galaxies|exoplanet|supernova|james webb|jwst|hubble|black hole|astrophys|eclipse|meteor|archaeolog|fossil)\b/i, "Cosmos & Discoveries"],
+  [/\b(religion|religious|interfaith|ramadan|hajj|easter|diwali|hanukkah|vatican|pope|pilgrimage|church|mosque|synagogue)\b/i, "Religion & Culture"],
+  [/\b(insurance|reinsurance|insurtech|underwriting|supply chain|freight|factory|manufacturing|retailer|mortgage|housing)\b/i, "Insurance & Industries"],
   [/\b(cyber|hack|breach|ransom|malware|phish|vulnerab|zero-day)\b/i, "Cybersecurity"],
   [/\b(bitcoin|crypto|ethereum|blockchain|token|stablecoin|defi)\b/i, "Web3 & Crypto"],
   [/\b(crude oil|gold price|bullion|copper|lithium|natural gas|lng|uranium|opec|commodit)\b/i, "Commodities & Trade"],

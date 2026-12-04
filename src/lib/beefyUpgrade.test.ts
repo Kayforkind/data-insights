@@ -50,8 +50,8 @@ function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   };
 }
 
-test("83 configured sources include gov, markets, crypto, commodities, demographics, jobs, data, and innovation feeds with accurate desk mapping", () => {
-  assert.equal(Object.keys(SOURCES).length, 83);
+test("106 configured sources include gov, markets, crypto, commodities, religion, cosmos, fraud safety, insurance, and industry feeds with accurate desk mapping", () => {
+  assert.equal(Object.keys(SOURCES).length, 106);
   for (const id of [
     "npr-politics",
     "thehill",
@@ -93,6 +93,29 @@ test("83 configured sources include gov, markets, crypto, commodities, demograph
     "sba-fedreg",
     "entrepreneur",
     "psyche-aeon",
+    "religion-news",
+    "pew-religion",
+    "vatican-news",
+    "conv-religion",
+    "nasa-universe",
+    "nasa-breaking",
+    "universe-today",
+    "earthsky",
+    "sciencedaily-sp",
+    "sciencedaily-top",
+    "smithsonian-sci",
+    "ftc-scams",
+    "doj-press",
+    "dark-reading",
+    "malwarebytes",
+    "cpsc-recalls",
+    "insurance-jrnl",
+    "artemis-ins",
+    "supplychain-dive",
+    "mfg-dive",
+    "retail-dive",
+    "healthcare-dive",
+    "housingwire",
   ] as const) {
     assert.ok(SOURCES[id], `Missing source ${id}`);
   }
@@ -109,6 +132,11 @@ test("83 configured sources include gov, markets, crypto, commodities, demograph
   assert.equal(classifyCategories("Small business grant opportunity opens under SBA", "", "sba-fedreg")[0], "Business Opportunities");
   assert.equal(classifyCategories("Empirical survey finds productivity shift across cohorts", "", "pew-research")[0], "Data & Analytics");
   assert.equal(classifyCategories("High-agency mental model for founder resilience", "", "psyche-aeon")[0], "Motivation & Mindset");
+  assert.equal(classifyCategories("Interfaith pilgrimage gathering opens for Ramadan and Easter", "", "religion-news")[0], "Religion & Culture");
+  assert.equal(classifyCategories("James Webb telescope detects distant spiral galaxy and exoplanet", "", "nasa-universe")[0], "Cosmos & Discoveries");
+  assert.equal(classifyCategories("FTC warns consumers about deepfake wire fraud scam campaign", "", "ftc-scams")[0], "Fraud & User Safety");
+  assert.equal(classifyCategories("Reinsurers reprice wildfire catastrophe bonds ahead of renewal season", "", "insurance-jrnl")[0], "Insurance & Industries");
+  assert.equal(classifyCategories("Port congestion slows manufacturing freight and retail inventory restocking", "", "supplychain-dive")[0], "Insurance & Industries");
   assert.equal(
     hasDecisiveFounderSignal("Supreme Court weighs executive order on federal tariffs"),
     true,

@@ -53,6 +53,10 @@ export const FAMILIES: FamilyMeta[] = [
       "seeking-alpha", "coindesk", "cointelegraph", "decrypt",
       "investing-comm", "oilprice", "eia-energy", "bls-latest",
       "canada-ircc", "sba-fedreg", "entrepreneur", "psyche-aeon",
+      "religion-news", "vatican-news", "ftc-scams", "doj-press",
+      "dark-reading", "malwarebytes", "cpsc-recalls", "insurance-jrnl",
+      "artemis-ins", "supplychain-dive", "mfg-dive", "retail-dive",
+      "healthcare-dive", "housingwire",
     ],
   },
   {
@@ -85,7 +89,9 @@ export const FAMILIES: FamilyMeta[] = [
       "arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog",
       "mit-tech-review", "nature-news", "quanta", "phys-org",
       "nist-news", "nsf-news", "pew-research", "ourworldindata",
-      "census-gov", "fred-blog", "prb-pop",
+      "census-gov", "fred-blog", "prb-pop", "pew-religion", "conv-religion",
+      "nasa-universe", "nasa-breaking", "universe-today", "earthsky",
+      "sciencedaily-sp", "sciencedaily-top", "smithsonian-sci",
     ],
   },
 ];

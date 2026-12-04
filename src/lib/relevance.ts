@@ -95,6 +95,29 @@ const SOURCE_TIER: Record<SourceId, SourceTier> = {
   "prb-pop": 0,
   "hn-jobs": 0,
   "sba-fedreg": 0,
+  "religion-news": 0,
+  "pew-religion": 0,
+  "vatican-news": 0,
+  "conv-religion": 0,
+  "nasa-universe": 0,
+  "nasa-breaking": 0,
+  "universe-today": 0,
+  earthsky: 0,
+  "sciencedaily-sp": 0,
+  "sciencedaily-top": 0,
+  "smithsonian-sci": 0,
+  "ftc-scams": 0,
+  "doj-press": 0,
+  "dark-reading": 0,
+  malwarebytes: 0,
+  "cpsc-recalls": 0,
+  "insurance-jrnl": 0,
+  "artemis-ins": 0,
+  "supplychain-dive": 0,
+  "mfg-dive": 0,
+  "retail-dive": 0,
+  "healthcare-dive": 0,
+  housingwire: 0,
   // General technology, markets & applied innovation press
   verge: 1,
   defiant: 1,
@@ -144,6 +167,11 @@ const FOUNDER_SIGNALS: { re: RegExp; weight: number; label: string }[] = [
   { re: /\b(small business|sba\b|grant opportunity|federal contract|procurement|rfp\b|set-aside|business opportunity|federal register|subsidy)\b/i, weight: 11, label: "business opportunity" },
   { re: /\b(our world in data|pew research|fred\b|economic indicator|empirical|dataset|survey finds|gao report|audit report|year-over-year|percentile|median)\b/i, weight: 10, label: "data analytics" },
   { re: /\b(motivation|resilience|mental model|high-agency|decision-making|leadership|burnout)\b/i, weight: 7, label: "motivation" },
+  { re: /\b(cybercrime|scam|scammer|fraud|wire fraud|identity theft|impersonat|voice clon|elder fraud|product recall|cpsc|consumer safety|user safety|sextortion)\b/i, weight: 13, label: "cybercrime & fraud" },
+  { re: /\b(insurance|reinsurance|insurtech|underwriting|catastrophe bond|actuar|policyholder|claims fraud|premium hike)\b/i, weight: 10, label: "insurance & risk" },
+  { re: /\b(galaxy|galaxies|exoplanet|supernova|james webb|jwst|hubble|black hole|astrophys|archaeolog|fossil|newly discovered)\b/i, weight: 9, label: "cosmos & discovery" },
+  { re: /\b(religion|religious|interfaith|ramadan|hajj|easter|diwali|hanukkah|pilgrimage|vatican|congregation|faith-based)\b/i, weight: 8, label: "religion & community events" },
+  { re: /\b(supply chain|freight|warehous|cold chain|factory|manufacturing|retailer|hospital system|prior authorization|mortgage|homebuilder)\b/i, weight: 9, label: "real-world industries" },
   { re: /\b(clinical trial|fda\b|biotech|crispr|genom|drug|therapeutic|diagnostic)\b/i, weight: 10, label: "bio" },
   { re: /\b(hi(?:re|ring|res)|layoff|headcount|talent|compensation|remote work)\b/i, weight: 6, label: "talent" },
   { re: /\b(price|pricing|per[- ]seat|subscription|enterprise tier|free tier|rate limit)\b/i, weight: 7, label: "pricing" },
@@ -197,7 +225,7 @@ export function isConsumerFluff(title: string, excerpt?: string): boolean {
 }
 
 /** Signal classes that outrank a consumer-content penalty outright. */
-const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon", "innovation", "markets & money flows", "business opportunity", "data analytics"]);
+const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon", "innovation", "markets & money flows", "business opportunity", "data analytics", "cybercrime & fraud", "insurance & risk"]);
 
 /** Which founder signals a block of text carries. */
 export function founderSignalLabels(title: string, excerpt?: string | null): string[] {

@@ -4,11 +4,15 @@ import type { Metadata } from "next";
 import { SOURCES } from "@/lib/types";
 import type { SourceId } from "@/lib/types";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { JsonLd } from "@/components/JsonLd";
 import { DeskStories } from "@/components/news/DeskStories";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { readLikes } from "@/lib/likes";
 import { groupByPrimaryDesk, leadDesk, storiesFiledFrom } from "@/lib/archiveQuery";
 import { layoutFromSearchParam } from "@/lib/prefs";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
+import { storyPath } from "@/lib/storySlug";
 import { SOURCE_ASSESSMENTS } from "@/lib/sourceAssessments";
 
 export const dynamic = "force-dynamic";
@@ -25,13 +29,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!(id in SOURCES)) return { title: "Source not found — Navigators Insights" };
   const meta = SOURCES[id as SourceId];
   const assessment = SOURCE_ASSESSMENTS.find((s) => s.id === id);
-  return {
-    title: `${meta.label} — Source Signals & Briefs | Navigators Insights`,
+  return buildPageMetadata({
+    title: `${meta.label} — Source Signals | Navigators Insights`,
     description:
       assessment?.description ??
-      `Assessed signals and founder insights synthesized from ${meta.label} on Navigators Insights.`,
-    alternates: { canonical: `/sources/${id}` },
-  };
+      `Assessed signals, dissected briefs, and opportunities synthesized from ${meta.label} on Navigators Insights.`,
+    path: `/sources/${id}`,
+  });
 }
 
 export default async function SourceDetailPage({ params, searchParams }: Props) {
@@ -47,8 +51,36 @@ export default async function SourceDetailPage({ params, searchParams }: Props) 
   const desks = groupByPrimaryDesk(stories);
   const lead = leadDesk(desks);
 
+  const sourceLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `${meta.label} — Source Signals | Navigators Insights`,
+      url: absUrl(`/sources/${sourceId}`),
+      description:
+        assessment?.description ??
+        `Archived signals and dissected intelligence briefs synthesized from ${meta.label}.`,
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: stories.length,
+        itemListElement: stories.slice(0, 15).map((s, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: s.title,
+          url: absUrl(storyPath(s)),
+        })),
+      },
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Sources", path: "/sources" },
+      { name: meta.label, path: `/sources/${sourceId}` },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={sourceLd} />
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">

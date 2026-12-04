@@ -9,6 +9,7 @@ import { NEWS_CATEGORIES } from "@/lib/categories";
 import { readLikes } from "@/lib/likes";
 import { isRealAssessment } from "@/lib/rights";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 import { readAllSearchableStories } from "@/lib/storyArchive";
 import { storyPath } from "@/lib/storySlug";
 import { categoryFromSlug, categorySlug, themeFor } from "@/lib/themes";
@@ -17,26 +18,12 @@ import type { NewsCategory, ReportEvent } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "All Categories & Full Story Directory — Navigators Insights",
   description:
-    "Browse every intelligence desk — AI, Stocks & Markets, Commodities, Web3 & Crypto, Government & Politics, Data & Analytics, Jobs & Careers, Business Opportunities, Demographics & Migration, Science, and Mindset — plus every archived story.",
-  alternates: { canonical: "/categories" },
-  openGraph: {
-    type: "website",
-    url: "/categories",
-    siteName: "Navigators Insights",
-    title: "All Categories & Full Story Directory — Navigators Insights",
-    description:
-      "Explore every desk and browse the complete permanent archive of global, market, government, and innovation stories.",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "All Categories & Full Story Directory — Navigators Insights",
-    description:
-      "Browse every intelligence desk and archived story on Navigators Insights.",
-  },
-};
+    "Browse every intelligence desk — AI, Markets, Crypto, Gov, Fraud Safety, Insurance, Cosmos, Religions, Jobs & Science — plus all archived stories.",
+  path: "/categories",
+});
 
 const PAGE_SIZE = 48;
 const ALL_DESKS = NEWS_CATEGORIES.filter((c) => c.id !== "Top News");

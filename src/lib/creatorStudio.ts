@@ -98,12 +98,14 @@ export function creatorNicheForDesk(desk: NewsCategory): CreatorNiche {
     case "AI":
     case "Software & Dev":
     case "Cybersecurity":
+    case "Fraud & User Safety":
     case "Robotics & Makers":
     case "Consumer Tech":
     case "Gaming":
       return "AI & Tech";
     case "Jobs & Careers":
     case "Business Opportunities":
+    case "Insurance & Industries":
     case "Startups & Products":
       return "Jobs & Business";
     case "Politics":
@@ -112,8 +114,10 @@ export function creatorNicheForDesk(desk: NewsCategory): CreatorNiche {
     case "International":
     case "Demographics & Migration":
     case "Data & Analytics":
+    case "Religion & Culture":
       return "World, Gov & Demographics";
     case "Research":
+    case "Cosmos & Discoveries":
     case "Biotech & Health":
     case "Climate & Energy":
     case "Space":

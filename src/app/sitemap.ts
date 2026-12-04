@@ -5,7 +5,7 @@ import { readPeople } from "@/lib/inspiration/store";
 import { navRooms } from "@/lib/navRooms";
 import { NEWS_CATEGORIES } from "@/lib/categories";
 import { categorySlug } from "@/lib/themes";
-import { TOPICS } from "@/lib/types";
+import { SOURCES, TOPICS } from "@/lib/types";
 import { listDailyReports } from "@/lib/storage";
 import { listPublicLaunches } from "@/lib/productLaunches";
 import { readTrendBoard } from "@/lib/trendPulseStore";
@@ -82,6 +82,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: now,
     changeFrequency: "daily" as const,
     priority: 0.8,
+  }));
+
+  const sourceRooms: MetadataRoute.Sitemap = Object.keys(SOURCES).map((id) => ({
+    url: absUrl(`/sources/${id}`),
+    lastModified: now,
+    changeFrequency: "daily" as const,
+    priority: 0.65,
   }));
 
   let launchEntries: MetadataRoute.Sitemap = [];
@@ -174,6 +181,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...inspirationRooms,
     ...topicRooms,
     ...categoryRooms,
+    ...sourceRooms,
     ...trendEntries,
     ...launchEntries,
     ...historyEntries,

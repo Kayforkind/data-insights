@@ -27,6 +27,10 @@ export const NEWS_CATEGORIES: { id: NewsCategory; label: string; color: string }
   { id: "Business Opportunities", label: "Opportunities", color: "#d97706" },
   { id: "Demographics & Migration", label: "Demographics", color: "#9a3412" },
   { id: "Motivation & Mindset", label: "Motivation", color: "#be185d" },
+  { id: "Religion & Culture", label: "Religion & Culture", color: "#7c3aed" },
+  { id: "Cosmos & Discoveries", label: "Cosmos & Discoveries", color: "#1d4ed8" },
+  { id: "Fraud & User Safety", label: "Fraud & Safety", color: "#dc2626" },
+  { id: "Insurance & Industries", label: "Insurance & Industries", color: "#0f766e" },
   { id: "Startups & Products", label: "Startups", color: "#16a34a" },
   { id: "Consumer Tech", label: "Consumer Tech", color: "#f43f5e" },
   { id: "Politics", label: "Politics", color: "#9f1239" },
@@ -68,6 +72,45 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       "video game", "esport", "console", " steam ", "epic games",
       "switch 2", "speedrun", "blizzard", " rpg",
       " game ", "games ", "gamer",
+    ],
+  },
+  {
+    category: "Fraud & User Safety",
+    keywords: [
+      "cybercrime", "scam", "scammer", "fraud", "wire fraud", "identity theft",
+      "impersonat", "voice clon", "elder fraud", "sextortion", "pig butchering",
+      "product recall", "cpsc", "consumer safety", "user safety", "child safety",
+      "online safety", "counterfeit", "ponzi", "romance scam",
+    ],
+  },
+  {
+    category: "Cosmos & Discoveries",
+    keywords: [
+      "galaxies", "spiral galaxy", "distant galaxy", "galaxy cluster", "early galaxy",
+      "supernova", "exoplanet", "nebula", "black hole", "astronomy",
+      "james webb", "jwst", "hubble", "astrophys", "cosmolog", "constellation",
+      "meteor shower", "solar eclipse", "lunar eclipse", "dark matter",
+      "dark energy", "quasar", "pulsar", "fossil", "archaeolog",
+      "newly discovered", "star cluster", "milky way",
+    ],
+  },
+  {
+    category: "Religion & Culture",
+    keywords: [
+      "religion", "religious", "interfaith", "ramadan", "eid ", "hajj", "umrah",
+      "easter", "lent ", "vatican", "pope ", "church", "mosque", "synagogue",
+      "temple", "diwali", "hanukkah", "passover", "vesak", "pilgrimage",
+      "clergy", "congregation", "faith-based", "spiritual",
+    ],
+  },
+  {
+    category: "Insurance & Industries",
+    keywords: [
+      "insurtech", "insurance", "reinsurance", "underwriting", "catastrophe bond",
+      "actuar", "policyholder", "deductible", "supply chain", "freight forward",
+      "warehous", "cold chain", "port congestion", "manufacturing plant", "factory",
+      "retailer", "storefront", "mortgage rate", "housing inventory", "homebuilder",
+      "hospital system", "prior authorization",
     ],
   },
   {
@@ -339,7 +382,33 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "cisa-kev":
     case "krebs-security":
     case "bleepingcomputer":
+    case "dark-reading":
       return "Cybersecurity";
+    case "ftc-scams":
+    case "doj-press":
+    case "malwarebytes":
+    case "cpsc-recalls":
+      return "Fraud & User Safety";
+    case "religion-news":
+    case "pew-religion":
+    case "vatican-news":
+    case "conv-religion":
+      return "Religion & Culture";
+    case "nasa-universe":
+    case "nasa-breaking":
+    case "universe-today":
+    case "earthsky":
+    case "sciencedaily-sp":
+    case "sciencedaily-top":
+    case "smithsonian-sci":
+      return "Cosmos & Discoveries";
+    case "insurance-jrnl":
+    case "artemis-ins":
+    case "supplychain-dive":
+    case "mfg-dive":
+    case "retail-dive":
+    case "housingwire":
+      return "Insurance & Industries";
     case "ftc-press":
     case "npr-politics":
     case "thehill":
@@ -396,6 +465,7 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "gen-biotech":
     case "endpoints":
     case "fda-press":
+    case "healthcare-dive":
       return "Biotech & Health";
     case "defiant":
     case "coindesk":

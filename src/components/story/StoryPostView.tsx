@@ -80,6 +80,12 @@ function buildCopyableBriefMarkdown(story: StoryViewStory, brief: DistilledStory
     `## Builder Opportunity (${brief.opportunityTag})`,
     brief.opportunitySummary,
     "",
+    `## Story Dissection (${brief.dissection.lens})`,
+    `- Friction Point: ${brief.dissection.frictionPoint}`,
+    `- Affected People / Industry: ${brief.dissection.affectedGroup}`,
+    `- Safety / Risk Vector: ${brief.dissection.riskOrSafetyVector}`,
+    `- Best Idea Wedge: ${brief.dissection.bestIdeaWedge}`,
+    "",
     "## 3-Step Action Checklist",
     ...brief.actionChecklist.map((step, i) => `${i + 1}. ${step}`),
     "",
@@ -801,6 +807,52 @@ function CausalFlow6D({
                 </ul>
               </div>
             </div>
+
+            {/* How We Dissected This Story → Best Opportunity */}
+            <div className="mt-5 border-t border-[#D6B16A]/25 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E4C78A]">
+                  How We Dissected This Story → Best Idea Anatomy
+                </div>
+                <span className="rounded-full border border-[#D6B16A]/45 bg-[#D6B16A]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E4C78A]">
+                  Lens · {brief.dissection.lens}
+                </span>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-sm border border-[#243554] bg-[#0B1424]/90 p-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9AA8C0]">
+                    1 · Acute Friction
+                  </div>
+                  <p className="mt-1.5 text-[12px] leading-5 text-[#DCE3F0]">
+                    {brief.dissection.frictionPoint}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-[#243554] bg-[#0B1424]/90 p-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9AA8C0]">
+                    2 · Affected Group
+                  </div>
+                  <p className="mt-1.5 text-[12px] leading-5 text-[#DCE3F0]">
+                    {brief.dissection.affectedGroup}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-amber-500/25 bg-[#1B1620]/90 p-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+                    3 · Risk / Safety Vector
+                  </div>
+                  <p className="mt-1.5 line-clamp-4 text-[12px] leading-5 text-[#DCE3F0]">
+                    {brief.dissection.riskOrSafetyVector}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-emerald-500/25 bg-[#0F2022]/90 p-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                    4 · Best Idea Wedge
+                  </div>
+                  <p className="mt-1.5 line-clamp-4 text-[12px] leading-5 text-[#DCE3F0]">
+                    {brief.dissection.bestIdeaWedge}
+                  </p>
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
@@ -1196,6 +1248,52 @@ function PaperDossier6F({
                       ))}
                     </ul>
                   </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 05 STORY DISSECTION → IDEA ANATOMY */}
+            <section>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#142033]">
+                  05 · How We Dissected This Story → Opportunity
+                </h2>
+                <span className="rounded-full border border-[#B88B3D]/60 bg-[#F3EDE1] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B4E1B]">
+                  {brief.dissection.lens}
+                </span>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-sm border border-[#D8CEBC] bg-[#F5F0E6] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B5B3E]">
+                    1 · Friction Point
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] leading-5 text-[#1E2E47]">
+                    {brief.dissection.frictionPoint}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-[#D8CEBC] bg-[#F5F0E6] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B5B3E]">
+                    2 · Affected People / Industry
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] leading-5 text-[#1E2E47]">
+                    {brief.dissection.affectedGroup}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-[#D8CEBC] bg-[#F5F0E6] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8A3B28]">
+                    3 · Risk / Safety Vector
+                  </div>
+                  <p className="mt-1.5 line-clamp-4 text-[12.5px] leading-5 text-[#1E2E47]">
+                    {brief.dissection.riskOrSafetyVector}
+                  </p>
+                </div>
+                <div className="rounded-sm border border-[#D8CEBC] bg-[#F5F0E6] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1D5C43]">
+                    4 · Best Idea Wedge
+                  </div>
+                  <p className="mt-1.5 line-clamp-4 text-[12.5px] leading-5 text-[#1E2E47]">
+                    {brief.dissection.bestIdeaWedge}
+                  </p>
                 </div>
               </div>
             </section>

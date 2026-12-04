@@ -23,6 +23,11 @@ const TOPIC_COLOR: Record<Topic, string> = {
   "Jobs & Labor": "#059669",
   "Demographics & Immigration": "#9a3412",
   "Motivation & Leadership": "#be185d",
+  "Religion & Faith Events": "#7c3aed",
+  "Stars, Galaxies & Cosmos": "#1d4ed8",
+  "Cybercrime, Fraud & Safety": "#dc2626",
+  "Insurance & Risk": "#0f766e",
+  "Supply Chain & Industries": "#0369a1",
 };
 
 export function TopicBadge({ topic }: { topic: Topic }) {

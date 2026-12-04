@@ -13,6 +13,9 @@ import { SOURCES } from "@/lib/types";
 import { weeklyTrendEntries } from "@/lib/trendCrossLinks";
 import { effectiveGeos } from "@/lib/trendGeos";
 import { TrendRetrospective } from "@/components/weekly/TrendRetrospective";
+import { JsonLd } from "@/components/JsonLd";
+import { buildBreadcrumbLd, buildPageMetadata, DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,12 +25,13 @@ function nowMs(): number {
   return Date.now();
 }
 
-export const metadata: Metadata = {
-  title: "The Weekly — seven days of signal — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Weekly Intelligence Review — 7-Day Thesis | Navigators Insights",
   description:
-    "The week's signals reduced to a thesis: what changed, the clusters that carried it, and the forecasts worth tracking.",
-  alternates: { canonical: "/weekly" },
-};
+    "Seven days of global signals reduced to one clear thesis: what changed, cross-source clusters, trend voices, and forecasts worth tracking.",
+  path: "/weekly",
+  type: "article",
+});
 
 const typeStyles = {
   opportunity: { label: "Opportunity", color: "#2e7d5b", icon: "↗" },
@@ -66,8 +70,32 @@ export default async function WeeklyPage() {
   const carryNum = ++seq;
   const fmtSeq = (n: number) => String(n).padStart(2, "0");
 
+  const weeklyLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: `Weekly Intelligence Review (${start} – ${end})`,
+      description: weekly.executiveThesis,
+      datePublished: new Date(weekly.weekEnd).toISOString(),
+      dateModified: new Date(now).toISOString(),
+      url: absUrl("/weekly"),
+      mainEntityOfPage: { "@type": "WebPage", "@id": absUrl("/weekly") },
+      image: [absUrl(DEFAULT_OG_IMAGE)],
+      publisher: {
+        "@type": "Organization",
+        name: "Navigators Insights",
+        url: absUrl("/"),
+      },
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Weekly Review", path: "/weekly" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={weeklyLd} />
       <ReadingProgress />
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">

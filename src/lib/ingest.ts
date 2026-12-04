@@ -1002,6 +1002,33 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "sba-fedreg", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=10&order=newest&conditions[agencies][]=small-business-administration", "sba-fedreg", ["government", "business-opportunities", "sba"], 10, cursors) },
     { id: "entrepreneur", fn: () => fetchRss("https://www.entrepreneur.com/latest.rss", "entrepreneur", ["business-opportunities", "startups"], 10, cursors) },
     { id: "psyche-aeon", fn: () => fetchRss("https://psyche.co/feed.rss", "psyche-aeon", ["motivation", "mindset", "human-dynamics"], 10, cursors) },
+    // P9: World Religions & Cultural Events
+    { id: "religion-news", fn: () => fetchRss("https://religionnews.com/feed/", "religion-news", ["religion", "interfaith", "events"], 10, cursors) },
+    { id: "pew-religion", fn: () => fetchRss("https://www.pewresearch.org/topic/religion/feed/", "pew-religion", ["religion", "data", "demographics"], 10, cursors) },
+    { id: "vatican-news", fn: () => fetchRss("https://www.vaticannews.va/en.rss.xml", "vatican-news", ["religion", "global", "interfaith"], 10, cursors) },
+    { id: "conv-religion", fn: () => fetchAtom("https://theconversation.com/global/topics/religion-412/articles.atom", "conv-religion", ["religion", "culture", "research"], 10, cursors) },
+    // P10: Stars, Galaxies, Cosmos & Scientific Discoveries
+    { id: "nasa-universe", fn: () => fetchRss("https://www.nasa.gov/universe/feed/", "nasa-universe", ["cosmos", "stars", "galaxies", "nasa"], 10, cursors) },
+    { id: "nasa-breaking", fn: () => fetchRss("https://www.nasa.gov/news-release/feed/", "nasa-breaking", ["cosmos", "space", "discoveries"], 10, cursors) },
+    { id: "universe-today", fn: () => fetchRss("https://www.universetoday.com/feed/", "universe-today", ["stars", "galaxies", "astrophysics"], 10, cursors) },
+    { id: "earthsky", fn: () => fetchRss("https://earthsky.org/feed/", "earthsky", ["stars", "sky-events", "cosmos"], 10, cursors) },
+    { id: "sciencedaily-sp", fn: () => fetchRss("https://www.sciencedaily.com/rss/space_time.xml", "sciencedaily-sp", ["cosmos", "galaxies", "physics"], 10, cursors) },
+    { id: "sciencedaily-top", fn: () => fetchRss("https://www.sciencedaily.com/rss/top/science.xml", "sciencedaily-top", ["discoveries", "science"], 10, cursors) },
+    { id: "smithsonian-sci", fn: () => fetchRss("https://www.smithsonianmag.com/rss/science-nature/", "smithsonian-sci", ["discoveries", "nature", "history"], 10, cursors) },
+    // P11: Cybercrime, Frauds, Scams & User/Consumer Safety
+    { id: "ftc-scams", fn: () => fetchRss("https://consumer.ftc.gov/blog/gd-rss.xml", "ftc-scams", ["fraud", "scams", "user-safety"], 10, cursors) },
+    { id: "doj-press", fn: () => fetchRss("https://www.justice.gov/news/rss?type[0]=press_release", "doj-press", ["cybercrime", "fraud", "government"], 10, cursors) },
+    { id: "dark-reading", fn: () => fetchRss("https://www.darkreading.com/rss.xml", "dark-reading", ["cybercrime", "security"], 10, cursors) },
+    { id: "malwarebytes", fn: () => fetchRss("https://www.malwarebytes.com/blog/feed/index.xml", "malwarebytes", ["scams", "user-safety", "cybercrime"], 10, cursors) },
+    { id: "cpsc-recalls", fn: () => fetchRss("https://www.cpsc.gov/Newsroom/CPSC-RSS-Feed/Recalls-RSS", "cpsc-recalls", ["user-safety", "recalls", "government"], 10, cursors) },
+    // P12: Insurance, Risk & Real-World Industries
+    { id: "insurance-jrnl", fn: () => fetchRss("https://www.insurancejournal.com/rss/news/", "insurance-jrnl", ["insurance", "risk", "underwriting"], 10, cursors) },
+    { id: "artemis-ins", fn: () => fetchRss("https://www.artemis.bm/feed/", "artemis-ins", ["insurance", "reinsurance", "catastrophe"], 10, cursors) },
+    { id: "supplychain-dive", fn: () => fetchRss("https://www.supplychaindive.com/feeds/news/", "supplychain-dive", ["supply-chain", "logistics", "industries"], 10, cursors) },
+    { id: "mfg-dive", fn: () => fetchRss("https://www.manufacturingdive.com/feeds/news/", "mfg-dive", ["manufacturing", "factories", "industries"], 10, cursors) },
+    { id: "retail-dive", fn: () => fetchRss("https://www.retaildive.com/feeds/news/", "retail-dive", ["retail", "commerce", "industries"], 10, cursors) },
+    { id: "healthcare-dive", fn: () => fetchRss("https://www.healthcaredive.com/feeds/news/", "healthcare-dive", ["healthcare", "insurance", "industries"], 10, cursors) },
+    { id: "housingwire", fn: () => fetchRss("https://www.housingwire.com/feed/", "housingwire", ["housing", "real-estate", "insurance"], 10, cursors) },
   ];
 }
 

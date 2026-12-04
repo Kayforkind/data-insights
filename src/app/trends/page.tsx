@@ -36,25 +36,18 @@ import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
 import { readAdSenseConfig } from "@/lib/adsense";
 import { distillStoryBrief } from "@/lib/storyBrief";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 import type { NewsCategory, Topic } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Live Tech, AI, Security & Startup Trends — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Live Story-Driven Trends & Signals — Navigators Insights",
   description:
-    "Real-time momentum across AI, cybersecurity, developer tools, open source, startups, and research — backed by live trend boards and 2,000+ archived stories.",
-  alternates: { canonical: "/trends" },
-  openGraph: {
-    type: "website",
-    url: "/trends",
-    siteName: "Navigators Insights",
-    title: "Live Tech, AI & Startup Trends — Navigators Insights",
-    description:
-      "Real-time signal momentum across AI, cybersecurity, developer tools, startups, and research.",
-  },
-};
+    "Real-time storyline velocity, 2D impact-vs-urgency scatter analytics, and multi-region trend boards across AI, finance, safety, science, and world news.",
+  path: "/trends",
+});
 
 /**
  * The trends desk, set as one document.

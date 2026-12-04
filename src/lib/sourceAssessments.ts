@@ -1358,6 +1358,217 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
     cadence: "daily",
     access: { method: "RSS 2.0 feed (psyche.co/feed.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
   },
+  // Religions, Religious Events & Interfaith Traditions
+  {
+    id: "religion-news",
+    coverage: ["Religion & Faith Events", "Demographics & Immigration"],
+    description:
+      "Religion News Service (RNS) — independent, nonsectarian journalism covering Christianity, Islam, Judaism, Hinduism, Buddhism, Sikhism, interfaith initiatives, and major religious events worldwide.",
+    reliability: { type: "editorial", bias: "Independent nonsectarian wire newsroom covering all major world faith traditions.", quality: "high", notes: "Broad global coverage of holidays, pilgrimages, faith-based philanthropy, and civic culture." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (religionnews.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "pew-religion",
+    coverage: ["Religion & Faith Events", "Data & Analytics", "Demographics & Immigration"],
+    description:
+      "Pew Research Center (Religion & Public Life) — empirical global surveys and demographic studies on world religions, observance, holidays, and cultural shifts.",
+    reliability: { type: "peer-reviewed", bias: "Nonpartisan empirical demographic research.", quality: "high", notes: "Provides hard statistical data on faith populations and generational shifts." },
+    cadence: "weekly",
+    access: { method: "RSS 2.0 feed (pewresearch.org/topic/religion/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "vatican-news",
+    coverage: ["Religion & Faith Events", "Demographics & Immigration"],
+    description:
+      "Vatican News (English) — official global dispatches on major Catholic & interfaith gatherings, humanitarian initiatives, ethics, and global pastoral events.",
+    reliability: { type: "editorial", bias: "Official Holy See global newsroom.", quality: "high", notes: "Covers major worldwide religious calendars, interfaith diplomacy, and humanitarian aid." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (vaticannews.va/en.rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "conv-religion",
+    coverage: ["Religion & Faith Events", "Research"],
+    description:
+      "The Conversation (Religion & Ethics) — scholar-written global explainers unpacking religious holidays, history, ethics, pilgrimages, and multi-faith traditions.",
+    reliability: { type: "peer-reviewed", bias: "University-scholar editorial network.", quality: "high", notes: "Deep historical and sociological context across global religions." },
+    cadence: "daily",
+    access: { method: "Atom feed (theconversation.com/global/topics/religion-412/articles.atom)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  // Stars, Galaxies, Cosmos & Scientific Discoveries
+  {
+    id: "nasa-universe",
+    coverage: ["Stars, Galaxies & Cosmos", "Space Tech", "Research"],
+    description:
+      "NASA Universe — official James Webb, Hubble, and astrophysics releases covering stars, galaxies, black holes, exoplanets, and deep-cosmos discoveries.",
+    reliability: { type: "peer-reviewed", bias: "Official US space agency astrophysics newsroom.", quality: "high", notes: "Primary source for cosmic breakthroughs and open astronomical datasets." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (nasa.gov/universe/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "nasa-breaking",
+    coverage: ["Stars, Galaxies & Cosmos", "Space Tech", "Research"],
+    description:
+      "NASA Breaking News Releases — planetary science, lunar/Mars missions, Earth observation discoveries, and space technology breakthroughs.",
+    reliability: { type: "peer-reviewed", bias: "Official NASA headquarters press office.", quality: "high", notes: "Includes verified mission photography and primary research milestones." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (nasa.gov/news-release/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "universe-today",
+    coverage: ["Stars, Galaxies & Cosmos", "Space Tech", "Research"],
+    description:
+      "Universe Today — daily astrophysics and astronomy reporting on star formation, distant galaxies, exoplanet atmospheres, and next-gen observatories.",
+    reliability: { type: "editorial", bias: "Science-focused astronomy publication translating arXiv astro-ph papers.", quality: "high", notes: "Bridges raw astrophysics preprints into clear, creator-ready narratives." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (universetoday.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "earthsky",
+    coverage: ["Stars, Galaxies & Cosmos", "Climate Tech", "Research"],
+    description:
+      "EarthSky — astronomical calendars, visible stars, galaxies, eclipses, meteor showers, solar storms, and Earth-science discoveries.",
+    reliability: { type: "editorial", bias: "Scientist-edited astronomy and Earth-science outlet.", quality: "high", notes: "High public curiosity and evergreen sky-event discovery hooks." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (earthsky.org/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "sciencedaily-sp",
+    coverage: ["Stars, Galaxies & Cosmos", "Quantum Computing", "Research"],
+    description:
+      "ScienceDaily (Space & Time) — university observatory breakthroughs across dark matter, galaxies, neutron stars, cosmology, and fundamental physics.",
+    reliability: { type: "peer-reviewed", bias: "University research wire summarizing peer-reviewed astrophysics journals.", quality: "high", notes: "Consistent, lightweight stream of newly published cosmic discoveries." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (sciencedaily.com/rss/space_time.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "sciencedaily-top",
+    coverage: ["Stars, Galaxies & Cosmos", "Research", "Biotech & Health", "Climate Tech"],
+    description:
+      "ScienceDaily (Top Science Discoveries) — cross-disciplinary breakthroughs in archaeology, oceanography, paleontology, materials, and human biology.",
+    reliability: { type: "peer-reviewed", bias: "University and journal discovery wire.", quality: "high", notes: "Broadens discovery coverage beyond tech into natural science and human history." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (sciencedaily.com/rss/top/science.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "smithsonian-sci",
+    coverage: ["Stars, Galaxies & Cosmos", "Research"],
+    description:
+      "Smithsonian Magazine (Science & Nature) — landmark discoveries in archaeology, wildlife, space, ancient civilizations, and environmental science.",
+    reliability: { type: "editorial", bias: "Smithsonian Institution science and history magazine.", quality: "high", notes: "Rich storytelling and human-discovery inspiration across fields." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (smithsonianmag.com/rss/science-nature/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  // Cybercrime, Frauds, Scams & User/Consumer Safety
+  {
+    id: "ftc-scams",
+    coverage: ["Cybercrime, Fraud & Safety", "Data & Analytics"],
+    description:
+      "US FTC Consumer Scam & Fraud Alerts — official federal warnings on impersonation scams, voice cloning, payment fraud, job scams, and identity theft.",
+    reliability: { type: "editorial", bias: "Official US consumer protection agency.", quality: "high", notes: "Direct primary source for everyday consumer safety and anti-fraud product ideas." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (consumer.ftc.gov/blog/gd-rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "doj-press",
+    coverage: ["Cybercrime, Fraud & Safety", "Cybersecurity", "Money Flows & Capital"],
+    description:
+      "US Department of Justice Press Releases — federal cybercrime indictments, ransomware takedowns, healthcare/insurance fraud rings, and financial scam prosecutions.",
+    reliability: { type: "editorial", bias: "Official US Department of Justice.", quality: "high", notes: "Reveals exact fraud mechanics, stolen amounts, and enforcement priorities." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (justice.gov/news/rss?type[0]=press_release)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "dark-reading",
+    coverage: ["Cybersecurity", "Cybercrime, Fraud & Safety"],
+    description:
+      "Dark Reading — enterprise cybercrime investigations, identity attacks, fraud operations, and security leadership intelligence.",
+    reliability: { type: "editorial", bias: "Enterprise cybersecurity trade newsroom.", quality: "high", notes: "Strong coverage of organized cybercrime economics and identity defense." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (darkreading.com/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "malwarebytes",
+    coverage: ["Cybercrime, Fraud & Safety", "Cybersecurity"],
+    description:
+      "Malwarebytes Threat & Scam Labs — hands-on consumer safety, phishing campaigns, mobile scams, browser threats, and personal digital privacy guides.",
+    reliability: { type: "editorial", bias: "Security research labs focused on everyday user and SMB safety.", quality: "high", notes: "Translates live scam infrastructure into practical safety warnings." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (malwarebytes.com/blog/feed/index.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "cpsc-recalls",
+    coverage: ["Cybercrime, Fraud & Safety", "Supply Chain & Industries"],
+    description:
+      "US Consumer Product Safety Commission (CPSC) Recalls — official hazardous product recalls, lithium-battery fire alerts, child safety, and household hazard notices.",
+    reliability: { type: "editorial", bias: "Official US consumer product safety regulator.", quality: "high", notes: "Direct safety telemetry touching retail, insurance liability, and family protection." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (cpsc.gov/Newsroom/CPSC-RSS-Feed/Recalls-RSS)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  // Insurance, Risk & Real-World Industries
+  {
+    id: "insurance-jrnl",
+    coverage: ["Insurance & Risk", "Money Flows & Capital"],
+    description:
+      "Insurance Journal — property & casualty underwriting, cyber insurance, auto/home rate shifts, claims fraud, and climate risk across the insurance industry.",
+    reliability: { type: "editorial", bias: "Primary US P&C insurance trade newsroom.", quality: "high", notes: "Shows where risk is repricing first across homes, autos, businesses, and cyber." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (insurancejournal.com/rss/news/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "artemis-ins",
+    coverage: ["Insurance & Risk", "Money Flows & Capital", "Climate Tech"],
+    description:
+      "Artemis — global catastrophe bonds, reinsurance capital flows, parametric insurance, and climate/cyber insurance-linked securities.",
+    reliability: { type: "editorial", bias: "Institutional reinsurance and risk-transfer specialist.", quality: "high", notes: "Tracks institutional risk capital pricing catastrophes and cyber tail risk." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (artemis.bm/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "supplychain-dive",
+    coverage: ["Supply Chain & Industries", "Commodities & Macro"],
+    description:
+      "Supply Chain Dive — ocean freight, warehousing, customs tariffs, cold-chain logistics, and global procurement operations.",
+    reliability: { type: "editorial", bias: "Industry Dive B2B supply-chain trade publication.", quality: "high", notes: "Surfaces physical logistics bottlenecks and enterprise software demand." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (supplychaindive.com/feeds/news/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "mfg-dive",
+    coverage: ["Supply Chain & Industries", "Robotics", "Hardware & Chips"],
+    description:
+      "Manufacturing Dive — factory automation, industrial reshoring, plant investments, quality control, and industrial workforce trends.",
+    reliability: { type: "editorial", bias: "Industry Dive B2B manufacturing trade publication.", quality: "high", notes: "Connects physical factory capex to robotics, energy, and supply-chain opportunities." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (manufacturingdive.com/feeds/news/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "retail-dive",
+    coverage: ["Supply Chain & Industries", "Money Flows & Capital"],
+    description:
+      "Retail Dive — omnichannel commerce, store operations, consumer spending, CPG pricing, shrinkage/fraud, and retail innovation.",
+    reliability: { type: "editorial", bias: "Industry Dive retail commerce publication.", quality: "high", notes: "Strong signal for consumer behavior, retail tech, and commerce margins." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (retaildive.com/feeds/news/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "healthcare-dive",
+    coverage: ["Biotech & Health", "Insurance & Risk", "Supply Chain & Industries"],
+    description:
+      "Healthcare Dive — hospital systems, health insurance payers, Medicare/Medicaid reimbursement, clinical AI, and healthcare operations.",
+    reliability: { type: "editorial", bias: "Industry Dive healthcare business and operations publication.", quality: "high", notes: "Captures real-world hospital, payer, and health-insurance operational pain points." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (healthcaredive.com/feeds/news/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "housingwire",
+    coverage: ["Supply Chain & Industries", "Insurance & Risk", "Money Flows & Capital"],
+    description:
+      "HousingWire — US real estate, mortgage rates, housing inventory, property insurance pressures, and PropTech workflows.",
+    reliability: { type: "editorial", bias: "Housing finance and real-estate trade newsroom.", quality: "high", notes: "Connects interest rates, demographics, and home-insurance shifts directly to real estate." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (housingwire.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----
@@ -1599,5 +1810,30 @@ export const TOPIC_TAXONOMY: SubTheme[] = [
     topic: "Motivation & Leadership",
     description: "Behavioral psychology, decision models, founder resilience, high-agency habits, and human dynamics.",
     subThemes: ["Mental Models", "Founder Resilience", "Behavioral Dynamics", "Leadership Craft", "Purpose & Focus"],
+  },
+  {
+    topic: "Religion & Faith Events",
+    description: "World religions, interfaith gatherings, sacred calendars, pilgrimages, and faith-community dynamics.",
+    subThemes: ["Global Faith Traditions", "Holidays & Pilgrimages", "Interfaith Initiatives", "Community Stewardship", "Religious Demographics"],
+  },
+  {
+    topic: "Stars, Galaxies & Cosmos",
+    description: "James Webb & Hubble discoveries, stars, galaxies, exoplanets, night-sky events, and natural-world breakthroughs.",
+    subThemes: ["Galaxies & Cosmology", "Stars & Exoplanets", "Night-Sky Events", "Space Telescopes", "Earth & History Discoveries"],
+  },
+  {
+    topic: "Cybercrime, Fraud & Safety",
+    description: "Scam rings, deepfake/voice fraud, identity theft, DOJ/FTC takedowns, and consumer product safety recalls.",
+    subThemes: ["Consumer Scam Alerts", "Voice & Identity Fraud", "Cybercrime Takedowns", "Product Recalls & CPSC", "Family Online Safety"],
+  },
+  {
+    topic: "Insurance & Risk",
+    description: "P&C, cyber, health, and parametric insurance, catastrophe bonds, underwriting shifts, and claims technology.",
+    subThemes: ["Cyber & Climate Underwriting", "Catastrophe Bonds", "Claims & Fraud Tech", "Health Payers", "Property Insurance"],
+  },
+  {
+    topic: "Supply Chain & Industries",
+    description: "Freight, logistics, manufacturing plants, retail operations, healthcare systems, and real estate/housing markets.",
+    subThemes: ["Freight & Logistics", "Manufacturing & Reshoring", "Retail & Commerce", "Hospital Operations", "Housing & Mortgages"],
   },
 ];

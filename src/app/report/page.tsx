@@ -8,6 +8,9 @@ import { ImpactSections } from "@/components/report/ImpactSections";
 import { ScoutBrief } from "@/components/report/ScoutBrief";
 import { WireMovers } from "@/components/trends/WireMovers";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { JsonLd } from "@/components/JsonLd";
+import { buildBreadcrumbLd, buildPageMetadata, DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,19 +20,13 @@ export const revalidate = 0;
  * canonical instead of inheriting the home page's — three rooms all claiming
  * to be the front page is how a crawler decides none of them is.
  */
-export const metadata: Metadata = {
-  title: "The Scout Report — what is moving for builders today",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Today's Scout Report — Daily Signal Brief | Navigators Insights",
   description:
-    "Today's brief: the signals that matter within 90 days, the cross-source clusters behind them, and the noise we deliberately skipped.",
-  alternates: { canonical: "/report" },
-  openGraph: {
-    type: "article",
-    title: "The Scout Report",
-    description:
-      "The signals that matter within 90 days, the clusters behind them, and what we skipped.",
-    url: "/report",
-  },
-};
+    "Today's decision brief: high-conviction signals moving the next 90 days, cross-source clusters, quantitative data, and the noise we filtered out.",
+  path: "/report",
+  type: "article",
+});
 
 export default async function ReportPage() {
   const report = await loadDailyReport();
@@ -51,8 +48,33 @@ export default async function ReportPage() {
     );
   }
 
+  const reportLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      headline: `Today's Scout Report — ${report.date}`,
+      description:
+        "Daily decision brief synthesizing high-conviction global, financial, policy, safety, and scientific signals moving the next 90 days.",
+      datePublished: new Date(report.generatedAt).toISOString(),
+      dateModified: new Date(report.generatedAt).toISOString(),
+      url: absUrl("/report"),
+      mainEntityOfPage: { "@type": "WebPage", "@id": absUrl("/report") },
+      image: [absUrl(DEFAULT_OG_IMAGE)],
+      publisher: {
+        "@type": "Organization",
+        name: "Navigators Insights",
+        url: absUrl("/"),
+      },
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Today's Report", path: "/report" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full">
+      <JsonLd data={reportLd} />
       <ReadingProgress />
       <SiteNav />
       <BriefingHero report={report} />

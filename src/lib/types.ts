@@ -36,7 +36,12 @@ export type Topic =
   | "Data & Analytics"
   | "Jobs & Labor"
   | "Demographics & Immigration"
-  | "Motivation & Leadership";
+  | "Motivation & Leadership"
+  | "Religion & Faith Events"
+  | "Stars, Galaxies & Cosmos"
+  | "Cybercrime, Fraud & Safety"
+  | "Insurance & Risk"
+  | "Supply Chain & Industries";
 
 export const TOPICS: Topic[] = [
   "Artificial Intelligence",
@@ -61,6 +66,11 @@ export const TOPICS: Topic[] = [
   "Jobs & Labor",
   "Demographics & Immigration",
   "Motivation & Leadership",
+  "Religion & Faith Events",
+  "Stars, Galaxies & Cosmos",
+  "Cybercrime, Fraud & Safety",
+  "Insurance & Risk",
+  "Supply Chain & Industries",
 ];
 
 /**
@@ -86,6 +96,10 @@ export type NewsCategory =
   | "Business Opportunities"
   | "Demographics & Migration"
   | "Motivation & Mindset"
+  | "Religion & Culture"
+  | "Cosmos & Discoveries"
+  | "Fraud & User Safety"
+  | "Insurance & Industries"
   | "Consumer Tech"
   | "Politics"
   | "US Domestic"
@@ -178,7 +192,30 @@ export type SourceId =
   | "hn-jobs"
   | "sba-fedreg"
   | "entrepreneur"
-  | "psyche-aeon";
+  | "psyche-aeon"
+  | "religion-news"
+  | "pew-religion"
+  | "vatican-news"
+  | "conv-religion"
+  | "nasa-universe"
+  | "nasa-breaking"
+  | "universe-today"
+  | "earthsky"
+  | "sciencedaily-sp"
+  | "sciencedaily-top"
+  | "smithsonian-sci"
+  | "ftc-scams"
+  | "doj-press"
+  | "dark-reading"
+  | "malwarebytes"
+  | "cpsc-recalls"
+  | "insurance-jrnl"
+  | "artemis-ins"
+  | "supplychain-dive"
+  | "mfg-dive"
+  | "retail-dive"
+  | "healthcare-dive"
+  | "housingwire";
 
 export interface SourceMeta {
   id: SourceId;
@@ -270,6 +307,29 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   "sba-fedreg": { id: "sba-fedreg", label: "US Small Business Admin (SBA)", accent: "#d97706" },
   entrepreneur: { id: "entrepreneur", label: "Entrepreneur", accent: "#b45309" },
   "psyche-aeon": { id: "psyche-aeon", label: "Psyche & Human Dynamics", accent: "#be185d" },
+  "religion-news": { id: "religion-news", label: "Religion News Service", accent: "#7c3aed" },
+  "pew-religion": { id: "pew-religion", label: "Pew Research (Religion)", accent: "#9333ea" },
+  "vatican-news": { id: "vatican-news", label: "Vatican News (Global)", accent: "#b45309" },
+  "conv-religion": { id: "conv-religion", label: "The Conversation (Religion)", accent: "#6d28d9" },
+  "nasa-universe": { id: "nasa-universe", label: "NASA Universe (Stars & Galaxies)", accent: "#1d4ed8" },
+  "nasa-breaking": { id: "nasa-breaking", label: "NASA Breaking Discoveries", accent: "#0284c7" },
+  "universe-today": { id: "universe-today", label: "Universe Today", accent: "#4338ca" },
+  earthsky: { id: "earthsky", label: "EarthSky (Cosmos & Sky)", accent: "#0369a1" },
+  "sciencedaily-sp": { id: "sciencedaily-sp", label: "ScienceDaily (Space & Time)", accent: "#1e40af" },
+  "sciencedaily-top": { id: "sciencedaily-top", label: "ScienceDaily (Discoveries)", accent: "#0f766e" },
+  "smithsonian-sci": { id: "smithsonian-sci", label: "Smithsonian Science & Nature", accent: "#b45309" },
+  "ftc-scams": { id: "ftc-scams", label: "FTC Scam & Fraud Alerts", accent: "#dc2626" },
+  "doj-press": { id: "doj-press", label: "US DOJ (Cybercrime & Fraud)", accent: "#991b1b" },
+  "dark-reading": { id: "dark-reading", label: "Dark Reading", accent: "#b91c1c" },
+  malwarebytes: { id: "malwarebytes", label: "Malwarebytes Scam & Threat Labs", accent: "#2563eb" },
+  "cpsc-recalls": { id: "cpsc-recalls", label: "US CPSC Product Safety Recalls", accent: "#ea580c" },
+  "insurance-jrnl": { id: "insurance-jrnl", label: "Insurance Journal", accent: "#0f766e" },
+  "artemis-ins": { id: "artemis-ins", label: "Artemis (Catastrophe & Risk)", accent: "#0d9488" },
+  "supplychain-dive": { id: "supplychain-dive", label: "Supply Chain Dive", accent: "#0369a1" },
+  "mfg-dive": { id: "mfg-dive", label: "Manufacturing Dive", accent: "#475569" },
+  "retail-dive": { id: "retail-dive", label: "Retail Dive", accent: "#db2777" },
+  "healthcare-dive": { id: "healthcare-dive", label: "Healthcare Dive", accent: "#0891b2" },
+  housingwire: { id: "housingwire", label: "HousingWire (Real Estate)", accent: "#a16207" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";

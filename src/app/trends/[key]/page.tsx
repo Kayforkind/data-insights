@@ -17,6 +17,7 @@ import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
 import { geoById } from "@/lib/trendGeos";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 
 /**
  * The trend deep-read page: /trends/<key>?geo=<edition> (plan §10).
@@ -77,14 +78,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { key: raw } = await params;
   const key = decodeKey(raw);
   const label = titleCaseSlug(key);
-  return {
-    title: `${label} — What the World Is Saying — Navigators Insights`,
-    description: "The trending topic's deep read: witness videos, public commentary by stance, and our coverage.",
-    // Indexable: these are real deep-reads, and the junk that used to fill the
-    // board is filtered at the collector now (see `trendHygiene`), which is a
-    // better place to fix it than a robots directive.
-    alternates: { canonical: `/trends/${raw}` },
-  };
+  return buildPageMetadata({
+    title: `${label} — Trend Deep-Read | Navigators Insights`,
+    description: `Live trend deep-read for ${label}: linked stories, hard numbers, sparked venture ideas, and global stance commentary.`,
+    path: `/trends/${raw}`,
+    type: "article",
+  });
 }
 
 export default async function TrendDetailPage({ params, searchParams }: Props) {

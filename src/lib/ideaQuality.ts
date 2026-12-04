@@ -41,6 +41,90 @@ interface VentureArchetype {
 
 const ARCHETYPES: readonly VentureArchetype[] = [
   {
+    pattern: /\b(scam|fraud|deepfake|impersonat|identity theft|pig butchering|romance scam|elder fraud|extortion|sextortion|consumer safety|product recall|recall|choking hazard|cybercrime|data broker|stalkerware|wire fraud|smishing|vishing|account takeover|sim swap)\b/i,
+    productLabel: "Scam, Deepfake & Recall Protection Shield",
+    format: "Consumer Safety App + Alert API",
+    buyerIcp: "Families, SMB finance controllers, trust-and-safety teams, and consumer protection communities",
+    mvpWedge:
+      "Ship a lightweight SMS/email/invoice scam verifier paired with automated CPSC recall and FTC/DOJ impersonation alerts that warn households and SMBs before funds or safety are compromised.",
+    incumbentGap:
+      "Legacy credit-monitoring suites (LifeLock, Aura) charge $20–$30/mo for post-breach notifications after money is already gone, while FTC/CPSC alerts sit on unread government web pages.",
+    whySucceedThesis:
+      "AI voice cloning, wire-fraud spoofing, and urgent product recalls create acute emotional and financial urgency; a real-time prevention shield converts families and SMBs cleanly at $9–$49/mo.",
+    firstExperiment:
+      "Launch a free 1-click scam-message & product-recall lookup tool shared in consumer, parent, and SMB communities with an opt-in SMS/WhatsApp alert waitlist.",
+    successMetric: "40+ scam/recall checks run and 15+ families or SMBs subscribing to live alerts within 7 days",
+    weekOne: [
+      "Connect live FTC scam advisories and CPSC product-recall feeds into a fast searchable checker",
+      "Add an instant paste-to-verify rubric flagging spoofing, wire-fraud, and deepfake red flags",
+      "Share with 20 parent/SMB groups and test $9/mo household vs $39/mo SMB alert pricing",
+    ],
+    costEstimate: "Weekend build · <$25 hosting",
+  },
+  {
+    pattern: /\b(insur|reinsur|underwrit|actuar|catastrophe bond|cat bond|loss ratio|claim denial|deductible|premium hike|wildfire risk|flood insurance|parametric insurance|cyber insurance|health plan|malpractice|liability coverage)\b/i,
+    productLabel: "Specialty Underwriting & Claims Risk Radar",
+    format: "InsurTech Intelligence SaaS",
+    buyerIcp: "Managing general agents (MGAs), specialty underwriters, insurance brokers, and commercial risk managers",
+    mvpWedge:
+      "Build a policy-exclusion diff and hazard-risk scorecard that ingests carrier rate filings, catastrophe triggers, and cyber/property loss alerts to flag renewal gaps 60 days ahead.",
+    incumbentGap:
+      "Legacy actuarial and policy-admin suites (Guidewire, Duck Creek) require multi-year IT integrations, while independent brokers still compare carrier exclusions and endorsements manually in PDFs.",
+    whySucceedThesis:
+      "Preventing one uncovered claim or winning one commercial renewal pays for an entire year of $199–$499/mo underwriting intelligence, driving fast broker and MGA adoption.",
+    firstExperiment:
+      "Offer a free policy-exclusion & renewal-risk teardown on 15 commercial brokers' toughest upcoming renewals.",
+    successMetric: "12+ policy teardowns completed and 4+ agencies committing to a $199/mo beta within 10 days",
+    weekOne: [
+      "Build a structured exclusion-and-sublimit extractor for commercial property or cyber policies",
+      "Pair carrier rate-filing and catastrophe alerts into a 1-page client renewal readiness brief",
+      "Send sample renewal risk audits to 25 independent brokers and MGA principals",
+    ],
+    costEstimate: "3–4 days · <$40 hosting",
+  },
+  {
+    pattern: /\b(religion|religious|interfaith|pilgrimage|hajj|ramadan|eid|vatican|pope|church|mosque|synagogue|temple|diwali|passover|easter|lent|christmas|congregation|clergy|faith community|sacred|denominat|theolog|worship|diocese)\b/i,
+    productLabel: "Pilgrimage, Faith Calendar & Community Ops Platform",
+    format: "Community SaaS + Mobile Companion",
+    buyerIcp: "Congregation administrators, faith-based nonprofits, pilgrimage travel operators, and cultural event organizers",
+    mvpWedge:
+      "Launch a verified multilingual event, seasonal observance, and pilgrimage coordination hub with transparent donation tracking, travel checklists, and SMS/WhatsApp announcements.",
+    incumbentGap:
+      "Generic event apps (Eventbrite, Meetup) ignore lunar/liturgical calendars, multilingual family coordination, and verified charity compliance, leaving communities stuck in noisy chat threads.",
+    whySucceedThesis:
+      "Religious and cultural observances recur predictably every year with deeply loyal global communities; solving coordination and trust headaches builds durable word-of-mouth retention.",
+    firstExperiment:
+      "Ship a clean interactive seasonal observance & event hub for one upcoming major religious milestone and invite 15 local community coordinators to publish their schedules.",
+    successMetric: "15+ community hubs published and 5+ organizers signing up for $49/mo pro coordination tools in 7 days",
+    weekOne: [
+      "Build a mobile-first bilingual schedule, RSVP, and verified-charity checklist template",
+      "Add 1-click calendar sync and shareable announcement cards for congregation leaders",
+      "Onboard 10 local faith/cultural organizers ahead of their next major community event",
+    ],
+    costEstimate: "Weekend MVP · <$20 hosting",
+  },
+  {
+    pattern: /\b((?:spiral|distant|early|dwarf|elliptical)\s+galaxy|galaxy cluster|galaxies|exoplanet|black hole|supernova|nebula|jwst|james webb|hubble|pulsar|quasar|dark matter|dark energy|asteroid|comet|solar flare|eclipse|meteor|cosmos|astronomy|astrophysic|telescope|mars rover|lunar|interstellar|fossil|archaeolog|species discovered)\b/i,
+    productLabel: "Live Sky-Event & Cosmic Discovery Explorer",
+    format: "Interactive Science App + Creator Data API",
+    buyerIcp: "Amateur astronomers, STEM educators, planetariums, science creators, and space enthusiasts",
+    mvpWedge:
+      "Turn raw NASA/JWST/observatory discovery feeds and sky-visibility tables into an interactive map, plain-English classroom kit, and embeddable creator visual deck.",
+    incumbentGap:
+      "Raw astronomy archives (MAST, SIMBAD) require PhD tooling, while consumer stargazing apps rarely connect breaking JWST/exoplanet discoveries to live viewing windows or educator lesson packs.",
+    whySucceedThesis:
+      "Eclipses, comets, and major galaxy discoveries trigger massive organic search and creator traffic spikes; pairing free interactive views with $19–$49/mo educator/creator export packs monetizes immediately.",
+    firstExperiment:
+      "Publish an interactive sky-event & discovery tracker page for this week's headline cosmic finding with downloadable high-res visuals and classroom slides.",
+    successMetric: "200+ interactive tracker visits and 20+ educators or science creators subscribing for weekly packs in 7 days",
+    weekOne: [
+      "Ingest open NASA/observatory metadata and visibility windows into a clean interactive visual card",
+      "Package a 1-click educator slide deck and creator script/data pack around the discovery",
+      "Distribute in astronomy, STEM teacher, and science-YouTuber communities to test pro tier demand",
+    ],
+    costEstimate: "2–3 days · <$25 hosting",
+  },
+  {
     pattern: /\b(quantum|pqc|cryptograph|encrypt|rsa|ecc|tls|ssl|cert|zero-trust)\b/i,
     productLabel: "PQC Readiness & Crypto Exposure Scanner",
     format: "CLI + DevSecOps SaaS",
@@ -184,6 +268,27 @@ const ARCHETYPES: readonly VentureArchetype[] = [
       "Ingest primary federal/agency RSS and docket feeds for one high-friction regulatory change",
       "Build a clean plain-English diff showing affected products, effective dates, and required filings",
       "Send sample impact briefs to 20 ops/compliance directors and test $149/mo pilot conversion",
+    ],
+    costEstimate: "3–4 days · <$40 hosting",
+  },
+  {
+    pattern: /\b(supply chain|freight|port congestion|shipping lane|warehouse|logistics|manufactur|factory|reshoring|retail|store closure|shrinkage|inventory|hospital|health system|ehr|clinic|mortgage|housing|real estate|homebuilder|foreclosure|commercial property|construction)\b/i,
+    productLabel: "Vertical Supply-Chain, Facility & Ops Copilot",
+    format: "Vertical Industry Ops SaaS",
+    buyerIcp: "Supply-chain directors, plant/retail operations managers, clinic administrators, and property asset managers",
+    mvpWedge:
+      "Deploy an exception-detection dashboard that ingests supplier lead times, port/inventory feeds, or facility work orders to flag margin-draining delays before weekly ops reviews.",
+    incumbentGap:
+      "Heavy ERPs (SAP, Oracle, Epic) cost six figures to customize and lock frontline ops managers into brittle CSV exports and manual spreadsheet fire-drills.",
+    whySucceedThesis:
+      "Physical-industry operators pay eagerly for focused tools that sit cleanly on top of existing spreadsheets/ERPs and prevent a single delayed shipment, stockout, or scheduling bottleneck.",
+    firstExperiment:
+      "Build a CSV-upload exception analyzer for one operational pain point and run live audits on 15 frontline ops managers' weekly sheets.",
+    successMetric: "15+ ops sheets audited and 4+ facilities committing to a $199/mo pilot within 10 days",
+    weekOne: [
+      "Build a zero-IT CSV/email-ingestion parser flagging late suppliers, shrinkage spikes, or schedule gaps",
+      "Generate a crisp Monday-morning exception brief ranked by dollar impact",
+      "Offer 20 regional ops directors a free 48-hour bottleneck audit using anonymized exports",
     ],
     costEstimate: "3–4 days · <$40 hosting",
   },
@@ -459,10 +564,40 @@ export function buildDeterministicVentureIdea(story: ReportEvent): GeneratedIdea
   };
 }
 
+const QUANT_SPECIFICITY_RE =
+  /(?:\$\d|\b\d+(?:\.\d+)?%|CVE-\d{4}-\d+|\bv\d+\.\d+|\b\d+\s?(?:days?|weeks?|months?|hrs?|hours?|mins?|seats?|teams?|users?|agencies|brokers|families|clinics|repos|B|M|K)\b)/i;
+
+const GENERIC_WRAPPER_RE =
+  /\b(ai[- ]powered platform for everything|leverage(?:s|ing)? ai to revolutionize|all-in-one ai wrapper|generic ai assistant)\b/i;
+
+const GROUNDING_STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "over", "after",
+  "new", "how", "why", "what", "when", "who", "will", "says", "said", "more",
+  "than", "about", "first", "top", "big", "its", "are", "was", "has", "have",
+]);
+
+function storyGroundingOverlap(storyTitle: string, ideaText: string): number {
+  const titleTokens = new Set(
+    storyTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !GROUNDING_STOPWORDS.has(w)),
+  );
+  if (titleTokens.size === 0) return 0;
+  const hay = ideaText.toLowerCase();
+  let hits = 0;
+  for (const tok of titleTokens) {
+    if (hay.includes(tok)) hits += 1;
+  }
+  return hits;
+}
+
 /**
  * Composite 1–99 founder conviction score.
- * Ranks substantive LLM venture briefs above fallback blueprints while rewarding
- * strong market signal, build feasibility, novelty, and freshness.
+ * Ranks substantive, story-grounded, quantitatively specific LLM venture briefs
+ * above generic wrappers or fallback blueprints while rewarding market signal,
+ * build feasibility, novelty, validation rigor, and freshness.
  */
 export function ideaConvictionScore(idea: GeneratedIdea, now = Date.now()): number {
   const base =
@@ -475,10 +610,40 @@ export function ideaConvictionScore(idea: GeneratedIdea, now = Date.now()): numb
     (idea.incumbentGap?.trim().length ?? 0) >= 30
       ? 3
       : 0;
+
+  // Story-grounding & quantitative specificity bonus (+0..8) computed from
+  // substantive idea fields (not synthetic backfilled tags).
+  const coreText = `${idea.problem} ${idea.inspiration} ${idea.description} ${idea.approach ?? ""} ${idea.whyNow ?? ""}`;
+  const quantBonus = QUANT_SPECIFICITY_RE.test(coreText) ? 3 : 0;
+  const overlapHits = storyGroundingOverlap(
+    idea.storyTitle,
+    `${idea.problem} ${idea.inspiration} ${idea.description}`,
+  );
+  const groundingBonus = overlapHits >= 2 ? 3 : overlapHits >= 1 ? 1 : 0;
+  const validationBonus =
+    (idea.validation?.firstExperiment?.trim().length ?? 0) >= 35 &&
+    /\d+/.test(idea.validation?.successMetric ?? "")
+      ? 2
+      : 0;
+
+  const genericPenalty = GENERIC_WRAPPER_RE.test(`${idea.title} ${idea.description}`) ? -6 : 0;
+
   const ageMs = Math.max(0, now - (idea.generatedAt || 0));
   const freshnessBonus = 5 * Math.max(0, 1 - ageMs / (7 * 86_400_000));
   return Math.max(
     1,
-    Math.min(99, Math.round(base + llmBonus + depthBonus + freshnessBonus)),
+    Math.min(
+      99,
+      Math.round(
+        base +
+          llmBonus +
+          depthBonus +
+          quantBonus +
+          groundingBonus +
+          validationBonus +
+          genericPenalty +
+          freshnessBonus,
+      ),
+    ),
   );
 }

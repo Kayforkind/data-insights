@@ -39,6 +39,7 @@ import { PostedDate } from "@/components/PostedDate";
 import { contributorForCategories } from "@/lib/contributors";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
+import { DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
 import { categorySlug } from "@/lib/themes";
 import { StoryPostView, type StoryViewMode } from "@/components/story/StoryPostView";
 import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
@@ -71,6 +72,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     hasAssessment,
   });
   const previewImage = isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl;
+  const ogImageUrl = previewImage
+    ? `/api/img?u=${encodeURIComponent(previewImage)}`
+    : DEFAULT_OG_IMAGE;
   const canonicalPath = storyPath(story);
   return {
     title: pageTitle,
@@ -83,13 +87,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: canonicalPath,
       publishedTime: new Date(story.publishedAt).toISOString(),
       siteName: "Navigators Insights",
-      ...(previewImage ? { images: [{ url: `/api/img?u=${encodeURIComponent(previewImage)}` }] } : {}),
+      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: story.title }],
     },
     twitter: {
-      card: previewImage ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: pageTitle,
       description,
-      ...(previewImage ? { images: [`/api/img?u=${encodeURIComponent(previewImage)}`] } : {}),
+      images: [ogImageUrl],
     },
   };
 }
@@ -174,7 +178,11 @@ export default async function StoryPage({ params, searchParams }: Props) {
       name: "Navigators Insights",
       url: absUrl("/"),
     },
-    ...(heroImage ? { image: [absUrl(`/api/img?u=${encodeURIComponent(heroImage)}`)] } : {}),
+    image: [
+      heroImage
+        ? absUrl(`/api/img?u=${encodeURIComponent(heroImage)}`)
+        : absUrl(DEFAULT_OG_IMAGE),
+    ],
   };
 
   const breadcrumbLd = {

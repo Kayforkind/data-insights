@@ -1,17 +1,36 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { TrustPage, TrustList, TrustSection } from "@/components/trust/TrustPage";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 
-export const metadata: Metadata = {
-  title: "Methodology — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Methodology & Story Dissection — Navigators Insights",
   description:
-    "How Navigators Insights sources stories, what text it holds, when it prints its own assessment, and how the founder-relevance score is calculated.",
-  alternates: { canonical: "/methodology" },
-};
+    "How Navigators Insights ingests public feeds, dissects stories across 5 opportunity lenses, scores conviction, and preserves publisher rights.",
+  path: "/methodology",
+});
 
 export default function MethodologyPage() {
+  const methodologyLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: "Methodology & Story Dissection — Navigators Insights",
+      url: absUrl("/methodology"),
+      description:
+        "Transparent four-stage ingest, classification, dissection, and conviction-ranking methodology used by Navigators Insights.",
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Methodology", path: "/methodology" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={methodologyLd} />
       <SiteNav />
       <TrustPage
         eyebrow="Methodology"

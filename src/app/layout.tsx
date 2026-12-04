@@ -11,6 +11,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
 import { readAdSenseConfig } from "@/lib/adsense";
 import { absUrl, siteUrl } from "@/lib/siteUrl";
+import { DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
 import { navRooms } from "@/lib/navRooms";
 
 const geistSans = Geist({
@@ -36,9 +37,9 @@ const serif = Source_Serif_4({
  */
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: "Navigators Insights — Daily AI, Cybersecurity, DevTools & Founder Signals",
+  title: "Navigators Insights — Global News, Analytics & Idea Engine",
   description:
-    "Daily synthesized intelligence briefs, live trend boards, startup ideas, and a Hacker News–style builder launch feed for technical founders and engineers.",
+    "One-stop daily intelligence across AI, markets, crypto, government, fraud safety, insurance, science, cosmos, and world religions — with analytics and idea blueprints.",
   alternates: {
     canonical: "/",
     types: {
@@ -51,16 +52,25 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Navigators Insights",
-    title: "Navigators Insights — Tech, AI & Founder Intelligence",
+    title: "Navigators Insights — Global News, Analytics & Idea Engine",
     description:
-      "Daily synthesized intelligence briefs, live trend boards, startup ideas, and founder product launches built from public signals.",
+      "Daily dissected briefings, money flows, creator ideas, and startup blueprints across AI, markets, safety, insurance, science, cosmos, and world events.",
     url: "/",
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "Navigators Insights — One-Stop Intelligence & Idea Engine",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Navigators Insights",
+    title: "Navigators Insights — Global Intelligence & Idea Engine",
     description:
-      "Daily AI, cybersecurity, developer tools & startup intelligence for technical founders.",
+      "Live signals, money flows, dissected dossiers, and startup blueprints across every domain.",
+    images: [DEFAULT_OG_IMAGE],
   },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
@@ -128,7 +138,7 @@ export default async function RootLayout({
               name: "Navigators Insights",
               url: absUrl("/"),
               description:
-                "Daily synthesized AI, cybersecurity, developer tools, and startup intelligence for technical founders.",
+                "One-stop daily intelligence, money-flow analytics, creator ideas, and dissected startup blueprints across global news, tech, finance, safety, insurance, science, and world culture.",
               potentialAction: {
                 "@type": "SearchAction",
                 target: {

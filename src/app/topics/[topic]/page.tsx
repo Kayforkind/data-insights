@@ -15,6 +15,7 @@ import { categorySlug } from "@/lib/themes";
 import { layoutFromSearchParam } from "@/lib/prefs";
 import { JsonLd } from "@/components/JsonLd";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -131,6 +132,31 @@ const TOPIC_QUESTIONS: Record<Topic, string[]> = {
     "How can founders and creators design sustainable focus systems that outlast burnout?",
     "What leadership or behavioral shift separates compounding teams from stalled ones?",
   ],
+  "Religion & Faith Events": [
+    "How are major religious holidays, pilgrimages, and interfaith gatherings reshaping travel, charity, and community logistics?",
+    "Which congregation, nonprofit, or diaspora workflow is still stuck on fragmented spreadsheets?",
+    "What demographic and generational shifts are changing how faith communities connect globally?",
+  ],
+  "Stars, Galaxies & Cosmos": [
+    "Which James Webb, Hubble, or ground-observatory discovery rewrites our view of star formation, galaxies, or exoplanets?",
+    "How can open astronomy catalogs and sky-event timelines power educational, creator, or citizen-science products?",
+    "Which space-science instrument or imaging breakthrough transfers cleanly into Earth industries?",
+  ],
+  "Cybercrime, Fraud & Safety": [
+    "Which new scam, voice-cloning, phishing, or payment-fraud tactic is hitting families and SMBs hardest right now?",
+    "What lightweight verification, alert, or recall-monitoring layer closes the safety gap immediately?",
+    "Which DOJ/FTC enforcement wave creates urgent compliance demand for platforms and financial firms?",
+  ],
+  "Insurance & Risk": [
+    "Where are catastrophe, climate, or cyber losses pushing insurers to reprice or exit whole markets?",
+    "What underwriting data, claims-fraud check, or parametric product solves a painful coverage gap?",
+    "How can homeowners and SMBs document mitigation to cut rising premiums?",
+  ],
+  "Supply Chain & Industries": [
+    "Which physical bottleneck across freight, factories, retail, hospitals, or housing is squeezing margins this quarter?",
+    "What focused vertical workflow software eliminates manual exceptions across real-world operations?",
+    "Where are reshoring, automation, and regulatory rules creating newly funded industry budgets?",
+  ],
 };
 
 export async function generateMetadata({
@@ -143,18 +169,11 @@ export async function generateMetadata({
     (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slug,
   );
   if (!topic) return { title: "Topic not found — Navigators Insights" };
-  return {
-    title: `${topic} News, Signals & Analysis — Navigators Insights`,
-    description: `Latest ${topic} stories, sub-themes, and founder impact analysis archived and updated daily on Navigators Insights.`,
-    alternates: { canonical: `/topics/${slug}` },
-    openGraph: {
-      type: "website",
-      url: `/topics/${slug}`,
-      siteName: "Navigators Insights",
-      title: `${topic} — Navigators Insights`,
-      description: `Latest ${topic} stories, trends, and technical analysis for founders.`,
-    },
-  };
+  return buildPageMetadata({
+    title: `${topic} Signals & Analysis — Navigators Insights`,
+    description: `Latest ${topic} stories, dissected risk/opportunity briefs, and startup ideas archived and updated daily on Navigators Insights.`,
+    path: `/topics/${slug}`,
+  });
 }
 
 export default async function TopicDetailPage({

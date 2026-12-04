@@ -6,6 +6,7 @@ import { MoneyFlowsAndAnalyticsView } from "@/components/analytics/MoneyFlowsAnd
 import { readIdeas } from "@/lib/ideaStore";
 import { extractMoneyFlowSignals, fetchLiveMacroMoneyPulse } from "@/lib/moneyFlows";
 import { absUrl } from "@/lib/siteUrl";
+import { buildPageMetadata } from "@/lib/seoMeta";
 import { readArchiveStories } from "@/lib/storyArchive";
 import {
   buildDomainAccelerationHeatmap,
@@ -19,20 +20,12 @@ import { readTrendBoard } from "@/lib/trendPulseStore";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Data Analytics & Money Flows Hub — Markets, Crypto, Commodities & Signals | Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Data Analytics & Money Flows Hub — Navigators Insights",
   description:
-    "Visual data analytics across stocks, crypto TVL, commodities, US Treasury yields, FX rates, capital inflows/outflows, desk acceleration heatmaps, and story-driven signal matrices.",
-  alternates: { canonical: "/analytics" },
-  openGraph: {
-    type: "website",
-    url: "/analytics",
-    siteName: "Navigators Insights",
-    title: "Data Analytics & Money Flows Hub — Navigators Insights",
-    description:
-      "Track live global money flows, Treasury yields, FX rates, on-chain TVL, desk acceleration heatmaps, and story-level quantitative analytics in one place.",
-  },
-};
+    "Live visual analytics for stocks, Treasury yields, FX rates, crypto TVL, commodities, capital inflows/outflows, and story-level signal matrices.",
+  path: "/analytics",
+});
 
 function analyticsClock(): number {
   return Date.now();

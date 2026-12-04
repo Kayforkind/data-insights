@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { JsonLd } from "@/components/JsonLd";
 import { CategoryBackdrop } from "@/components/category/CategoryBackdrop";
 import { IdeaExplorer } from "@/components/ideas/IdeaExplorer";
 import { GoogleAdSlot } from "@/components/ads/GoogleAdSlot";
@@ -8,18 +9,21 @@ import { readAdSenseConfig } from "@/lib/adsense";
 import { NEWS_CATEGORIES } from "@/lib/categories";
 import { ensureCategoryIdeaCoverage } from "@/lib/ideaEngine";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
+import { ideaPath } from "@/lib/ideaSlug";
 import { readIdeas } from "@/lib/ideaStore";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
+import { absUrl } from "@/lib/siteUrl";
 import type { NewsCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Idea Engine — Navigators Insights",
-  alternates: { canonical: "/ideas" },
+export const metadata: Metadata = buildPageMetadata({
+  title: "Idea Engine & Venture Blueprints — Navigators Insights",
   description:
-    "Problem-first product and startup ideas, distilled by the assessment engine from the highest-signal stories — each one traced back to the text it was read from.",
-};
+    "Problem-first startup, safety, industry, and creator opportunities dissected from live global signals — with MVP specs, buyer ICPs, and 7-day tests.",
+  path: "/ideas",
+});
 
 const STEPS = [
   {
@@ -79,8 +83,34 @@ export default async function IdeasPage() {
   const categoriesTouched = catMap.size;
   const categoryCounts = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
 
+  const ideasLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Idea Engine & Venture Blueprints — Navigators Insights",
+      url: absUrl("/ideas"),
+      description:
+        "Dissected startup, safety, industry, and creator opportunity blueprints grounded in live global stories.",
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: topConvictionIdeas.length,
+        itemListElement: topConvictionIdeas.slice(0, 20).map((idea, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: idea.title,
+          url: absUrl(ideaPath(idea)),
+        })),
+      },
+    },
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Idea Engine", path: "/ideas" },
+    ]),
+  ];
+
   return (
     <main className="min-h-full bg-background">
+      <JsonLd data={ideasLd} />
       <SiteNav />
 
       {/* Themed hero */}

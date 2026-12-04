@@ -155,6 +155,30 @@ export const CATEGORY_THEMES: Record<NewsCategory, CategoryTheme> = {
     pattern: "waves",
     gradient: ["#33071d", "#be185d"],
   },
+  "Religion & Culture": {
+    icon: "🕊️",
+    tagline: "World religions, sacred events, pilgrimages & community traditions",
+    pattern: "globe",
+    gradient: ["#241047", "#7c3aed"],
+  },
+  "Cosmos & Discoveries": {
+    icon: "🌌",
+    tagline: "Stars, galaxies, exoplanets, observatories & natural breakthroughs",
+    pattern: "pulse",
+    gradient: ["#09183d", "#1d4ed8"],
+  },
+  "Fraud & User Safety": {
+    icon: "🚨",
+    tagline: "Cybercrime, scam defense, identity protection & consumer recalls",
+    pattern: "circuit",
+    gradient: ["#38090c", "#dc2626"],
+  },
+  "Insurance & Industries": {
+    icon: "🏭",
+    tagline: "Insurance risk, supply chains, manufacturing, retail & housing",
+    pattern: "grid",
+    gradient: ["#062925", "#0f766e"],
+  },
   "Consumer Tech": {
     icon: "📱",
     tagline: "What people buy, wear, and scroll",

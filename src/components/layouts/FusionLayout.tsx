@@ -34,29 +34,35 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
     totals,
   } = data;
   const visibleSections = sections.filter((s) => s.stories.length > 0);
-  const homeLd = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: "NavigatorsLab",
-      alternateName: "Navigators Insights",
-      url: "https://navigatorslab.com",
-      sameAs: [absUrl("/")],
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Navigators Insights",
-      url: absUrl("/"),
-      description:
-        "Independent tech, AI, cybersecurity, politics, and global intelligence briefings for technical founders and builders.",
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${absUrl("/search")}?q={search_term_string}`,
-        "query-input": "required name=search_term_string",
-      },
-    },
+  const featuredStories = [
+    ...(lead ? [lead] : []),
+    ...secondary.slice(0, 6),
+    ...sliderStories.slice(0, 5),
   ];
+  const seenUrls = new Set<string>();
+  const uniqueFeatured = featuredStories.filter((s) => {
+    if (seenUrls.has(s.id)) return false;
+    seenUrls.add(s.id);
+    return true;
+  });
+  const homeLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Navigators Insights — Today's Front Page",
+    url: absUrl("/"),
+    description:
+      "Live front page combining global news, markets, crypto, government policy, fraud safety, insurance, cosmos discoveries, and world culture with dissected opportunities.",
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: uniqueFeatured.length,
+      itemListElement: uniqueFeatured.slice(0, 12).map((item, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: item.title,
+        url: absUrl(storyPath(item)),
+      })),
+    },
+  };
 
   return (
     <main className="min-h-full bg-background">

@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { isAdminSession } from "@/lib/adminAuth";
 import { LAUNCH_CATEGORIES, listPublicLaunches } from "@/lib/productLaunches";
 import { LaunchBoard, type LaunchFeedTab } from "@/components/launch/LaunchBoard";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 import { absUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
@@ -14,26 +15,12 @@ function nowMs(): number {
   return Date.now();
 }
 
-export const metadata: Metadata = {
-  title: "Launch & Community Feed (Show NI, Links, Ask NI) — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Launch & Builder Feed (Show NI, Ask NI) — Navigators Insights",
   description:
-    "A Hacker News–style builder feed for technical founders: launch products (Show NI), share engineering links, start Ask NI discussions, upvote once per IP, and comment — strictly family-safe and Turnstile-protected.",
-  alternates: { canonical: "/launch" },
-  openGraph: {
-    type: "website",
-    url: "/launch",
-    siteName: "Navigators Insights",
-    title: "Launch & Community Feed — Navigators Insights",
-    description:
-      "Show NI product launches, engineering links, and Ask NI founder discussions — 1 upvote per IP, anti-bot verified, strictly family-safe.",
-  },
-  twitter: {
-    card: "summary",
-    title: "Launch & Community Feed — Navigators Insights",
-    description:
-      "Show NI product launches, engineering links, and Ask NI founder discussions.",
-  },
-};
+    "Builder launchpad for founders: ship Show NI products, share links, and run Ask NI discussions with 1-upvote-per-IP fairness and anti-bot checks.",
+  path: "/launch",
+});
 
 export default async function LaunchPage({
   searchParams,
@@ -61,24 +48,30 @@ export default async function LaunchPage({
   const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
   const renderedAt = nowMs();
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Navigators Insights Launch & Community Feed",
-    url: absUrl("/launch"),
-    description:
-      "Founder product launches (Show NI), technical links, and Ask NI discussions ranked by community upvotes.",
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: initialLaunches.length,
-      itemListElement: initialLaunches.slice(0, 30).map((item, idx) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        url: absUrl(`/launch/${item.id}`),
-        name: item.productName,
-      })),
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Navigators Insights Launch & Community Feed",
+      url: absUrl("/launch"),
+      description:
+        "Founder product launches (Show NI), technical links, and Ask NI discussions ranked by community upvotes.",
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: initialLaunches.length,
+        itemListElement: initialLaunches.slice(0, 30).map((item, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          url: absUrl(`/launch/${item.id}`),
+          name: item.productName,
+        })),
+      },
     },
-  };
+    buildBreadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Launch & Builder Feed", path: "/launch" },
+    ]),
+  ];
 
   return (
     <main className="min-h-full bg-background">

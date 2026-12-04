@@ -12,6 +12,9 @@ import {
   extractQuantitativeFacts,
 } from "./storyTrendAnalytics";
 import { synthesizeReport } from "./synthesize";
+import { distillStoryBrief } from "./storyBrief";
+import { buildDeterministicVentureIdea, ideaConvictionScore } from "./ideaQuality";
+import { buildPageMetadata, DEFAULT_OG_IMAGE } from "./seoMeta";
 import type { GeneratedIdea, ReportEvent } from "./types";
 import type { TrendBoard } from "./trendPulseStore";
 
@@ -239,4 +242,107 @@ test("synthesizeReport executiveSummary uses multi-source phrasing without raw s
   );
   assert.match(report.executiveSummary, /multiple live/i);
   assert.doesNotMatch(report.executiveSummary, /\d+\s+live source/i);
+});
+
+test("distillStoryBrief and buildDeterministicVentureIdea dissect religion, cosmos, fraud safety, and insurance authentically", () => {
+  const fraudStory = sampleStory({
+    id: "st-fraud-1",
+    source: "ftc-scams",
+    title: "FTC warns of AI voice-cloning grandparent scam draining $45M from families",
+    excerpt: "Consumers reported surging deepfake impersonation calls targeting wire transfers.",
+    categories: ["Fraud & User Safety"],
+    topics: ["Cybercrime, Fraud & Safety"],
+    enrichment: undefined,
+  });
+  const fraudBrief = distillStoryBrief(fraudStory);
+  assert.equal(fraudBrief.dissection.lens, "Fraud & User Safety Shield");
+  assert.match(fraudBrief.dissection.affectedGroup, /consumers|families/i);
+  const fraudIdea = buildDeterministicVentureIdea(fraudStory);
+  assert.match(fraudIdea.title, /Scam, Deepfake & Recall Protection Shield/i);
+
+  const insuranceStory = sampleStory({
+    id: "st-ins-1",
+    source: "insurance-jrnl",
+    title: "Property reinsurers raise catastrophe bond spreads 18% after severe storm losses",
+    excerpt: "Specialty underwriters tightened wildfire and flood deductibles across coastal counties.",
+    categories: ["Insurance & Industries"],
+    topics: ["Insurance & Risk"],
+    enrichment: undefined,
+  });
+  const insBrief = distillStoryBrief(insuranceStory);
+  assert.equal(insBrief.dissection.lens, "Insurance & Risk Architecture");
+  const insIdea = buildDeterministicVentureIdea(insuranceStory);
+  assert.match(insIdea.title, /Specialty Underwriting & Claims Risk Radar/i);
+
+  const religionStory = sampleStory({
+    id: "st-rel-1",
+    source: "religion-news",
+    title: "Global Ramadan and Hajj pilgrimage agencies roll out digital crowd permits for 2M travelers",
+    excerpt: "Congregation leaders coordinate multilingual travel and charity verification.",
+    categories: ["Religion & Culture"],
+    topics: ["Religion & Faith Events"],
+    enrichment: undefined,
+  });
+  const relBrief = distillStoryBrief(religionStory);
+  assert.equal(relBrief.dissection.lens, "Faith & Cultural Events");
+  const relIdea = buildDeterministicVentureIdea(religionStory);
+  assert.match(relIdea.title, /Pilgrimage, Faith Calendar & Community Ops Platform/i);
+
+  const cosmosStory = sampleStory({
+    id: "st-cos-1",
+    source: "nasa-universe",
+    title: "James Webb Telescope uncovers oxygen-rich exoplanet atmosphere around nearby red dwarf star",
+    excerpt: "Astronomers released raw JWST spectral catalogs for independent verification.",
+    categories: ["Cosmos & Discoveries"],
+    topics: ["Stars, Galaxies & Cosmos"],
+    enrichment: undefined,
+  });
+  const cosBrief = distillStoryBrief(cosmosStory);
+  assert.equal(cosBrief.dissection.lens, "Cosmos & Scientific Discovery");
+  const cosIdea = buildDeterministicVentureIdea(cosmosStory);
+  assert.match(cosIdea.title, /Live Sky-Event & Cosmic Discovery Explorer/i);
+
+  // Story-grounding & generic-wrapper penalty in ideaConvictionScore
+  const now = Date.now();
+  const grounded = sampleIdea({
+    validation: {
+      hypothesis: "RIAs will run daily ETF flow alerts",
+      firstExperiment: "Send a 7-day daily ETF vs Treasury yield sheet to 25 independent RIAs.",
+      successMetric: "10+ RIAs sign up for paid daily alerts",
+      weekOne: ["Build feed", "Send to 25 RIAs", "Collect paid feedback"],
+      costEstimate: "$25",
+    },
+    generatedAt: now,
+  });
+  const generic = sampleIdea({
+    title: "All-in-one AI wrapper platform",
+    problem: "People want better insights faster across markets.",
+    inspiration: "General tech momentum.",
+    description: "An AI-powered platform for everything that leverages AI to revolutionize workflows.",
+    approach: "Build a dashboard.",
+    whyNow: "AI is growing.",
+    generatedAt: now,
+  });
+  assert.ok(
+    ideaConvictionScore(grounded, now) > ideaConvictionScore(generic, now) + 8,
+    "Grounded quantitative idea must decisively outrank generic AI wrapper",
+  );
+});
+
+test("buildPageMetadata enforces SERP clamps, canonical path, default 1200x630 og:image, and Twitter card", () => {
+  const meta = buildPageMetadata({
+    title: "A Very Long Editorial Title That Exceeds Sixty-Eight Characters For Search Engine Optimization Testing",
+    description:
+      "A very detailed meta description that deliberately exceeds the 158 character SERP limit so we verify word-boundary clamping works cleanly without chopping words in half on live routes.",
+    path: "/analytics",
+  });
+  assert.ok(typeof meta.title === "string" && meta.title.length <= 68);
+  assert.ok(typeof meta.description === "string" && meta.description.length <= 158);
+  assert.equal(meta.alternates?.canonical, "/analytics");
+  const ogImages = meta.openGraph?.images;
+  assert.ok(Array.isArray(ogImages) && ogImages.length === 1);
+  assert.equal((ogImages[0] as { url: string; width: number; height: number }).url, DEFAULT_OG_IMAGE);
+  assert.equal((ogImages[0] as { url: string; width: number; height: number }).width, 1200);
+  assert.equal((meta.twitter as { card: string; images: string[] }).card, "summary_large_image");
+  assert.deepEqual((meta.twitter as { card: string; images: string[] }).images, [DEFAULT_OG_IMAGE]);
 });

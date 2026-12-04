@@ -124,6 +124,7 @@ export function analyticsDomainForDesk(desk: NewsCategory): Exclude<AnalyticsDom
     case "AI":
     case "Software & Dev":
     case "Cybersecurity":
+    case "Fraud & User Safety":
     case "Robotics & Makers":
     case "Consumer Tech":
     case "Gaming":
@@ -137,9 +138,11 @@ export function analyticsDomainForDesk(desk: NewsCategory): Exclude<AnalyticsDom
     case "US Domestic":
     case "State Domestic":
     case "International":
+    case "Religion & Culture":
       return "Gov & Policy";
     case "Jobs & Careers":
     case "Business Opportunities":
+    case "Insurance & Industries":
     case "Startups & Products":
     case "Motivation & Mindset":
       return "Jobs & Business";
@@ -147,6 +150,7 @@ export function analyticsDomainForDesk(desk: NewsCategory): Exclude<AnalyticsDom
     case "Demographics & Migration":
       return "Demographics & Data";
     case "Research":
+    case "Cosmos & Discoveries":
     case "Biotech & Health":
     case "Climate & Energy":
     case "Space":

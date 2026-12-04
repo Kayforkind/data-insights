@@ -166,6 +166,31 @@ const TOPIC_LEX: Record<Topic, string[]> = {
     "high-agency", "decision-making", "leadership", "purpose", "psychology",
     "habit", "discipline", "fulfillment",
   ],
+  "Religion & Faith Events": [
+    "religion", "religious", "interfaith", "ramadan", "eid ", "hajj",
+    "easter", "vatican", "pope", "church", "mosque", "synagogue", "temple",
+    "diwali", "hanukkah", "passover", "pilgrimage", "congregation", "faith",
+  ],
+  "Stars, Galaxies & Cosmos": [
+    "galaxy", "galaxies", "star ", "stars", "supernova", "exoplanet",
+    "nebula", "black hole", "james webb", "jwst", "hubble", "astrophys",
+    "cosmolog", "constellation", "meteor", "eclipse", "dark matter", "fossil",
+    "archaeolog", "discovery",
+  ],
+  "Cybercrime, Fraud & Safety": [
+    "cybercrime", "scam", "scammer", "fraud", "wire fraud", "identity theft",
+    "impersonat", "voice clon", "elder fraud", "sextortion", "product recall",
+    "cpsc", "consumer safety", "user safety", "child safety", "ponzi",
+  ],
+  "Insurance & Risk": [
+    "insurance", "reinsurance", "insurtech", "underwriting", "catastrophe bond",
+    "actuar", "policyholder", "deductible", "claims", "premium", "liability",
+  ],
+  "Supply Chain & Industries": [
+    "supply chain", "freight", "warehous", "cold chain", "factory",
+    "manufacturing", "retailer", "storefront", "hospital system", "mortgage",
+    "housing", "homebuilder", "logistics", "port",
+  ],
 };
 
 const STOP = new Set([
@@ -539,6 +564,31 @@ function brainstormIdeas(
       "How could coaching, accountability, or team-ritual tools turn this insight into measurable output?",
       "What recurring founder or creator bottleneck does this behavioral principle unlock?",
     ],
+    "Religion & Faith Events": (lead) => [
+      `What coordination, travel, scheduling, or community-care friction around ${lead}... lacks a respectful, modern tool?`,
+      "How do recurring religious holidays, pilgrimages, or interfaith events shift local commerce, philanthropy, and diaspora needs?",
+      "Could a dedicated calendar, compliance, or stewardship workflow serve congregations and families better than generic software?",
+    ],
+    "Stars, Galaxies & Cosmos": (lead) => [
+      `Could the open telescope data, sky-event window, or discovery in ${lead}... power an interactive visualizer, alert app, or STEM kit?`,
+      "Which sensor, optical, or telemetry technique from this breakthrough has a terrestrial industrial application?",
+      "What awe-driven explainer or interactive map turns this complex discovery into something millions can explore?",
+    ],
+    "Cybercrime, Fraud & Safety": (lead) => [
+      `How can families, consumers, or SMBs verify and block the exact attack pattern in ${lead}... before money or accounts are lost?`,
+      "Could a lightweight scam-check, recall alert, or caller/payment verification layer plug the trust gap exposed here?",
+      "Which banks, insurers, or platforms will pay for automated detection of this emerging fraud vector?",
+    ],
+    "Insurance & Risk": (lead) => [
+      `Where does ${lead}... reveal mispriced risk, underwriting blind spots, or claims friction that a specialist data tool can solve?`,
+      "Could parametric triggers, automated claims documentation, or risk-mitigation diagnostics lower premiums for policyholders?",
+      "Which underserved SMB or homeowner segment is being dropped by legacy carriers right now?",
+    ],
+    "Supply Chain & Industries": (lead) => [
+      `What manual scheduling, customs, compliance, or inventory bottleneck inside ${lead}... costs operators hours every day?`,
+      "Could a vertical workflow or exception-alert tool integrate directly into existing ERPs, hospitals, or warehouses?",
+      "Which mid-market operators are forced to adapt to this physical-economy shift without Fortune 500 IT budgets?",
+    ],
   };
 
   // Topic-driven ideas (primary topic first, then secondary if room).
@@ -650,6 +700,26 @@ function watchForTopics(topics: Topic[]): string[] {
     "Motivation & Leadership": [
       "Track retention, burnout, and team execution velocity as practical validation signals.",
       "Watch which creator and leadership frameworks sustain real habit adherence.",
+    ],
+    "Religion & Faith Events": [
+      "Watch major seasonal religious calendar peaks, pilgrimage logistics, and interfaith civic initiatives.",
+      "Track Pew and institutional demographic trends shaping faith-community institutions.",
+    ],
+    "Stars, Galaxies & Cosmos": [
+      "Follow JWST, NASA, and observatory data releases alongside peer-reviewed confirmations.",
+      "Watch upcoming sky-event windows (eclipses, meteor peaks, solar storms) driving public engagement.",
+    ],
+    "Cybercrime, Fraud & Safety": [
+      "Monitor FTC scam advisories, DOJ takedowns, and CPSC recall expansions for active consumer risk.",
+      "Watch banks, telecoms, and platforms rolling out verification standards to counter impersonation.",
+    ],
+    "Insurance & Risk": [
+      "Track carrier rate filings, regional underwriting withdrawals, and catastrophe-bond spreads.",
+      "Watch InsurTech claims automation and climate/cyber risk-scoring adoption.",
+    ],
+    "Supply Chain & Industries": [
+      "Monitor freight indices, factory reshoring capex, hospital payer denials, and housing starts.",
+      "Watch vertical ERP and automation rollouts solving labor and margin bottlenecks.",
     ],
   };
   const out: string[] = [];
