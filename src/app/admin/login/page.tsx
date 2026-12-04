@@ -20,7 +20,7 @@ export default async function AdminLoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const sp = await searchParams;
-  const next = sp.next && sp.next.startsWith("/") ? sp.next : "/admin/trends";
+  const next = sp.next && sp.next.startsWith("/") ? sp.next : "/admin/manager";
 
   return (
     <main className="min-h-full bg-background">

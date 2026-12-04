@@ -62,13 +62,21 @@ export function AdminNavBadge() {
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       <Link
-        href="/admin"
-        title="Operator Desk Hub — Subscribers, Trends Admin, Inbox & Controls"
-        aria-label="Admin hub (signed in)"
-        className="inline-flex items-center gap-1.5 rounded-sm border border-gold/45 bg-gold/10 px-2.5 py-1 text-xs font-semibold text-gold transition hover:bg-gold/20"
+        href="/admin/manager"
+        title="Site Manager & Executive Insights — Live Traffic, Funnel, AdSense & KPIs"
+        aria-label="Site Manager insights (signed in)"
+        className="inline-flex items-center gap-1.5 rounded-sm border border-gold/55 bg-gold/15 px-2.5 py-1 text-xs font-semibold text-gold transition hover:bg-gold/25"
       >
         <KeyGlyph />
-        <span className="hidden sm:inline">Admin</span>
+        <span className="hidden sm:inline">Manager</span>
+      </Link>
+      <Link
+        href="/admin"
+        title="Operator Desk Hub — Subscribers, Trends Admin, AdSense & Controls"
+        aria-label="Admin hub (signed in)"
+        className="hidden items-center rounded-sm border border-white/15 px-2 py-1 text-xs font-medium text-white/75 transition hover:border-gold/45 hover:text-gold sm:inline-flex"
+      >
+        Admin
       </Link>
       <RefreshButton compact />
       <button

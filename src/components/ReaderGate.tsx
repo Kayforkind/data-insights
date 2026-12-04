@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const STORAGE_UNLOCK_KEY = "ni_reader_v1";
 const FIRST_SEEN_KEY = "ni_first_seen_v1";
+const VISIT_DAY_KEY = "ni_visit_day_v1";
 const DEFAULT_GATE_AFTER_MS = 60_000;
 
 /** Only essential legal, contact, and admin routes stay exempt so footer links work and admins can sign in. */
-const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin"];
+const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin", "/manager"];
 
 /** Known search engine, AI search, ad-compliance, and social link-preview crawlers are never gated (preserves 100% SEO/GEO & AdSense review). */
 const CRAWLER_UA_RE =
@@ -124,8 +125,59 @@ export function ReaderGate() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [subscriberTotal, setSubscriberTotal] = useState<number | null>(null);
+  const lastTrackedPathRef = useRef<string | null>(null);
+  const prevModeRef = useRef<"closed" | "voluntary" | "required">("closed");
 
   const exempt = isExemptPath(pathname);
+
+  // Privacy-safe first-party pageview beacon (skips bots & admin/manager routes).
+  useEffect(() => {
+    if (isCrawlerClient()) return;
+    if (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/manager" || pathname.startsWith("/manager/")) {
+      return;
+    }
+    if (lastTrackedPathRef.current === pathname) return;
+    lastTrackedPathRef.current = pathname;
+
+    let newDailyVisitor = false;
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      if (window.localStorage.getItem(VISIT_DAY_KEY) !== today) {
+        window.localStorage.setItem(VISIT_DAY_KEY, today);
+        newDailyVisitor = true;
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+
+    const device = typeof window !== "undefined" && window.innerWidth < 768 ? "mobile" : "desktop";
+    const referrer = typeof document !== "undefined" ? document.referrer || "" : "";
+    fetch("/api/telemetry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "pageview", path: pathname, newDailyVisitor, device, referrer }),
+      keepalive: true,
+    }).catch(() => {
+      // best-effort telemetry — never affect UX
+    });
+  }, [pathname]);
+
+  // Record 60s registration gate open transitions for the manager funnel view.
+  useEffect(() => {
+    const prev = prevModeRef.current;
+    prevModeRef.current = mode;
+    if (prev === "closed" && (mode === "voluntary" || mode === "required") && !isCrawlerClient()) {
+      fetch("/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: mode === "required" ? "gate_required" : "gate_voluntary",
+          path: pathname,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+  }, [mode, pathname]);
 
   // Initial client-side check for unlock state, crawler guard, and Cloudflare geo prefill.
   useEffect(() => {
@@ -297,6 +349,12 @@ export function ReaderGate() {
       setUnlocked(true);
       setMode("closed");
       window.dispatchEvent(new CustomEvent("ni:unlocked"));
+      fetch("/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "gate_converted", path: pathname }),
+        keepalive: true,
+      }).catch(() => {});
     } catch {
       setError("Could not reach the server — please try again.");
       setSubmitting(false);

@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const expected = process.env.ADMIN_TOKEN?.trim();
   if (!expected) {
     // No secret configured: nothing to unlock, send the operator to the desk.
-    return NextResponse.redirect(new URL("/admin/trends", req.url), 303);
+    return NextResponse.redirect(new URL("/admin/manager", req.url), 303);
   }
 
   // Doorway throttle: token bucket + failure-streak backoff. The bucket
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
 
   const contentType = req.headers.get("content-type") ?? "";
   let token = "";
-  let next = "/admin/trends";
+  let next = "/admin/manager";
   if (contentType.includes("application/json")) {
     const body = (await req.json().catch(() => ({}))) as { token?: string; next?: string };
     token = body.token?.trim() ?? "";

@@ -8,10 +8,15 @@ import Link from "next/link";
 export function AdminGate({
   title = "This desk is locked",
   message = "Sign in with the admin token to manage the engines.",
+  nextPath = "/admin/manager",
 }: {
   title?: string;
   message?: string;
+  nextPath?: string;
 } = {}) {
+  const loginHref = nextPath && nextPath.startsWith("/")
+    ? `/admin/login?next=${encodeURIComponent(nextPath)}`
+    : "/admin/login";
   return (
     <main className="min-h-full bg-background">
       <div className="mx-auto max-w-md px-5 py-24 sm:px-8">
@@ -22,7 +27,7 @@ export function AdminGate({
           </h1>
           <p className="mt-2 text-[13px] leading-5 text-muted">{message}</p>
           <Link
-            href="/admin/login"
+            href={loginHref}
             className="gold-gradient mt-5 inline-flex rounded-sm px-5 py-2.5 text-[13px] font-semibold text-navy-deep transition hover:-translate-y-0.5"
           >
             Unlock

@@ -56,6 +56,8 @@ export const RATE_LIMITS = {
   launchVote: { capacity: 15, refillPerMinute: 10 } as RateLimitConfig,
   // Contact form submissions (Turnstile-protected).
   contact: { capacity: 3, refillPerMinute: 0.5 } as RateLimitConfig,
+  // First-party privacy-safe pageview & gate funnel beacon.
+  telemetry: { capacity: 40, refillPerMinute: 60 } as RateLimitConfig,
 } as const;
 
 /** Failure-streak backoff for the login route (token-bucket alone is too lenient). */

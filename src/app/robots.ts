@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: ["/", "/api/img", "/api/feed"],
-        disallow: ["/admin", "/agents", "/command-center", "/api/"],
+        disallow: ["/admin", "/manager", "/agents", "/command-center", "/api/"],
       },
     ],
     sitemap: [absUrl("/sitemap.xml"), absUrl("/news-sitemap.xml")],

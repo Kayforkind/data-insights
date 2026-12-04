@@ -30,6 +30,7 @@ const RATE_LIMIT_BACKOFF_MS = 6 * 3_600_000; // Cool down 6h after IndexNow HTTP
 
 const BLOCKED_PATH_PREFIXES = [
   "/admin",
+  "/manager",
   "/api/",
   "/agents",
   "/command-center",

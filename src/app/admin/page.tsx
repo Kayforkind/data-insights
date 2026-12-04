@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminHubPage() {
-  if (!(await isAdminSession())) return <AdminGate />;
+  if (!(await isAdminSession())) return <AdminGate nextPath="/admin" />;
 
   const [subscribers, launches, contacts, storiesTotal, indexLedger, adSenseConfig] =
     await Promise.all([
@@ -97,6 +97,28 @@ export default async function AdminHubPage() {
       </header>
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+        <Link
+          href="/admin/manager"
+          className="paper-card paper-card-hover group mb-6 flex flex-wrap items-center justify-between gap-4 border-gold/45 p-6"
+        >
+          <div className="max-w-3xl">
+            <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold">
+              Featured Desk · Site Manager
+            </div>
+            <h2 className="mt-1.5 font-serif-display text-2xl font-semibold text-ink transition group-hover:text-gold sm:text-3xl">
+              Site Manager &amp; Executive Insights
+            </h2>
+            <p className="mt-1.5 text-[13.5px] leading-6 text-ink-soft">
+              Live traffic by room, 60-second gate conversion funnel, Google AdSense &amp; $25/mo
+              Pro readiness, subscriber trends, top-performing stories &amp; startup ideas, and
+              pipeline watchdog alerts in one view.
+            </p>
+          </div>
+          <span className="gold-gradient shrink-0 rounded-sm px-4 py-2.5 text-xs font-semibold text-navy-deep transition group-hover:brightness-105">
+            Open Manager Insights →
+          </span>
+        </Link>
+
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {rooms.map((room) => (
             <Link
