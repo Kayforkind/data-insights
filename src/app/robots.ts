@@ -3,17 +3,48 @@ import { absUrl } from "@/lib/siteUrl";
 
 /**
  * robots.txt: allow all public content, proxied story thumbnails (/api/img),
- * and RSS feeds (/api/feed, /feed.xml) so Googlebot, Googlebot-Image, Google
- * Discover, Bing, and social crawlers can index pages and rich previews.
- * Operator desks (/admin, /agents, /command-center) and JSON APIs stay blocked.
+ * RSS feeds (/api/feed, /feed.xml), AI context indexes (/llms.txt, /llms-full.txt),
+ * and read-only machine discovery APIs (/api/capabilities, /api/portal, /api/ideas,
+ * /api/trends, /api/search) so Googlebot, Google Discover, Bing, and AI answer
+ * engines can index and cite pages cleanly. Operator desks and private/mutation
+ * APIs stay blocked.
  */
+const PUBLIC_ALLOW = [
+  "/",
+  "/api/img",
+  "/api/feed",
+  "/api/capabilities",
+  "/api/portal",
+  "/api/ideas",
+  "/api/trends",
+  "/api/search",
+  "/llms.txt",
+  "/llms-full.txt",
+];
+
+const PRIVATE_DISALLOW = ["/admin", "/manager", "/agents", "/command-center", "/api/"];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/api/img", "/api/feed"],
-        disallow: ["/admin", "/manager", "/agents", "/command-center", "/api/"],
+        allow: PUBLIC_ALLOW,
+        disallow: PRIVATE_DISALLOW,
+      },
+      {
+        userAgent: [
+          "GPTBot",
+          "OAI-SearchBot",
+          "ChatGPT-User",
+          "PerplexityBot",
+          "ClaudeBot",
+          "Claude-SearchBot",
+          "Google-Extended",
+          "Applebot-Extended",
+        ],
+        allow: PUBLIC_ALLOW,
+        disallow: PRIVATE_DISALLOW,
       },
     ],
     sitemap: [absUrl("/sitemap.xml"), absUrl("/news-sitemap.xml")],

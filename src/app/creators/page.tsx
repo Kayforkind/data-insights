@@ -4,7 +4,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { CreatorStudioExplorer } from "@/components/creators/CreatorStudioExplorer";
 import { buildCreatorBriefs } from "@/lib/creatorStudio";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { absUrl } from "@/lib/siteUrl";
 import { buildPageMetadata } from "@/lib/seoMeta";
 import { readArchiveStories } from "@/lib/storyArchive";
@@ -26,7 +26,7 @@ export default async function CreatorsStudioPage() {
     readArchiveStories(),
     readTrendBoard("global"),
     readAllStoryViews(),
-    readIdeas(),
+    readAllIdeas(),
   ]);
 
   const briefs = buildCreatorBriefs({

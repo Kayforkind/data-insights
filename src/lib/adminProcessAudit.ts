@@ -88,7 +88,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     cadence: "Every 30 min (Cloudflare Cron)",
     modules: ["ingest.ts", "feedParse.ts", "sourceCursors.ts", "rights.ts"],
     summary:
-      "Polls 38 configured Story Archive sources (Digg multi-source clusters, primary AI labs, CISA KEV, FTC regulatory, NPR/Politico/The Hill/BBC World politics & geopolitics, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
+      "Polls multiple verified global, financial, government, central-bank, observatory, R&D, safety, and industry sources (Digg multi-source clusters, primary AI labs, CISA KEV, FTC/SEC/central-bank releases, global wires, security advisories, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
     rulesAndGates: [
       "Zero stored article bodies — only headline, canonical URL, timestamp, engagement score, and a publisher feed teaser capped at 280 chars.",
       "All per-URL conditional cursors flush in one single atomic KV write per run (eliminating KV PUT 429 races).",
@@ -98,7 +98,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
   },
   {
     step: "02",
-    title: "Dedup, Content Safety & 18-Desk Classification",
+    title: "Dedup, Content Safety & 29-Desk Classification",
     cadence: "Inline on every ingest",
     modules: ["storyArchive.ts", "dedup.ts", "contentSafety.ts", "categories.ts", "relevance.ts"],
     summary:
@@ -106,14 +106,14 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     rulesAndGates: [
       "7-day syndication clustering merges matching events into one canonical story listing other outlets under alsoOn.",
       "Headline rewrites by publishers are logged transparently under revisions[] rather than silently overwritten.",
-      "Deterministic 18-desk taxonomy + founder-relevance weights prioritize AI, Security, Infra, Funding & Biotech over consumer deal fluff.",
+      "Deterministic 29-desk taxonomy + founder-relevance weights prioritize high-signal shifts across AI, markets, money flows, policy, safety, insurance, science, cosmos, and world events over consumer deal fluff.",
       "Stories past the 2,000 hot window auto-spill into permanent 1,500-story KV cold shards (stories-vault-YYYY-MM-01.json) + quarterly search indexes before trimming — zero stories ever roll off.",
     ],
     outputs: ["stories.json (2,000 hot) + stories-vault-* (permanent, 0 roll-off)", "5W1H + Desk Labels", "Founder Relevance Score"],
   },
   {
     step: "03",
-    title: "Multi-Provider AI Editorial Assessment (v5)",
+    title: "Multi-Provider AI Editorial Assessment (v6)",
     cadence: "30-min Cron + 4-Slot Rotation",
     modules: ["enrich.ts", "storyBrief.ts", "opsWatchdog.ts"],
     summary:
@@ -123,7 +123,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
       "HTTP 429 cools only that model; HTTP 5xx trips the provider breaker; guard/TTS/embedding models are filtered out via NON_CHAT regex.",
       "Outputs structured 4–6 sentence summary, What We Looked At evidence list, 4–5 keyPoints, Why It Could Succeed / Move the Needle thesis, 90-day riskAngle, opportunityAngle, builderMove, 3-step actionChecklist, and verifiable whatToWatch milestones.",
     ],
-    outputs: ["StoryEnrichment (v5)", "6D Causal Flow & 6F Paper Dossier", "ops-heartbeat.json"],
+    outputs: ["StoryEnrichment (v6)", "6D Causal Flow & 6F Paper Dossier", "ops-heartbeat.json"],
   },
   {
     step: "04",

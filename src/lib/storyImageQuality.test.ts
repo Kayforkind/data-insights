@@ -40,6 +40,19 @@ test("isWeakStoryImage: brand marks, social tiles and placeholders are weak", ()
   assert.equal(isWeakStoryImage("https://x.com/static/placeholder.png"), true);
   assert.equal(isWeakStoryImage("https://x.com/og-default.jpg"), true);
   assert.equal(isWeakStoryImage("https://x.com/assets/og_image_default.png"), true);
+  // Deep CMS header & social-card banners (observed returning 520s & generic marks live).
+  assert.equal(
+    isWeakStoryImage(
+      "https://fred.stlouisfed.org/-/media/Project/FRED-Blogs/Sites/FRED-Blog/Header/FRED.png",
+    ),
+    true,
+  );
+  assert.equal(
+    isWeakStoryImage(
+      "https://www.canada.ca/content/dam/ircc/images/twittercard/ircc-news-card.jpg",
+    ),
+    true,
+  );
 });
 
 test("looksTinyImage: a declared width too small for a card is not a picture", () => {

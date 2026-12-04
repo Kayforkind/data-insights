@@ -6,7 +6,7 @@ import { fetchSocialPulse } from "./socialTrends";
 import { buildDeterministicVentureIdea, ideaConvictionScore } from "./ideaQuality";
 import {
   upsertIdeas,
-  readIdeas,
+  readAllIdeas,
   readIdeasForStory,
   ideaIdFor,
 } from "./ideaStore";
@@ -303,7 +303,7 @@ function countIdeasByCategory(ideas: readonly GeneratedIdea[]): Map<NewsCategory
  * Fast no-op when all populated desks are already covered.
  */
 export async function ensureCategoryIdeaCoverage(maxPerCategory = 2): Promise<number> {
-  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
+  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readAllIdeas()]);
   if (stories.length === 0) return 0;
 
   const coveredStoryIds = new Set(existingIdeas.map((i) => i.storyId));
@@ -351,9 +351,10 @@ export async function ensureCategoryIdeaCoverage(maxPerCategory = 2): Promise<nu
  * starting from the categories with the fewest existing ideas so the board
  * never collapses into just 1–2 categories.
  */
-export async function generateIdeasBatch(limit = 4): Promise<number> {
+export async function generateIdeasBatch(limit = 4, budgetMs = 75_000): Promise<number> {
+  const startedAt = Date.now();
   const seeded = await ensureCategoryIdeaCoverage(2);
-  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
+  const [stories, existingIdeas] = await Promise.all([readArchiveStories(), readAllIdeas()]);
   const covered = new Set(existingIdeas.map((i) => i.storyId));
   const catCounts = countIdeasByCategory(existingIdeas);
 
@@ -389,6 +390,7 @@ export async function generateIdeasBatch(limit = 4): Promise<number> {
 
   let made = 0;
   for (const story of candidates) {
+    if (made > 0 && Date.now() - startedAt > budgetMs) break;
     try {
       const ideas = await ensureIdeasForStory(story);
       made += ideas.length;

@@ -16,12 +16,14 @@ export default {
   ...worker,
 
   async scheduled(controller, env, ctx) {
-    const base = env.NEXT_PUBLIC_SITE_URL || `https://${env.CF_PAGES_URL || "navigators-insights.kazim-r-merchant.workers.dev"}`;
+    const base = env.NEXT_PUBLIC_SITE_URL || "https://insights.navigatorslab.com";
+    const req = new Request(`${base}/api/scheduler/tick`, {
+      method: "POST",
+      headers: { "x-scheduler-secret": env.SCHEDULER_SECRET ?? "" },
+    });
     ctx.waitUntil(
-      fetch(`${base}/api/scheduler/tick`, {
-        method: "POST",
-        headers: { "x-scheduler-secret": env.SCHEDULER_SECRET ?? "" },
-      })
+      worker
+        .fetch(req, env, ctx)
         .then((r) => r.text())
         .then((t) => console.log("[cron] scheduler tick:", t.slice(0, 300)))
         .catch((err) => console.error("[cron] tick failed:", err?.message ?? err)),

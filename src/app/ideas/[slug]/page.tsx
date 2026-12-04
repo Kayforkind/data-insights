@@ -9,7 +9,7 @@ import { IdeaBlueprintActions } from "@/components/ideas/IdeaBlueprintActions";
 import { categoryColor, primaryCategory } from "@/lib/categories";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { buildIdeaSlug, cleanMvpText, ideaPath } from "@/lib/ideaSlug";
-import { readIdeaById, readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas, readIdeaById } from "@/lib/ideaStore";
 import { absUrl } from "@/lib/siteUrl";
 import { buildPageMetadata, DEFAULT_OG_IMAGE } from "@/lib/seoMeta";
 import { readArchiveStories, readStory } from "@/lib/storyArchive";
@@ -79,7 +79,7 @@ export default async function IdeaDetailPage({ params }: Props) {
   const [originStory, allStories, allIdeas] = await Promise.all([
     readStory(idea.storyId).catch(() => null),
     readArchiveStories(),
-    readIdeas(),
+    readAllIdeas(),
   ]);
 
   const primaryDesk = primaryCategory(idea.categories);

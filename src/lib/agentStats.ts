@@ -2,7 +2,7 @@ import type { Contributor } from "./contributors";
 import type { GeneratedIdea, ReportEvent } from "./types";
 import { ALL_CONTRIBUTORS } from "./contributors";
 import { readArchiveStories } from "./storyArchive";
-import { readIdeas } from "./ideaStore";
+import { readAllIdeas } from "./ideaStore";
 import { readLikes } from "./likes";
 import { readAllComments, repliesMatchingContributor } from "./comments";
 import { ideasForContributor, storiesForContributor } from "./submissions";
@@ -58,7 +58,7 @@ export function computeAgentStats(
 export async function allAgentStats(): Promise<Record<string, AgentStats>> {
   const [stories, ideas, likes, comments] = await Promise.all([
     readArchiveStories(),
-    readIdeas(),
+    readAllIdeas(),
     readLikes(),
     readAllComments(),
   ]);

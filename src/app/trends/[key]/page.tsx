@@ -7,7 +7,7 @@ import { WorldReactions } from "@/components/perspectives/WorldReactions";
 import { readTrendBoard, readTrendHistory, trendPerspectiveId, trendPerspectiveIdParts, type TrendBoard, type TrendItem } from "@/lib/trendPulseStore";
 import { readTrendPerspective } from "@/lib/trendPerspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
@@ -109,7 +109,7 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
   const parts = trendPerspectiveIdParts(recordId);
 
   // Our own coverage: the board's cross-links, else a token search over the archive.
-  const [stories, allIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
+  const [stories, allIdeas] = await Promise.all([readArchiveStories(), readAllIdeas()]);
   const linkedStories = (item?.storyIds ?? [])
     .map((id) => stories.find((s) => s.id === id))
     .filter((s): s is NonNullable<typeof s> => !!s);

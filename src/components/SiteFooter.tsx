@@ -9,37 +9,46 @@ import { SubscribeForm } from "./SubscribeForm";
  */
 const ROOM_LINKS = [
   { href: "/", label: "Front Page" },
+  { href: "/categories", label: "All Categories" },
   { href: "/trends", label: "Live Trends" },
-  { href: "/launch", label: "Launch & Builder Feed" },
+  { href: "/analytics", label: "Data & Money Flows" },
+  { href: "/ideas", label: "Startup Ideas" },
+  { href: "/creators", label: "Creator Studio" },
   { href: "/report", label: "Daily Scout Report" },
   { href: "/weekly", label: "Weekly Synthesis" },
-  { href: "/ideas", label: "Startup Ideas" },
+  { href: "/launch", label: "Launch & Builder Feed" },
   { href: "/history", label: "Signal Archive" },
   { href: "/feed.xml", label: "RSS Feed" },
 ];
 
 const TOPIC_LINKS = [
   { href: "/topics/artificial-intelligence", label: "Artificial Intelligence" },
+  { href: "/topics/money-flows-capital", label: "Money Flows & Capital" },
+  { href: "/topics/stocks-equities", label: "Stocks & Equities" },
+  { href: "/topics/web3-crypto", label: "Web3 & Crypto" },
   { href: "/topics/cybersecurity", label: "Cybersecurity" },
-  { href: "/topics/developer-tools", label: "Developer Tools" },
-  { href: "/topics/open-source", label: "Open Source" },
+  { href: "/topics/cybercrime-fraud-safety", label: "Fraud & User Safety" },
+  { href: "/topics/insurance-risk", label: "Insurance & Risk" },
+  { href: "/topics/stars-galaxies-cosmos", label: "Stars & Cosmos" },
+  { href: "/topics/religion-faith-events", label: "Religion & Faith" },
+  { href: "/topics/jobs-labor", label: "Jobs & Labor" },
+  { href: "/topics/demographics-immigration", label: "Demographics" },
   { href: "/topics/startups-funding", label: "Startups & Funding" },
-  { href: "/topics/hardware-chips", label: "Hardware & Chips" },
-  { href: "/topics/robotics", label: "Robotics" },
-  { href: "/topics/quantum-computing", label: "Quantum Computing" },
-  { href: "/topics/biotech-health", label: "Biotech & Health" },
-  { href: "/topics/climate-tech", label: "Climate Tech" },
 ];
 
 const DESK_LINKS = [
   { href: "/category/ai", label: "AI Desk" },
+  { href: "/category/stocks-markets", label: "Stocks & Markets" },
+  { href: "/category/web3-crypto", label: "Web3 & Crypto" },
+  { href: "/category/commodities-trade", label: "Commodities & Trade" },
   { href: "/category/cybersecurity", label: "Cybersecurity Desk" },
-  { href: "/category/software-dev", label: "Software & Dev" },
+  { href: "/category/fraud-user-safety", label: "Fraud & User Safety" },
+  { href: "/category/insurance-industries", label: "Insurance & Industries" },
+  { href: "/category/cosmos-discoveries", label: "Cosmos & Discoveries" },
+  { href: "/category/religion-culture", label: "Religion & Culture" },
+  { href: "/category/jobs-careers", label: "Jobs & Careers" },
+  { href: "/category/demographics-migration", label: "Demographics" },
   { href: "/category/startups-products", label: "Startups & Products" },
-  { href: "/category/business-finance", label: "Business & Finance" },
-  { href: "/category/space", label: "Space" },
-  { href: "/category/climate-energy", label: "Climate & Energy" },
-  { href: "/category/gaming", label: "Gaming" },
 ];
 
 const TRUST_LINKS = [
@@ -62,9 +71,11 @@ export function SiteFooter() {
                 Navigators<span className="text-gold">Insights</span>
               </div>
               <p className="mt-2 text-[13px] leading-6">
-                A daily intelligence brief and builder feed for technical founders, assembled from
-                public sources. We keep the publisher&apos;s headline, a feed thumbnail when
-                provided, a capped teaser, and a link out — never republishing full articles.
+                One-stop daily intelligence, money-flow analytics, creator angles, and startup
+                blueprints for founders, investors, researchers, and curious readers — assembled
+                from multiple verified public sources. We keep the publisher&apos;s headline, a
+                feed thumbnail when provided, a capped teaser, and a link out — never republishing
+                full articles.
               </p>
               <div className="mt-4 flex flex-wrap gap-3 text-xs">
                 <a
@@ -148,6 +159,11 @@ export function SiteFooter() {
                 <li>
                   <a href="/llms.txt" className="transition hover:text-gold">
                     llms.txt
+                  </a>
+                </li>
+                <li>
+                  <a href="/llms-full.txt" className="transition hover:text-gold">
+                    llms-full.txt
                   </a>
                 </li>
               </ul>

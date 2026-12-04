@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { TrustPage, TrustList, TrustSection } from "@/components/trust/TrustPage";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 
-export const metadata: Metadata = {
-  title: "Terms — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Terms of Use, Publisher Attribution & Rights — Navigators Insights",
   description:
-    "The terms for using Navigators Insights: attribution, what you may reuse, and the limits of a brief assembled from public sources.",
-  alternates: { canonical: "/terms" },
-};
+    "Review the terms of use for Navigators Insights, including publisher copyright attribution, fair-use summaries, and reuse of our original analysis.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
     <main className="min-h-full bg-background">
+      <JsonLd
+        data={buildBreadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Terms of Use", path: "/terms" },
+        ])}
+      />
       <SiteNav />
       <TrustPage
         eyebrow="Terms"

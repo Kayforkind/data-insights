@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { MoneyFlowsAndAnalyticsView } from "@/components/analytics/MoneyFlowsAndAnalyticsView";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { extractMoneyFlowSignals, fetchLiveMacroMoneyPulse } from "@/lib/moneyFlows";
 import { absUrl } from "@/lib/siteUrl";
 import { buildPageMetadata } from "@/lib/seoMeta";
@@ -35,7 +35,7 @@ export default async function AnalyticsPage() {
   const [stories, board, ideas, macroPulse] = await Promise.all([
     readArchiveStories(),
     readTrendBoard("global"),
-    readIdeas(),
+    readAllIdeas(),
     fetchLiveMacroMoneyPulse(),
   ]);
 

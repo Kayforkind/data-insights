@@ -156,7 +156,7 @@ export function buildDailyDigest(input: {
     `Subject: Navigators Daily Brief (${dateIso}) — ${topSignals[0]?.title ?? "Top Founder & Global Policy Signals"}`,
     "",
     `# Navigators Insights — Executive Brief (${dateIso})`,
-    "Evidence-backed intelligence across 38 live tech, Digg, security, politics & world-affairs sources.",
+    "Evidence-backed intelligence across multiple verified global news, market, government, science, safety & industry sources.",
     "",
     "## Top 3 Cross-Desk Signals",
   ];

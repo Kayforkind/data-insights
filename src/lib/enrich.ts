@@ -607,9 +607,31 @@ function providers(): Provider[] {
   ];
 }
 
+/**
+ * Hard-paywalled or WAF-blocked hosts whose RSS feed summaries are already clean
+ * and whose full HTML endpoints consistently answer 403/timeout from cloud IPs.
+ */
+const SKIP_ARTICLE_SCRAPE_HOSTS = new Set([
+  "seekingalpha.com",
+  "wsj.com",
+  "ft.com",
+  "bloomberg.com",
+  "barrons.com",
+  "economist.com",
+  "reddit.com",
+  "x.com",
+  "twitter.com",
+]);
+
 /** Extract the article's readable text (never stored — analysis input only). */
 export async function fetchArticleText(url: string, max = 6000): Promise<string> {
   if (!url.startsWith("http")) return "";
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    if (SKIP_ARTICLE_SCRAPE_HOSTS.has(host)) return "";
+  } catch {
+    return "";
+  }
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": UA, Accept: "text/html" },

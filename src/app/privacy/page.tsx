@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { TrustPage, TrustList, TrustSection } from "@/components/trust/TrustPage";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 
-export const metadata: Metadata = {
-  title: "Privacy — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Privacy Policy, Data Minimalism & Controls — Navigators Insights",
   description:
-    "What Navigators Insights collects (very little), what it does not, and how to have anything removed.",
-  alternates: { canonical: "/privacy" },
-};
+    "Learn what minimal reader data Navigators Insights collects, how analytics and display ads work, and how to opt out or request removal anytime.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
     <main className="min-h-full bg-background">
+      <JsonLd
+        data={buildBreadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Privacy Policy", path: "/privacy" },
+        ])}
+      />
       <SiteNav />
       <TrustPage
         eyebrow="Privacy"

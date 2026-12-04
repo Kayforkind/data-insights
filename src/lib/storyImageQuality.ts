@@ -122,6 +122,37 @@ const CHROME_DIRS = new Set([
 ]);
 
 /**
+ * Unmistakable brand/header/social-card directories that NEVER hold real
+ * story photography even when nested deep inside CMS paths (e.g.
+ * `fred.stlouisfed.org/-/media/.../Header/FRED.png` or
+ * `www.canada.ca/content/dam/ircc/images/twittercard/...`).
+ */
+const DEEP_CHROME_DIRS = new Set([
+  "header",
+  "headers",
+  "site-header",
+  "masthead",
+  "twittercard",
+  "twittercards",
+  "sharecard",
+  "sharecards",
+  "brandmark",
+  "wordmarks",
+]);
+
+function allDirectories(url: string): string[] {
+  let pathname = url;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    pathname = url.replace(/[?#].*$/, "");
+  }
+  const segments = pathname.split("/").filter(Boolean);
+  segments.pop(); // filename checked separately
+  return segments.map((segment) => segment.toLowerCase());
+}
+
+/**
  * The URL's leading directories (the filename is checked separately).
  *
  * Only the first two are considered, because position matters: an asset
@@ -130,15 +161,7 @@ const CHROME_DIRS = new Set([
  * would have thrown away every image the resolver finds.
  */
 function leadingDirectories(url: string): string[] {
-  let pathname = url;
-  try {
-    pathname = new URL(url).pathname;
-  } catch {
-    pathname = url.replace(/[?#].*$/, "");
-  }
-  const segments = pathname.split("/").filter(Boolean);
-  segments.pop(); // the filename carries its own check
-  return segments.slice(0, 2).map((segment) => segment.toLowerCase());
+  return allDirectories(url).slice(0, 2);
 }
 
 /**
@@ -175,6 +198,7 @@ export function isWeakStoryImage(url: string | undefined | null): boolean {
   if (/[/_-]1x1\./.test(lower)) return true;
   if (looksTinyImage(lower)) return true;
   if (leadingDirectories(lower).some((segment) => CHROME_DIRS.has(segment))) return true;
+  if (allDirectories(lower).some((segment) => DEEP_CHROME_DIRS.has(segment))) return true;
   return fileTokens(lower).some(
     (token) =>
       WEAK_TOKENS.has(token) ||

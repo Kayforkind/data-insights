@@ -46,6 +46,17 @@ export const metadata: Metadata = {
       "application/rss+xml": "/feed.xml",
     },
   },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   verification: {
     google: "9LX2Q4MIcZeFGmYnPexOyrZoUJmLK0OVlTl06BvMIT8",
   },

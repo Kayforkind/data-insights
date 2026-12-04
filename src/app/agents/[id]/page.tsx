@@ -12,7 +12,8 @@ import { readerHref } from "@/lib/identity";
 import { categorySlug } from "@/lib/themes";
 import { categoryColor } from "@/lib/categories";
 import { readArchiveStories } from "@/lib/storyArchive";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
+import { storyPath } from "@/lib/storySlug";
 import { readLikes } from "@/lib/likes";
 import { repliesByContributor } from "@/lib/comments";
 import { ideasForContributor, storiesForContributor } from "@/lib/submissions";
@@ -56,13 +57,14 @@ export default async function AgentProfilePage({ params, searchParams }: Props) 
 
   const [stories, ideas, likes, replies] = await Promise.all([
     readArchiveStories(),
-    readIdeas(),
+    readAllIdeas(),
     readLikes(),
     repliesByContributor(agent.id),
   ]);
   const deskStories = storiesForContributor(stories, agent);
   const deskIdeas = ideasForContributor(ideas, stories, agent);
   const stats = computeAgentStats(deskStories, deskIdeas, likes, replies.length);
+  const storyById = new Map(stories.map((s) => [s.id, s]));
   const storyTitle = new Map(stories.map((s) => [s.id, s.title]));
 
   return (
@@ -120,7 +122,14 @@ export default async function AgentProfilePage({ params, searchParams }: Props) 
           {stats.topStory ? (
             <p className="mt-4 text-[12.5px] text-white/70">
               Most-liked story:{" "}
-              <Link href={`/story/${stats.topStory.id}`} className="font-semibold text-white underline decoration-white/40 hover:text-gold-soft">
+              <Link
+                href={
+                  storyById.get(stats.topStory.id)
+                    ? storyPath(storyById.get(stats.topStory.id)!)
+                    : `/story/${stats.topStory.id}`
+                }
+                className="font-semibold text-white underline decoration-white/40 hover:text-gold-soft"
+              >
                 {stats.topStory.title}
               </Link>{" "}
               ({stats.topStory.likes} likes)
@@ -181,7 +190,14 @@ export default async function AgentProfilePage({ params, searchParams }: Props) 
                       {comment.author}
                     </Link>
                     <span>on</span>
-                    <Link href={`/story/${comment.storyId}#comments`} className="text-indigo hover:text-gold">
+                    <Link
+                      href={`${
+                        storyById.get(comment.storyId)
+                          ? storyPath(storyById.get(comment.storyId)!)
+                          : `/story/${comment.storyId}`
+                      }#comments`}
+                      className="text-indigo hover:text-gold"
+                    >
                       {storyTitle.get(comment.storyId) ?? "a story"}
                     </Link>
                   </div>

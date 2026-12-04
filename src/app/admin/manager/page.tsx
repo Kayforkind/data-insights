@@ -10,7 +10,7 @@ import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
 import { archiveStats, readArchiveStories } from "@/lib/storyArchive";
-import { ideaStats, readIdeas } from "@/lib/ideaStore";
+import { ideaStats, readAllIdeas } from "@/lib/ideaStore";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { computeSourceRoi } from "@/lib/adminProcessAudit";
 import { readTrendBoard } from "@/lib/trendPulseStore";
@@ -91,7 +91,7 @@ export default async function AdminManagerPage() {
     readContactMessages(),
     readArchiveStories(),
     archiveStats(),
-    readIdeas(),
+    readAllIdeas(),
     ideaStats(),
     readTrendBoard("global"),
     readReactions(),
@@ -217,7 +217,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs font-medium text-gold transition hover:bg-gold/20"
             >
-              Process Flow &amp; 38 Sources
+              Process Flow &amp; Sources
             </Link>
             <Link
               href="/admin/trends"
@@ -848,7 +848,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="text-xs text-gold underline decoration-gold/40"
             >
-              Inspect all 38 sources →
+              Inspect all configured sources →
             </Link>
           </div>
           <div className="mt-4 overflow-x-auto rounded-md border border-rule bg-surface">

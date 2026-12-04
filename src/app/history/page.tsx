@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 import { listDailyReports } from "@/lib/storage";
 import { archiveStats } from "@/lib/storyArchive";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "The Archive — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Daily Intelligence Archive & Past Briefs — Navigators Insights",
   description:
-    "Every brief we have published, dated: what the signals were, and what we said about them at the time.",
-  alternates: { canonical: "/history" },
-};
+    "Browse every dated daily intelligence brief, archived story dossier, and cross-domain signal published on Navigators Insights with permanent URLs.",
+  path: "/history",
+});
 
 function formatMonthHeading(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
@@ -51,6 +53,12 @@ export default async function HistoryPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={buildBreadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Signal Archive", path: "/history" },
+        ])}
+      />
       <SiteNav />
       <header className="hero-grid border-b border-white/10 text-white">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">

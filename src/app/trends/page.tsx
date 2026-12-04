@@ -16,7 +16,7 @@ import { StoryDrivenAnalytics } from "@/components/trends/StoryDrivenAnalytics";
 import { RankTimeline, TopicVolumeTimeline } from "@/components/viz/RankTimeline";
 import { geoById } from "@/lib/trendGeos";
 import { readArchiveStories } from "@/lib/storyArchive";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { ensureStories } from "@/lib/report-server";
 import { computeTrends } from "@/lib/trends";
 import { readThemes } from "@/lib/themeStore";
@@ -102,7 +102,7 @@ export default async function TrendsPage({ searchParams }: Props) {
     readTrendBoard(activeGeo),
     readTrendHistory(activeGeo, 12),
     readAdSenseConfig(),
-    readIdeas(),
+    readAllIdeas(),
   ]);
   const { topics, categories } = computeTrends(stories);
   const hot = topics[0];

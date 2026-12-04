@@ -4,6 +4,7 @@ import { chatJSON } from "./enrich";
 import { contributorForCategories, contributorById } from "./contributors";
 import { isSafeReply } from "./moderation";
 import { addAgentReply, needsAgentReply, readCommentsForStory } from "./comments";
+import { distillStoryBrief } from "./storyBrief";
 
 /**
  * Comment agents: house contributors reply to reader comments.
@@ -37,11 +38,14 @@ function conversationContext(comment: StoryComment): string {
 
 function storyContext(story: ReportEvent): string {
   const e = story.enrichment;
+  const d = distillStoryBrief(story).dissection;
   return [
     `Headline: ${story.title}`,
     e?.summary ? `Assessment: ${e.summary.slice(0, 300)}` : `Our dek: ${story.summary.slice(0, 300)}`,
     e?.keyPoints?.length ? `Key points: ${e.keyPoints.slice(0, 3).join(" | ").slice(0, 300)}` : null,
     e?.significance ? `Why it matters: ${e.significance.slice(0, 240)}` : null,
+    `Dissection (${d.lens}) — Friction: ${d.frictionPoint.slice(0, 180)} | Affected: ${d.affectedGroup.slice(0, 140)}`,
+    `Risk/Safety vector: ${d.riskOrSafetyVector.slice(0, 180)} | Builder opening: ${d.bestIdeaWedge.slice(0, 180)}`,
     e?.whatToWatch?.length ? `Signals to watch: ${e.whatToWatch.slice(0, 2).join(" | ").slice(0, 240)}` : null,
   ]
     .filter(Boolean)

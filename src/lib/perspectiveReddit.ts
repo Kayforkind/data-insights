@@ -32,9 +32,56 @@ function isWorkersRuntime(): boolean {
   );
 }
 
-function canFetchDirectRedditJson(): boolean {
-  if (!isWorkersRuntime()) return true;
-  return Boolean(process.env.REDDIT_CLIENT_ID?.trim() && process.env.REDDIT_CLIENT_SECRET?.trim());
+let redditTokenCache: { token: string; expiresAt: number } | null = null;
+
+async function getRedditOAuthToken(): Promise<string | null> {
+  const clientId = process.env.REDDIT_CLIENT_ID?.trim();
+  const clientSecret = process.env.REDDIT_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  if (redditTokenCache && Date.now() < redditTokenCache.expiresAt) {
+    return redditTokenCache.token;
+  }
+  try {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const res = await fetch("https://www.reddit.com/api/v1/access_token", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basic}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": UA,
+      },
+      body: "grant_type=client_credentials",
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token?: string; expires_in?: number };
+    const token = data.access_token?.trim() || null;
+    if (!token) return null;
+    const ttlMs = Math.max(60_000, Math.min(3_000_000, ((data.expires_in ?? 3600) - 300) * 1000));
+    redditTokenCache = { token, expiresAt: Date.now() + ttlMs };
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveRedditJsonAccess(): Promise<{ baseHost: string; headers: Record<string, string> } | null> {
+  const token = await getRedditOAuthToken();
+  if (token) {
+    return {
+      baseHost: "https://oauth.reddit.com",
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  }
+  if (isWorkersRuntime()) return null;
+  return {
+    baseHost: "https://www.reddit.com",
+    headers: { "User-Agent": UA, Accept: "application/json" },
+  };
 }
 
 interface RedditListingChild {
@@ -70,10 +117,14 @@ export function tokensOf(story: Pick<ReportEvent, "title"> & { enrichment?: { en
   return [...new Set([...entities, ...title])].slice(0, 6);
 }
 
-async function fetchJson(url: string, timeoutMs = 12_000): Promise<unknown | null> {
+async function fetchJson(
+  url: string,
+  timeoutMs = 12_000,
+  headers: Record<string, string> = { "User-Agent": UA, Accept: "application/json" },
+): Promise<unknown | null> {
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": UA, Accept: "application/json" },
+      headers,
       signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
@@ -132,20 +183,25 @@ export async function findReactionThread(
     } catch {
       rows = [];
     }
-    // Fallback: direct JSON (works from residential IPs; skipped on Cloudflare
-    // Workers without OAuth credentials to eliminate guaranteed HTTP 403 loops).
-    if (rows.length === 0 && canFetchDirectRedditJson()) {
-      const url = `https://www.reddit.com/r/${sub}/search.json?q=${encodeURIComponent(query)}&restrict_sr=1&sort=relevance&limit=5&t=month`;
-      const payload = (await fetchJson(url)) as { data?: { children?: RedditListingChild[] } } | null;
-      rows = (payload?.data?.children ?? [])
-        .filter((c) => c.data?.permalink && c.data?.title)
-        .map((c) => ({
-          permalink: `https://www.reddit.com${c.data!.permalink}`,
-          subreddit: c.data!.subreddit ?? sub,
-          title: c.data!.title!,
-          created: (c.data!.created_utc ?? 0) * 1000,
-          numComments: c.data!.num_comments ?? 0,
-        }));
+    // Fallback: OAuth API on Workers (skipping unauthenticated www.reddit.com
+    // which returns HTTP 403 from datacenter IPs) or direct JSON locally.
+    if (rows.length === 0) {
+      const access = await resolveRedditJsonAccess();
+      if (access) {
+        const url = `${access.baseHost}/r/${sub}/search.json?q=${encodeURIComponent(query)}&restrict_sr=1&sort=relevance&limit=5&t=month`;
+        const payload = (await fetchJson(url, 12_000, access.headers)) as {
+          data?: { children?: RedditListingChild[] };
+        } | null;
+        rows = (payload?.data?.children ?? [])
+          .filter((c) => c.data?.permalink && c.data?.title)
+          .map((c) => ({
+            permalink: `https://www.reddit.com${c.data!.permalink}`,
+            subreddit: c.data!.subreddit ?? sub,
+            title: c.data!.title!,
+            created: (c.data!.created_utc ?? 0) * 1000,
+            numComments: c.data!.num_comments ?? 0,
+          }));
+      }
     }
     for (const r of rows) {
       const titleLower = r.title.toLowerCase();
@@ -200,10 +256,15 @@ export async function fetchThreadComments(
     }
   }
 
-  // Fallback: direct JSON (residential IPs only; skipped on Workers without OAuth).
-  if (!canFetchDirectRedditJson()) return { comments: [], fetched: 0 };
-  const url = `${permalink.replace(/\/$/, "")}.json?limit=${Math.min(cap, 100)}&sort=top&depth=1`;
-  const payload = (await fetchJson(url)) as unknown;
+  // Fallback: OAuth API on Workers (skipping unauthenticated datacenter 403s)
+  // or direct JSON on residential dev machines.
+  const access = await resolveRedditJsonAccess();
+  if (!access) return { comments: [], fetched: 0 };
+  const threadPath = permalink
+    .replace(/^https?:\/\/(?:www\.|old\.|oauth\.)?reddit\.com/i, "")
+    .replace(/\/$/, "");
+  const url = `${access.baseHost}${threadPath.startsWith("/") ? threadPath : `/${threadPath}`}.json?limit=${Math.min(cap, 100)}&sort=top&depth=1`;
+  const payload = (await fetchJson(url, 12_000, access.headers)) as unknown;
   if (!Array.isArray(payload) || payload.length < 2) return { comments: [], fetched: 0 };
   const listingRoot = payload[1] as { data?: { children?: RedditCommentChild[] } } | undefined;
   const listing = listingRoot?.data?.children ?? [];

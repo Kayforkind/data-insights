@@ -22,7 +22,18 @@ export async function GET() {
 
   const body = `# Navigators Insights
 
-> Daily synthesized technology, AI, cybersecurity, developer tools, and startup intelligence for technical founders — plus a Hacker News–style builder launch & discussion feed.
+> One-stop daily global intelligence synthesized from multiple verified public sources across 7 pillars: AI & Software, Markets/Crypto/Commodities & Money Flows, World Policy & Government, Cyber/Fraud Safety & Insurance/Industries, Science/Cosmos & Health, Data/Jobs & Demographics, and World Religions & Culture — with dissected dossiers, Creator Studio briefs, and vaulted startup blueprints.
+
+## Machine & AI Agent Endpoints
+- [Full Live Intelligence Context (llms-full.txt)](${absUrl("/llms-full.txt")}) — Top 25 cross-domain dissected stories & top 15 conviction blueprints in clean Markdown
+- [Machine Capabilities & MCP Manifest (/api/capabilities)](${absUrl("/api/capabilities")})
+- [Live Stories Feed JSON (/api/portal)](${absUrl("/api/portal")})
+- [Searchable Opportunity Blueprints JSON (/api/ideas)](${absUrl("/api/ideas")})
+- [Live Momentum & Trends JSON (/api/trends)](${absUrl("/api/trends")})
+- [Full-Text Story Search JSON (/api/search)](${absUrl("/api/search")})
+- [RSS 2.0 Media Feed (/feed.xml)](${absUrl("/feed.xml")})
+- [Google News Sitemap (/news-sitemap.xml)](${absUrl("/news-sitemap.xml")})
+- [XML Sitemap (/sitemap.xml)](${absUrl("/sitemap.xml")})
 
 ## Primary Rooms
 - [Front Page & Live Briefing](${absUrl("/")})
@@ -35,8 +46,6 @@ export async function GET() {
 - [Weekly Intelligence Synthesis](${absUrl("/weekly")})
 - [Startup & Business Opportunity Blueprints](${absUrl("/ideas")})
 - [Daily Brief Archive](${absUrl("/history")})
-- [RSS 2.0 Feed](${absUrl("/feed.xml")})
-- [XML Sitemap](${absUrl("/sitemap.xml")})
 
 ## Focus Topic Hubs
 ${topicLines}

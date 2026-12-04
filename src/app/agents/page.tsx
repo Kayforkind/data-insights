@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { ContributorAvatar } from "@/components/ContributorAvatar";
 import { AdminGate } from "@/components/admin/AdminGate";
 import { TelegraphTape, type TapeEntry } from "@/components/engine/TelegraphTape";
 import { ALL_CONTRIBUTORS, type Contributor } from "@/lib/contributors";
@@ -136,16 +137,7 @@ function AgentCard({ agent, stats }: { agent: Contributor; stats?: AgentStats })
       style={{ borderTop: `3px solid ${agent.accent}` }}
     >
       <div className="flex items-start gap-4 p-5">
-        {/* eslint-disable-next-line @next/next/no-img-element -- local static painted portrait with SVG fallback handled on profile */}
-        <img
-          src={`/avatars/${agent.id}.jpg`}
-          alt={`Portrait of ${agent.name}`}
-          width={64}
-          height={64}
-          loading="lazy"
-          className="h-16 w-16 shrink-0 rounded-full border-2 object-cover shadow"
-          style={{ borderColor: agent.accent }}
-        />
+        <ContributorAvatar contributor={agent} size={64} />
         <div className="min-w-0 flex-1">
           <h3 className="font-serif-display text-lg font-semibold text-ink group-hover:text-gold">
             {agent.name}

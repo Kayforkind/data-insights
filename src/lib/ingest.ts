@@ -357,9 +357,18 @@ async function fetchGitHub(cursors: CursorBatch): Promise<SourcePayload> {
   }
   const events = dedupeRawByUrl(collected);
   if (events.length === 0 && leadersRes.status === "rejected") {
+    const msg =
+      leadersRes.reason instanceof Error
+        ? leadersRes.reason.message
+        : String(leadersRes.reason);
+    // Unauthenticated GitHub Search API frequently returns 403 from shared
+    // Cloudflare Worker egress IPs; treat keyless 403s as a clean skip.
+    if (!token && isWorkersRuntime() && /\b403\b/.test(msg)) {
+      return { events: [], notModified: true };
+    }
     throw leadersRes.reason instanceof Error
       ? leadersRes.reason
-      : new Error(String(leadersRes.reason));
+      : new Error(msg);
   }
   return { events };
 }
@@ -478,10 +487,15 @@ async function fetchYoutubeAtomChannels(cursors: CursorBatch): Promise<SourcePay
   return { events: sorted };
 }
 
+let redditOAuthCache: { token: string; expiresAt: number } | null = null;
+
 async function fetchRedditOAuthToken(): Promise<string | null> {
   const clientId = process.env.REDDIT_CLIENT_ID?.trim();
   const clientSecret = process.env.REDDIT_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
+  if (redditOAuthCache && Date.now() < redditOAuthCache.expiresAt) {
+    return redditOAuthCache.token;
+  }
   try {
     const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
     const res = await fetch("https://www.reddit.com/api/v1/access_token", {
@@ -495,8 +509,12 @@ async function fetchRedditOAuthToken(): Promise<string | null> {
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { access_token?: string };
-    return data.access_token?.trim() || null;
+    const data = (await res.json()) as { access_token?: string; expires_in?: number };
+    const token = data.access_token?.trim() || null;
+    if (!token) return null;
+    const ttlMs = Math.max(60_000, Math.min(3_000_000, ((data.expires_in ?? 3600) - 300) * 1000));
+    redditOAuthCache = { token, expiresAt: Date.now() + ttlMs };
+    return token;
   } catch {
     return null;
   }

@@ -1,23 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
+import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 import { CONTACT_TOPICS } from "@/lib/contactMessages";
 import { ContactForm } from "@/components/contact/ContactForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Contact Us — Navigators Insights",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Contact Editorial, Partnerships & Support — Navigators Insights",
   description:
-    "Reach the NavigatorsLab team for founder inquiries, partnerships, product launches, or publisher corrections.",
-  alternates: { canonical: "/contact" },
-};
+    "Reach the NavigatorsLab editorial and engineering team for partnerships, product launches, publisher attribution requests, or reader support.",
+  path: "/contact",
+});
 
 export default function ContactPage() {
   const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
   return (
     <main className="min-h-full bg-background">
+      <JsonLd
+        data={buildBreadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" },
+        ])}
+      />
       <SiteNav />
       <header className="border-b border-rule bg-surface">
         <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8">

@@ -3,6 +3,7 @@ import { readArchiveStories } from "@/lib/storyArchive";
 import { listPublicLaunches } from "@/lib/productLaunches";
 import { isSafePublicRecord } from "@/lib/contentSafety";
 import { distillStoryBrief } from "@/lib/storyBrief";
+import { isWeakStoryImage } from "@/lib/storyImageQuality";
 import { storyPath } from "@/lib/storySlug";
 import { SOURCES } from "@/lib/types";
 
@@ -29,6 +30,10 @@ export async function GET() {
     .slice(0, 50)
     .map((s) => {
       const brief = distillStoryBrief(s);
+      const imageUrl =
+        s.imageUrl && !isWeakStoryImage(s.imageUrl)
+          ? absUrl(`/api/img?u=${encodeURIComponent(s.imageUrl)}`)
+          : undefined;
       return {
         title: s.title,
         link: absUrl(storyPath(s)),
@@ -36,6 +41,7 @@ export async function GET() {
         pubDate: new Date(s.publishedAt).toUTCString(),
         category: s.topics[0] ?? s.categories?.[0] ?? "Technology",
         description: `${brief.storySummary} Why it matters: ${brief.whyItMatters} (Source: ${SOURCES[s.source]?.label ?? s.source})`,
+        imageUrl,
         sortAt: s.publishedAt,
       };
     });
@@ -47,6 +53,7 @@ export async function GET() {
     pubDate: new Date(l.createdAt).toUTCString(),
     category: l.category,
     description: l.tagline || l.description || l.productName,
+    imageUrl: undefined as string | undefined,
     sortAt: l.createdAt,
   }));
 
@@ -62,19 +69,23 @@ export async function GET() {
       <guid isPermaLink="true">${escXml(item.guid)}</guid>
       <pubDate>${escXml(item.pubDate)}</pubDate>
       <category>${escXml(item.category)}</category>
-      <description>${escXml(item.description)}</description>
+      <description>${escXml(item.description)}</description>${
+        item.imageUrl
+          ? `\n      <media:content url="${escXml(item.imageUrl)}" medium="image" />`
+          : ""
+      }
     </item>`,
     )
     .join("\n");
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
-    <title>Navigators Insights — Daily Tech, AI, Security &amp; Founder Signals</title>
+    <title>Navigators Insights — Global Intelligence, Markets, Science &amp; Idea Briefings</title>
     <link>${escXml(absUrl("/"))}</link>
     <atom:link href="${escXml(absUrl("/feed.xml"))}" rel="self" type="application/rss+xml" />
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
-    <description>Synthesized daily intelligence briefs, live trend boards, startup ideas, and founder launches from NavigatorsLab.</description>
+    <description>Dissected daily briefings, live trends, money flows, creator briefs, and startup blueprints across global news, tech, finance, safety, science, cosmos, and world culture.</description>
     <language>en-us</language>
     <lastBuildDate>${escXml(new Date().toUTCString())}</lastBuildDate>
 ${itemsXml}
