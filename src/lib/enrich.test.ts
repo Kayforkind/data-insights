@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   benchedModels,
+  buildCorroborationContext,
   CHAIN_VERSION,
   classifyHttpFailure,
   fallbackRetryable,
@@ -21,8 +22,9 @@ import {
   resolveFreeLlmBase,
   retryAfterMs,
 } from "./enrich";
+import { isCloudRuntime } from "./freellm";
 import { isBoilerplateAssessment } from "./rights";
-import type { StoryEnrichment } from "./types";
+import type { ReportEvent, StoryEnrichment } from "./types";
 
 test("isChatModel: catalogs include models that cannot write a brief", () => {
   // Groq's own list leads with these, and its "llama" ids include two guard
@@ -381,4 +383,85 @@ test("boilerplate assessment gate rejects scraped HTML, cookie walls, and meta-r
   assert.equal(passesQualityGate(unavailable), false);
   assert.equal(qualityGateReason(cookieWall), "boilerplate or unavailable-text meta-refusal");
   assert.equal(qualityGateReason(unavailable), "boilerplate or unavailable-text meta-refusal");
+});
+
+test("isCloudRuntime detects Cloudflare Workers globals even when env flags are absent and respects FREELLMAPI_CLOUD=0", () => {
+  const cfContextGlobal: Record<PropertyKey, unknown> = {
+    [Symbol.for("__cloudflare-context__")]: { env: {} },
+  };
+  const wsPairGlobal: Record<PropertyKey, unknown> = {
+    WebSocketPair: function WebSocketPair() {},
+  };
+  assert.equal(isCloudRuntime({}, {}), false);
+  assert.equal(isCloudRuntime({}, cfContextGlobal), true);
+  assert.equal(isCloudRuntime({}, wsPairGlobal), true);
+  assert.equal(
+    isCloudRuntime({ FREELLMAPI_CLOUD: "0" }, cfContextGlobal),
+    false,
+  );
+});
+
+test("buildCorroborationContext surfaces alsoOn outlets and matching recent cross-source stories", () => {
+  const now = Date.parse("2026-12-03T18:00:00Z");
+  const base: ReportEvent = {
+    id: "techcrunch-1",
+    source: "techcrunch",
+    title: "Cloudflare ships post-quantum TLS across edge network",
+    url: "https://techcrunch.com/pq-tls",
+    publishedAt: now,
+    who: "Cloudflare",
+    what: "Post-quantum TLS",
+    when: "Dec 3, 2026",
+    where: "Global",
+    why: "Edge cryptography upgrade",
+    how: "Protocol rollout",
+    summary: "Edge TLS upgrade.",
+    contentBasis: "rss-excerpt",
+    impacts: ["Information Security"],
+    signals: ["tls", "quantum"],
+    ideasWorthExploring: [],
+    whatToWatch: [],
+    topics: ["Cybersecurity"],
+    alsoOn: ["arstechnica", "cloudflare-blog"],
+  };
+  const pool: ReportEvent[] = [
+    base,
+    {
+      ...base,
+      id: "techcrunch-2",
+      source: "techcrunch",
+      title: "Cloudflare ships post-quantum TLS update",
+    },
+    {
+      ...base,
+      id: "bleepingcomputer-1",
+      source: "bleepingcomputer",
+      title: "Post-quantum TLS rollout reaches global edge proxies",
+      excerpt: "Security teams can audit ML-KEM negotiation today.",
+      publishedAt: now - 3_600_000,
+    },
+    {
+      ...base,
+      id: "verge-old",
+      source: "verge",
+      title: "Post-quantum TLS retrospective",
+      publishedAt: now - 10 * 24 * 3_600_000,
+    },
+    {
+      ...base,
+      id: "engadget-unrelated",
+      source: "engadget",
+      who: "Sony",
+      title: "New mirrorless camera ships with stacked sensor",
+      publishedAt: now - 1_800_000,
+    },
+  ];
+
+  const ctx = buildCorroborationContext(base, pool);
+  assert.ok(ctx);
+  assert.match(ctx, /Corroborated across outlets: Ars Technica, Cloudflare Blog\./);
+  assert.match(ctx, /\[BleepingComputer\] Post-quantum TLS rollout/);
+  assert.doesNotMatch(ctx, /techcrunch-2|Post-quantum TLS update/);
+  assert.doesNotMatch(ctx, /retrospective/);
+  assert.doesNotMatch(ctx, /mirrorless camera/);
 });

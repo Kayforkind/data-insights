@@ -1,6 +1,6 @@
 import { SOURCES, type ReportEvent, type StoryEnrichment } from "./types";
 import { updateStoryEnrichment, readArchiveStories } from "./storyArchive";
-import { normalizeGatewayBase } from "./freellm";
+import { isCloudRuntime, normalizeGatewayBase } from "./freellm";
 import { isBoilerplateAssessment, isRealAssessment } from "./rights";
 
 /**
@@ -62,6 +62,7 @@ const SYSTEM_PROMPT = [
   "Given a headline, optional publisher feed teaser, and article text, respond with ONLY compact JSON (no markdown fences):",
   '{"summary": "2-4 crisp sentences giving the complete factual story (who did what, concrete numbers, specs, funding, or versions, and immediate context)", "keyPoints": ["3-5 concrete factual & technical takeaways - numbers, mechanisms, scope, or tradeoffs"], "significance": "2 sharp sentences on why this matters over the next 90 days - name who specifically is affected and what build/buy/defend decision shifts", "riskAngle": "1 crisp sentence naming the concrete 90-day operational, security, dependency, or competitive risk", "opportunityAngle": "1 crisp sentence naming the concrete product wedge, cost/speed gain, or architecture opportunity for builders", "builderMove": "1 concrete, practical action a technical founder or engineering lead should consider right now (what to test, benchmark, patch, audit, or build)", "entities": ["companies, people, orgs"], "sentiment": "positive"|"neutral"|"negative" for operators, "impactScore": 0-100 integer for how strongly this should register on a founder radar, "confidence": "high" if the article text was substantive else "medium" if a feed teaser was present else "low", "whatToWatch": ["2 specific verifiable follow-up milestones, releases, benchmarks, or filings to monitor"]}',
   "Never reproduce long verbatim passages from the article — synthesize in your own words.",
+  "When cross-source corroboration is provided, synthesize the combined factual picture across outlets without inventing unstated details.",
 ].join(" ");
 
 interface Provider {
@@ -261,17 +262,6 @@ export function resolveFreeLlmBase(override: string | undefined, cloud: boolean)
 export function normalizeChatUrl(configured: string | undefined): string | undefined {
   const base = normalizeGatewayBase(configured);
   return base ? `${base}/chat/completions` : undefined;
-}
-
-function isCloudRuntime(): boolean {
-  return (
-    process.env.FREELLMAPI_CLOUD === "1" ||
-    process.env.VERCEL === "1" ||
-    !!process.env.RENDER ||
-    !!process.env.CLOUDFLARE ||
-    !!process.env.CF_PAGES ||
-    (process.env.FREELLMAPI_CLOUD_AUTO !== "0" && !!process.env.CI)
-  );
 }
 
 function freellmapiBase(): string {
@@ -1005,17 +995,84 @@ export async function chatJSON<T>(
   return null;
 }
 
+const CORROBORATION_STOPWORDS = new Set([
+  "with", "from", "that", "this", "into", "over", "after", "amid", "will",
+  "says", "said", "report", "reports", "news", "new", "more", "than", "their",
+  "about", "first", "users",
+]);
+const CORROBORATION_WINDOW_MS = 72 * 3_600_000;
+
+function corroborationTokens(title: string): Set<string> {
+  const words = title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !CORROBORATION_STOPWORDS.has(w));
+  return new Set(words);
+}
+
+/**
+ * Assemble multi-source corroboration context from `story.alsoOn` and parallel
+ * cross-source stories in the recent 72-hour window so LLM assessments capture
+ * the combined picture across outlets instead of a single teaser in isolation.
+ */
+export function buildCorroborationContext(
+  story: ReportEvent,
+  pool: readonly ReportEvent[] = [],
+): string | undefined {
+  const lines: string[] = [];
+  const alsoOnLabels = (story.alsoOn ?? [])
+    .filter((s) => s !== story.source)
+    .map((s) => SOURCES[s]?.label ?? s);
+  if (alsoOnLabels.length > 0) {
+    lines.push(`Corroborated across outlets: ${alsoOnLabels.join(", ")}.`);
+  }
+
+  if (pool.length > 0) {
+    const baseTokens = corroborationTokens(story.title);
+    const hasSpecificWho = Boolean(
+      story.who && story.who.trim().length >= 3 && story.who !== "Industry participant",
+    );
+    const matched: ReportEvent[] = [];
+    for (const cand of pool) {
+      if (cand.id === story.id || cand.source === story.source) continue;
+      if (Math.abs(cand.publishedAt - story.publishedAt) > CORROBORATION_WINDOW_MS) continue;
+      let sharedTokens = 0;
+      if (baseTokens.size > 0) {
+        const candTokens = corroborationTokens(cand.title);
+        for (const t of baseTokens) {
+          if (candTokens.has(t)) sharedTokens += 1;
+        }
+      }
+      const sameWho = hasSpecificWho && cand.who === story.who;
+      if (sharedTokens >= 2 || sameWho) {
+        matched.push(cand);
+        if (matched.length >= 3) break;
+      }
+    }
+    for (const m of matched) {
+      const label = SOURCES[m.source]?.label ?? m.source;
+      const snippet = m.excerpt ? ` — ${m.excerpt.slice(0, 180)}` : "";
+      lines.push(`- [${label}] ${m.title}${snippet}`);
+    }
+  }
+
+  return lines.length > 0 ? lines.join("\n") : undefined;
+}
+
 async function callLLM(
   title: string,
   sourceLabel: string,
   articleText: string,
   excerpt?: string,
   budgetMs?: number,
+  corroboration?: string,
 ): Promise<{ analysis: Partial<StoryEnrichment>; model: string } | null> {
   const userPrompt = [
     `Headline: ${title}`,
     `Source: ${sourceLabel}`,
     excerpt ? `Publisher feed teaser: ${excerpt}` : null,
+    corroboration ? `Cross-source corroboration & parallel angles:\n${corroboration}` : null,
     articleText
       ? `Article text (may be truncated):\n${articleText}`
       : excerpt
@@ -1069,13 +1126,25 @@ function deterministicFallback(story: ReportEvent): StoryEnrichment {
 /** Analyze one story (article → LLM). Returns the enrichment, does not persist.
  * `budgetMs` bounds the whole chain so a caller sharing its request with other
  * work (the tick owes the site its trends boards) can pass what it can afford. */
-export async function analyzeStory(story: ReportEvent, budgetMs?: number): Promise<StoryEnrichment> {
+export async function analyzeStory(
+  story: ReportEvent,
+  budgetMs?: number,
+  pool?: readonly ReportEvent[],
+): Promise<StoryEnrichment> {
   const articleText = await fetchArticleText(story.url);
   // Recorded with the attempt it belongs to: a headline-only prompt is held to
   // the same gate as a full article, and that difference explains many falls.
   trace(`article for "${story.title.slice(0, 64)}" → ${articleText.length} chars of text`);
   const sourceLabel = SOURCES[story.source]?.label ?? story.source;
-  const llm = await callLLM(story.title, sourceLabel, articleText, story.excerpt, budgetMs);
+  const corroboration = buildCorroborationContext(story, pool);
+  const llm = await callLLM(
+    story.title,
+    sourceLabel,
+    articleText,
+    story.excerpt,
+    budgetMs,
+    corroboration,
+  );
   if (llm) {
     const a = llm.analysis;
     const rawMove = typeof a.builderMove === "string" ? a.builderMove.trim().slice(0, 260) : "";
@@ -1179,9 +1248,13 @@ function assessmentQueue(
  * deterministic enrichment if every provider fails, so callers always get a
  * result.
  */
-export async function ensureEnriched(story: ReportEvent, budgetMs?: number): Promise<StoryEnrichment> {
+export async function ensureEnriched(
+  story: ReportEvent,
+  budgetMs?: number,
+  pool?: readonly ReportEvent[],
+): Promise<StoryEnrichment> {
   if (story.enrichment && !isStaleSchema(story.enrichment)) return story.enrichment;
-  const enrichment = await analyzeStory(story, budgetMs);
+  const enrichment = await analyzeStory(story, budgetMs, pool);
   // Never downgrade an existing real AI assessment to a deterministic stub
   // if providers are temporarily throttled during a re-analysis attempt.
   if (!isRealAssessment(enrichment) && isRealAssessment(story.enrichment)) {
@@ -1357,7 +1430,9 @@ export async function enrichTopStories(
   const started = Date.now();
   const budget = opts.budgetMs ?? Number.POSITIVE_INFINITY;
   const now = Date.now();
-  const pool = (await readArchiveStories()).slice(0, 80).filter((s) => needsAssessment(s, now));
+  const archiveStories = await readArchiveStories();
+  const corroborationPool = archiveStories.slice(0, 250);
+  const pool = archiveStories.slice(0, 80).filter((s) => needsAssessment(s, now));
   const { unassessed, retryable } = assessmentQueue(pool, now);
   const stories = [...unassessed, ...retryable].slice(0, limit);
   let assessed = 0;
@@ -1374,7 +1449,11 @@ export async function enrichTopStories(
     if (ran > 0 && remaining <= 0) break;
     ran += 1;
     try {
-      const result = await ensureEnriched(story, ran === 1 && remaining <= 0 ? undefined : remaining);
+      const result = await ensureEnriched(
+        story,
+        ran === 1 && remaining <= 0 ? undefined : remaining,
+        corroborationPool,
+      );
       if (isRealAssessment(result)) assessed += 1;
       else fellBack += 1;
     } catch {

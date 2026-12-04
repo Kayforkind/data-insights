@@ -50,21 +50,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const story = await readStory(id);
   if (!story) return { title: "Story not found — Navigators Insights" };
+  const hasAssessment = isRealAssessment(story.enrichment);
+  const primaryDesk = primaryCategory(story.categories);
+  const pageTitle = storyMetaTitle(story.title, { desk: primaryDesk, hasAssessment });
   const description = storyMetaDescription({
     title: story.title,
     sourceLabel: SOURCES[story.source]?.label ?? story.source,
     publishedAt: story.publishedAt,
     excerpt: story.excerpt,
     assessmentSummary: story.enrichment?.summary,
-    hasAssessment: isRealAssessment(story.enrichment),
+    hasAssessment,
   });
   const previewImage = isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl;
   return {
-    title: storyMetaTitle(story.title),
+    title: pageTitle,
     description,
     alternates: { canonical: `/story/${story.id}` },
     openGraph: {
-      title: story.title,
+      title: pageTitle,
       description,
       type: "article",
       url: `/story/${story.id}`,
@@ -74,7 +77,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     twitter: {
       card: previewImage ? "summary_large_image" : "summary",
-      title: story.title,
+      title: pageTitle,
       description,
       ...(previewImage ? { images: [`/api/img?u=${encodeURIComponent(previewImage)}`] } : {}),
     },
@@ -107,10 +110,14 @@ export default async function StoryPage({ params, searchParams }: Props) {
     hasAssessment: isRealAssessment(story.enrichment),
   });
 
+  const seoHeadline = storyMetaTitle(story.title, {
+    desk: primaryDesk,
+    hasAssessment: isRealAssessment(story.enrichment),
+  });
   const articleLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: story.title,
+    headline: seoHeadline,
     description: storyDesc,
     datePublished: new Date(story.publishedAt).toISOString(),
     dateModified: new Date(story.updatedAt || story.enrichment?.generatedAt || story.publishedAt).toISOString(),

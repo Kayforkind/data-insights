@@ -38,17 +38,40 @@ export function normalizeGatewayBase(configured: string | undefined | null): str
   return `${url.origin}${withoutChat}/v1`;
 }
 
+/** Detect Cloudflare Workers / OpenNext runtime without relying on env flags. */
+export function isCloudflareWorkersEnv(
+  g: Record<PropertyKey, unknown> = globalThis as Record<PropertyKey, unknown>,
+): boolean {
+  return (
+    Symbol.for("__cloudflare-context__") in g ||
+    typeof g.WebSocketPair === "function"
+  );
+}
+
+/**
+ * True when executing in a cloud runtime where 127.0.0.1 is unreachable.
+ * Honors `FREELLMAPI_CLOUD=0` for explicit local-router testing.
+ */
+export function isCloudRuntime(
+  env: Record<string, string | undefined> = process.env,
+  g: Record<PropertyKey, unknown> = globalThis as Record<PropertyKey, unknown>,
+): boolean {
+  if (env.FREELLMAPI_CLOUD === "0") return false;
+  return Boolean(
+    env.FREELLMAPI_CLOUD === "1" ||
+      env.VERCEL === "1" ||
+      env.RENDER ||
+      env.CLOUDFLARE ||
+      env.CF_PAGES ||
+      isCloudflareWorkersEnv(g) ||
+      (env.FREELLMAPI_CLOUD_AUTO !== "0" && env.CI),
+  );
+}
+
 export function freellmapiBase(): string {
   const normalized = normalizeGatewayBase(process.env.FREELLMAPI_CHAT_URL ?? process.env.FREELLMAPI_BASE_URL);
   if (normalized) return normalized;
-  const cloud =
-    process.env.FREELLMAPI_CLOUD === "1" ||
-    process.env.VERCEL === "1" ||
-    !!process.env.RENDER ||
-    !!process.env.CLOUDFLARE ||
-    !!process.env.CF_PAGES ||
-    (process.env.FREELLMAPI_CLOUD_AUTO !== "0" && !!process.env.CI);
-  return cloud ? CLOUD : LOCAL;
+  return isCloudRuntime() ? CLOUD : LOCAL;
 }
 
 /** Full images/generations endpoint. */

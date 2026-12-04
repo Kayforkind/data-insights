@@ -98,15 +98,44 @@ export interface StoryMetaInput {
   hasAssessment: boolean;
 }
 
-/** `<title>` for a story page. The headline carries, nothing else competes. */
-export function storyMetaTitle(title: string): string {
-  return `${collapse(title)} — Navigators Insights`;
+export interface StoryTitleOptions {
+  desk?: string | null;
+  hasAssessment?: boolean;
+  hasIdeas?: boolean;
+}
+
+const TRAILING_PUBLISHER_RE = /\s+(?:[-–—|])\s+[A-Z][A-Za-z0-9 .&'-]{1,28}$/;
+
+function cleanTitleStem(title: string): string {
+  const collapsed = collapse(title);
+  const stripped = collapsed.replace(TRAILING_PUBLISHER_RE, "").trim();
+  const stem = stripped.length >= 24 ? stripped : collapsed;
+  return truncate(stem, 68);
+}
+
+/**
+ * Analytical `<title>` for a story page: differentiates our synthesis pages
+ * from raw publisher headlines using clear analytical keywords (Insights,
+ * Signals, Analysis, Trends) so search engines index them as independent briefs.
+ */
+export function storyMetaTitle(title: string, opts?: StoryTitleOptions): string {
+  const shortStem = cleanTitleStem(title);
+  if (opts?.hasAssessment && opts?.hasIdeas) {
+    return `${shortStem}: Signals, Risk & Startup Insights | Navigators`;
+  }
+  if (opts?.hasAssessment) {
+    return `${shortStem}: 90-Day Impact & Market Analysis | Navigators Insights`;
+  }
+  if (opts?.desk && opts.desk !== "Other" && opts.desk !== "Top News") {
+    return `${shortStem} — ${opts.desk} Signals & Insights | Navigators`;
+  }
+  return `${shortStem}: Key Signals, Trends & Insights | Navigators`;
 }
 
 /**
  * Meta description: our assessment if we genuinely have one, else the
- * publisher's own teaser, else a neutral dateline. Never a disclaimer, never
- * raw tag soup.
+ * publisher's own teaser, else an analytical signal framing. Never a
+ * disclaimer, never raw tag soup.
  */
 export function storyMetaDescription(input: StoryMetaInput): string {
   if (input.hasAssessment) {
@@ -120,7 +149,7 @@ export function storyMetaDescription(input: StoryMetaInput): string {
     day: "numeric",
     year: "numeric",
   });
-  return `Signal from ${input.sourceLabel}, ${dated} — read the original story.`;
+  return `${input.sourceLabel} signal (${dated}) — 90-day impact analysis, market trends, and builder insights on Navigators Insights.`;
 }
 
 /** The label a card shows under a headline when we have no excerpt at all. */
