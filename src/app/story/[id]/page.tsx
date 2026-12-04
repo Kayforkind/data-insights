@@ -19,6 +19,7 @@ import {
   storyMetaTitle,
 } from "@/lib/metaCopy";
 import { readIdeasForStory } from "@/lib/ideaStore";
+import { ideaPath } from "@/lib/ideaSlug";
 import { readReactionsFor } from "@/lib/reactions";
 import {
   classifySsrViewer,
@@ -288,7 +289,9 @@ async function StoryResolvedShell({
           {ideas.slice(0, 4).map((idea) => (
             <article key={idea.id} className="paper-card flex flex-col p-4">
               <h3 className="font-serif-display text-[16px] font-semibold leading-snug text-ink">
-                {idea.title}
+                <Link href={ideaPath(idea)} className="transition hover:text-gold-ink hover:underline">
+                  {idea.title}
+                </Link>
               </h3>
               <p className="mt-2 text-[13px] font-medium leading-6 text-ink">
                 <span className="font-semibold uppercase tracking-[0.08em] text-gold">Problem · </span>
@@ -297,22 +300,30 @@ async function StoryResolvedShell({
               <p className="mt-2 line-clamp-3 text-[12.5px] leading-5 text-ink-soft">
                 {idea.description}
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {idea.audience ? (
-                  <span className="rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
-                    For: {idea.audience}
-                  </span>
-                ) : null}
-                {typeof idea.novelty === "number" ? (
-                  <span className="tnum rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
-                    Novelty {idea.novelty}
-                  </span>
-                ) : null}
-                {typeof idea.feasibility === "number" ? (
-                  <span className="tnum rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
-                    Build {idea.feasibility}
-                  </span>
-                ) : null}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {idea.audience ? (
+                    <span className="rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
+                      For: {idea.audience}
+                    </span>
+                  ) : null}
+                  {typeof idea.novelty === "number" ? (
+                    <span className="tnum rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
+                      Novelty {idea.novelty}
+                    </span>
+                  ) : null}
+                  {typeof idea.feasibility === "number" ? (
+                    <span className="tnum rounded-full border border-rule bg-background px-2 py-0.5 text-[10.5px] text-ink-soft">
+                      Build {idea.feasibility}
+                    </span>
+                  ) : null}
+                </div>
+                <Link
+                  href={ideaPath(idea)}
+                  className="text-[11.5px] font-semibold text-gold-ink hover:underline"
+                >
+                  Open Blueprint →
+                </Link>
               </div>
             </article>
           ))}

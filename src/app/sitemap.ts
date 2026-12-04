@@ -12,6 +12,8 @@ import { readTrendBoard } from "@/lib/trendPulseStore";
 import { isOffTopicTrend } from "@/lib/trendHygiene";
 import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 import { isSafePublicRecord } from "@/lib/contentSafety";
+import { readIdeas } from "@/lib/ideaStore";
+import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: absUrl("/"), changeFrequency: "hourly", priority: 1.0 },
       { url: absUrl("/categories"), changeFrequency: "hourly", priority: 0.95 },
       { url: absUrl("/trends"), changeFrequency: "hourly", priority: 0.95 },
+      { url: absUrl("/analytics"), changeFrequency: "hourly", priority: 0.95 },
+      { url: absUrl("/creators"), changeFrequency: "hourly", priority: 0.9 },
       { url: absUrl("/launch"), changeFrequency: "hourly", priority: 0.9 },
       { url: absUrl("/report"), changeFrequency: "daily", priority: 0.9 },
       { url: absUrl("/ideas"), changeFrequency: "daily", priority: 0.85 },
@@ -84,15 +88,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let trendEntries: MetadataRoute.Sitemap = [];
   let historyEntries: MetadataRoute.Sitemap = [];
   let storyEntries: MetadataRoute.Sitemap = [];
+  let ideaEntries: MetadataRoute.Sitemap = [];
   let leaderEntries: MetadataRoute.Sitemap = [];
 
   try {
-    const [stories, people, launches, dailyFiles, globalBoard] = await Promise.all([
+    const [stories, people, launches, dailyFiles, globalBoard, ideas] = await Promise.all([
       readArchiveStories(),
       readPeople(),
       listPublicLaunches(),
       listDailyReports(),
       readTrendBoard("global"),
+      readIdeas(),
     ]);
 
     launchEntries = launches.map((item) => ({
@@ -140,6 +146,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.7,
       }));
 
+    ideaEntries = [...ideas]
+      .filter((idea) => isSafePublicRecord(idea.title, idea.problem, idea.description))
+      .sort((a, b) => b.generatedAt - a.generatedAt)
+      .slice(0, 2000)
+      .map((idea) => ({
+        url: absUrl(ideaPath(idea)),
+        lastModified: new Date(idea.generatedAt),
+        changeFrequency: "weekly" as const,
+        priority: 0.8,
+      }));
+
     leaderEntries = people
       .filter((p) => p.status === "ready")
       .map((person) => ({
@@ -161,6 +178,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...launchEntries,
     ...historyEntries,
     ...leaderEntries,
+    ...ideaEntries,
     ...storyEntries,
   ];
 }

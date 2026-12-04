@@ -775,6 +775,140 @@ async function fetchDigg(cursors: CursorBatch): Promise<SourcePayload> {
   return { events };
 }
 
+async function fetchFederalRegister(
+  url: string,
+  source: SourceId,
+  tags: string[],
+  limit: number,
+  cursors: CursorBatch,
+): Promise<SourcePayload> {
+  const body = await fetchFeed(url, 7_500);
+  if (body.kind === "not-modified") return { events: [], notModified: true };
+  type FrDoc = {
+    title?: string;
+    html_url?: string;
+    abstract?: string;
+    publication_date?: string;
+    type?: string;
+    agencies?: { name?: string }[];
+  };
+  const parsed = JSON.parse(body.text) as { results?: FrDoc[] };
+  const rows = Array.isArray(parsed.results) ? parsed.results : [];
+  const events: RawEvent[] = [];
+  for (const doc of rows.slice(0, limit)) {
+    const title = decodeEntities((doc.title ?? "").trim());
+    const link = (doc.html_url ?? "").trim();
+    if (!title || !link) continue;
+    const agencyNames = (doc.agencies ?? [])
+      .map((a) => a.name)
+      .filter((n): n is string => Boolean(n))
+      .slice(0, 2)
+      .join(", ");
+    const rawText = [doc.type ? `[${doc.type}]` : "", agencyNames ? `${agencyNames}:` : "", doc.abstract ?? ""]
+      .filter(Boolean)
+      .join(" ");
+    const excerpt = capExcerpt(decodeEntities(rawText));
+    const parsedTime = doc.publication_date ? Date.parse(`${doc.publication_date}T12:00:00Z`) : NaN;
+    events.push({
+      source,
+      title,
+      url: link,
+      author: agencyNames || undefined,
+      publishedAt: Number.isFinite(parsedTime) ? Math.min(Date.now(), parsedTime) : Date.now(),
+      excerpt,
+      contentBasis: contentBasisFor(source, excerpt, "api"),
+      tags,
+    });
+  }
+  stageCursor(cursors, url, body, events.length);
+  return { events };
+}
+
+function cdataText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    if (typeof rec["cdata!"] === "string") return rec["cdata!"];
+    if (typeof rec["#text"] === "string") return rec["#text"];
+  }
+  return "";
+}
+
+async function fetchWorldBankNews(cursors: CursorBatch): Promise<SourcePayload> {
+  const url =
+    "https://search.worldbank.org/api/v2/news?format=json&rows=12&lang_exact=English";
+  const body = await fetchFeed(url, 7_500);
+  if (body.kind === "not-modified") return { events: [], notModified: true };
+  const parsed = JSON.parse(body.text) as { documents?: Record<string, Record<string, unknown>> };
+  const docs = parsed.documents ?? {};
+  const events: RawEvent[] = [];
+  const now = Date.now();
+  for (const [key, doc] of Object.entries(docs)) {
+    if (key === "facets" || !doc || typeof doc !== "object") continue;
+    const title = decodeEntities(cdataText(doc.title).trim());
+    const rawUrl = typeof doc.url === "string" ? doc.url.trim().replace(/^http:\/\//i, "https://") : "";
+    if (!title || !rawUrl) continue;
+    const descr = decodeEntities(cdataText(doc.descr).trim());
+    const excerpt = capExcerpt(descr);
+    const parsedDate = typeof doc.lnchdt === "string" ? Date.parse(doc.lnchdt) : NaN;
+    events.push({
+      source: "worldbank-news",
+      title,
+      url: rawUrl,
+      publishedAt: Number.isFinite(parsedDate) ? Math.min(now, parsedDate) : now,
+      excerpt,
+      contentBasis: contentBasisFor("worldbank-news", excerpt, "api"),
+      tags: ["worldbank", "global-economy", "opportunities", "data"],
+    });
+    if (events.length >= 12) break;
+  }
+  stageCursor(cursors, url, body, events.length);
+  return { events };
+}
+
+async function fetchHnJobs(cursors: CursorBatch): Promise<SourcePayload> {
+  const url = "https://hn.algolia.com/api/v1/search_by_date?tags=job&hitsPerPage=12";
+  const body = await fetchFeed(url, 7_500);
+  if (body.kind === "not-modified") return { events: [], notModified: true };
+  type AlgoliaHit = {
+    objectID?: string;
+    title?: string;
+    url?: string | null;
+    author?: string;
+    created_at_i?: number;
+  };
+  const parsed = JSON.parse(body.text) as { hits?: AlgoliaHit[] };
+  const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
+  const events: RawEvent[] = [];
+  for (const hit of hits) {
+    const title = decodeEntities((hit.title ?? "").trim());
+    if (!title) continue;
+    const link =
+      hit.url && hit.url.trim().length > 0
+        ? hit.url.trim()
+        : hit.objectID
+          ? `https://news.ycombinator.com/item?id=${hit.objectID}`
+          : "";
+    if (!link) continue;
+    const excerpt = capExcerpt(`Active Y Combinator & tech job opportunity posted via Hacker News Jobs.`);
+    events.push({
+      source: "hn-jobs",
+      title,
+      url: link,
+      author: hit.author || undefined,
+      publishedAt:
+        typeof hit.created_at_i === "number" && Number.isFinite(hit.created_at_i)
+          ? hit.created_at_i * 1000
+          : Date.now(),
+      excerpt,
+      contentBasis: contentBasisFor("hn-jobs", excerpt, "api"),
+      tags: ["jobs", "hiring", "careers", "yc"],
+    });
+  }
+  stageCursor(cursors, url, body, events.length);
+  return { events };
+}
+
 function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<SourcePayload> }[] {
   return [
     { id: "hackernews", fn: () => fetchHackerNews(cursors) },
@@ -832,7 +966,63 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "quanta", fn: () => fetchRss("https://www.quantamagazine.org/feed/", "quanta", ["science", "math", "quantum", "research"], 10, cursors) },
     { id: "phys-org", fn: () => fetchRss("https://phys.org/rss-feed/", "phys-org", ["science", "engineering", "innovation"], 10, cursors) },
     { id: "fast-company", fn: () => fetchRss("https://www.fastcompany.com/latest/rss", "fast-company", ["innovation", "design", "startups"], 10, cursors) },
+    // P6: US & International Government, Central Banks & Multilateral Agencies
+    { id: "federal-register", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=12&order=newest&conditions[significant]=1", "federal-register", ["government", "regulation", "policy"], 12, cursors) },
+    { id: "sec-press", fn: () => fetchRss("https://www.sec.gov/news/pressreleases.rss", "sec-press", ["government", "markets", "sec"], 10, cursors) },
+    { id: "fed-press", fn: () => fetchRss("https://www.federalreserve.gov/feeds/press_all.xml", "fed-press", ["central-bank", "rates", "markets"], 10, cursors) },
+    { id: "fda-press", fn: () => fetchRss("https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml", "fda-press", ["government", "biotech", "fda"], 10, cursors) },
+    { id: "nist-news", fn: () => fetchRss("https://www.nist.gov/news-events/news/rss.xml", "nist-news", ["government", "standards", "ai", "cyber"], 10, cursors) },
+    { id: "nsf-news", fn: () => fetchRss("https://new.nsf.gov/rss/rss_www_news.xml", "nsf-news", ["government", "science", "grants"], 10, cursors) },
+    { id: "energy-gov", fn: () => fetchRss("https://www.energy.gov/rss.xml", "energy-gov", ["government", "energy", "grid"], 10, cursors) },
+    { id: "gao-reports", fn: () => fetchRss("https://www.gao.gov/rss/reports.xml", "gao-reports", ["government", "audit", "data"], 10, cursors) },
+    { id: "uk-gov", fn: () => fetchAtom("https://www.gov.uk/search/news-and-communications.atom", "uk-gov", ["government", "uk", "policy"], 10, cursors) },
+    { id: "ecb-press", fn: () => fetchRss("https://www.ecb.europa.eu/rss/press.html", "ecb-press", ["central-bank", "europe", "rates"], 10, cursors) },
+    { id: "eu-parliament", fn: () => fetchRss("https://www.europarl.europa.eu/rss/doc/top-stories/en.xml", "eu-parliament", ["government", "eu", "policy"], 10, cursors) },
+    { id: "un-news", fn: () => fetchRss("https://news.un.org/feed/subscribe/en/news/all/rss.xml", "un-news", ["international", "migration", "un"], 10, cursors) },
+    { id: "worldbank-news", fn: () => fetchWorldBankNews(cursors) },
+    // P7: Stocks, Financial Hub, Crypto & Commodities (Money Flows)
+    { id: "cnbc-finance", fn: () => fetchRss("https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "cnbc-finance", ["stocks", "markets", "money-flows"], 12, cursors) },
+    { id: "marketwatch", fn: () => fetchRss("https://feeds.content.dowjones.io/public/rss/mw_topstories", "marketwatch", ["stocks", "markets", "bonds"], 12, cursors) },
+    { id: "seeking-alpha", fn: () => fetchRss("https://seekingalpha.com/market_currents.xml", "seeking-alpha", ["stocks", "earnings", "markets"], 12, cursors) },
+    { id: "coindesk", fn: () => fetchRss("https://www.coindesk.com/arc/outboundfeeds/rss/", "coindesk", ["crypto", "etf", "money-flows"], 12, cursors) },
+    { id: "cointelegraph", fn: () => fetchRss("https://cointelegraph.com/rss", "cointelegraph", ["crypto", "web3", "defi"], 12, cursors) },
+    { id: "decrypt", fn: () => fetchRss("https://decrypt.co/feed", "decrypt", ["crypto", "web3", "ai"], 10, cursors) },
+    { id: "investing-comm", fn: () => fetchRss("https://www.investing.com/rss/news_11.rss", "investing-comm", ["commodities", "gold", "oil"], 10, cursors) },
+    { id: "oilprice", fn: () => fetchRss("https://oilprice.com/rss/main", "oilprice", ["commodities", "oil", "energy"], 10, cursors) },
+    { id: "eia-energy", fn: () => fetchRss("https://www.eia.gov/rss/todayinenergy.xml", "eia-energy", ["commodities", "energy", "data"], 10, cursors) },
+    // P8: Data Analytics, Demographics, Immigration, Jobs, Business Opportunities & Motivation
+    { id: "pew-research", fn: () => fetchRss("https://www.pewresearch.org/feed/", "pew-research", ["data", "demographics", "surveys"], 10, cursors) },
+    { id: "ourworldindata", fn: () => fetchAtom("https://ourworldindata.org/atom.xml", "ourworldindata", ["data", "population", "analytics"], 10, cursors) },
+    { id: "census-gov", fn: () => fetchRss("https://www.census.gov/economic-indicators/indicator.xml", "census-gov", ["government", "data", "census"], 10, cursors) },
+    { id: "bls-latest", fn: () => fetchRss("https://www.bls.gov/feed/bls_latest.rss", "bls-latest", ["government", "jobs", "labor", "data"], 10, cursors) },
+    { id: "fred-blog", fn: () => fetchRss("https://fredblog.stlouisfed.org/feed/", "fred-blog", ["data", "macro", "analytics"], 10, cursors) },
+    { id: "canada-ircc", fn: () => fetchAtom("https://api.io.canada.ca/io-server/gc/news/en/v2?dept=departmentofcitizenshipandimmigration&sort=publishedDate&orderBy=desc&pick=12&format=atom", "canada-ircc", ["government", "immigration", "visas"], 10, cursors) },
+    { id: "prb-pop", fn: () => fetchRss("https://www.prb.org/feed/", "prb-pop", ["demographics", "population", "human-dynamics"], 10, cursors) },
+    { id: "hn-jobs", fn: () => fetchHnJobs(cursors) },
+    { id: "sba-fedreg", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=10&order=newest&conditions[agencies][]=small-business-administration", "sba-fedreg", ["government", "business-opportunities", "sba"], 10, cursors) },
+    { id: "entrepreneur", fn: () => fetchRss("https://www.entrepreneur.com/latest.rss", "entrepreneur", ["business-opportunities", "startups"], 10, cursors) },
+    { id: "psyche-aeon", fn: () => fetchRss("https://psyche.co/feed.rss", "psyche-aeon", ["motivation", "mindset", "human-dynamics"], 10, cursors) },
   ];
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const slots = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(
+    Array.from({ length: slots }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor;
+        cursor += 1;
+        results[idx] = await worker(items[idx]!);
+      }
+    }),
+  );
+  return results;
 }
 
 export interface IngestionResult {
@@ -844,14 +1034,24 @@ export interface IngestionResult {
 
 export async function ingestAll(): Promise<IngestionResult> {
   const pendingCursors: CursorBatch = {};
-  const fetchers = buildFetchers(pendingCursors);
+  const rawFetchers = buildFetchers(pendingCursors);
+  // Rotate starting offset every 30-min cron cycle so even under strict worker
+  // subrequest ceilings, every single source rotates to the front cleanly.
+  const rotation =
+    rawFetchers.length > 0
+      ? Math.floor(Date.now() / (30 * 60_000)) % rawFetchers.length
+      : 0;
+  const fetchers = [
+    ...rawFetchers.slice(rotation),
+    ...rawFetchers.slice(0, rotation),
+  ];
 
-  const results = await Promise.all(
-    fetchers.map(async (f) => {
-      const r = await fetchSource(f.id, f.fn);
-      return { id: f.id, r };
-    }),
-  );
+  // Bounded 6-slot worker pool matching Cloudflare Workers' 6-socket outbound
+  // concurrency cap so AbortController timers only run on active sockets.
+  const results = await mapWithConcurrency(fetchers, 6, async (f) => {
+    const r = await fetchSource(f.id, f.fn);
+    return { id: f.id, r };
+  });
 
   // Flush all ETag / Last-Modified updates in ONE single KV write (eliminates KV 429s).
   try {

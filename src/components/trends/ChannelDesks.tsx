@@ -228,9 +228,9 @@ export function ChannelDesks({ stories, at }: { stories: readonly ReportEvent[];
             </p>
           ) : null}
           <p className="text-muted">
-            Sparkline: the last seven days, oldest left. Between them the channels cover all{" "}
-            {FAMILIES.reduce((sum, family) => sum + family.sources.length, 0)} ingested feeds — the
-            chips name only the ones that published in the window.
+            Sparkline: the last seven days, oldest left. Between them the channels cover multiple
+            ingested global, government, market, and research feeds — the chips name only the ones
+            that published in the window.
           </p>
         </div>
       </BentoTile>

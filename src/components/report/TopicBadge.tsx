@@ -16,6 +16,13 @@ const TOPIC_COLOR: Record<Topic, string> = {
   "Space Tech": "#1a3a5c",
   "Quantum Computing": "#004e92",
   EdTech: "#c0392b",
+  "Stocks & Equities": "#0f766e",
+  "Commodities & Macro": "#92400e",
+  "Money Flows & Capital": "#b45309",
+  "Data & Analytics": "#0284c7",
+  "Jobs & Labor": "#059669",
+  "Demographics & Immigration": "#9a3412",
+  "Motivation & Leadership": "#be185d",
 };
 
 export function TopicBadge({ topic }: { topic: Topic }) {

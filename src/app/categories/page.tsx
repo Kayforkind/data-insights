@@ -20,7 +20,7 @@ export const revalidate = 0;
 export const metadata: Metadata = {
   title: "All Categories & Full Story Directory — Navigators Insights",
   description:
-    "Browse all 18 intelligence categories — AI, Software & Dev, Cybersecurity, Politics, Biotech, Climate, Space, Gaming, Startups, Business, and Global desks — plus every archived story.",
+    "Browse every intelligence desk — AI, Stocks & Markets, Commodities, Web3 & Crypto, Government & Politics, Data & Analytics, Jobs & Careers, Business Opportunities, Demographics & Migration, Science, and Mindset — plus every archived story.",
   alternates: { canonical: "/categories" },
   openGraph: {
     type: "website",
@@ -28,13 +28,13 @@ export const metadata: Metadata = {
     siteName: "Navigators Insights",
     title: "All Categories & Full Story Directory — Navigators Insights",
     description:
-      "Explore every desk and browse the complete permanent archive of founder intelligence stories across all 18 categories.",
+      "Explore every desk and browse the complete permanent archive of global, market, government, and innovation stories.",
   },
   twitter: {
     card: "summary_large_image",
     title: "All Categories & Full Story Directory — Navigators Insights",
     description:
-      "Browse all 18 intelligence categories and every archived story on Navigators Insights.",
+      "Browse every intelligence desk and archived story on Navigators Insights.",
   },
 };
 
@@ -131,7 +131,7 @@ export default async function CategoriesDirectoryPage({ searchParams }: Props) {
       "@type": "CollectionPage",
       name: "All Categories & Full Story Directory — Navigators Insights",
       description:
-        "Complete directory of all 18 Navigators Insights intelligence categories and every archived story.",
+        "Complete directory of all Navigators Insights intelligence categories and every archived story.",
       url: absUrl("/categories"),
       mainEntity: {
         "@type": "ItemList",

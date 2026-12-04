@@ -1058,6 +1058,306 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       failureMode: "Feed unavailable — gracefully skipped.",
     },
   },
+  // US & International Government, Central Banks & Multilateral Agencies
+  {
+    id: "federal-register",
+    coverage: ["Money Flows & Capital", "Data & Analytics", "Demographics & Immigration", "Cybersecurity"],
+    description:
+      "US Federal Register — primary daily journal of significant US executive orders, federal rules, tariffs, visa policy, and agency mandates.",
+    reliability: { type: "editorial", bias: "Official US Government Printing Office record.", quality: "high", notes: "Zero-key public JSON API for EO 12866 significant rulemakings." },
+    cadence: "daily",
+    access: { method: "Federal Register JSON API (federalregister.gov/api/v1/documents.json)", auth: "None (public)", rateLimit: "Polite polling", failureMode: "API unavailable — skipped." },
+  },
+  {
+    id: "sec-press",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Startups & Funding"],
+    description:
+      "US Securities and Exchange Commission — primary market regulation, public company enforcement, ETF approvals, and capital-markets press releases.",
+    reliability: { type: "editorial", bias: "Official US financial markets regulator.", quality: "high", notes: "Primary catalyst source for stocks, ETFs, and crypto market structure." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (sec.gov/news/pressreleases.rss)", auth: "None (descriptive User-Agent)", rateLimit: "Polite polling", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "fed-press",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Commodities & Macro"],
+    description:
+      "Board of Governors of the Federal Reserve System — FOMC interest rate decisions, bank stress tests, liquidity facilities, and macro press releases.",
+    reliability: { type: "editorial", bias: "Official US central bank.", quality: "high", notes: "Drives global cost of capital, Treasury yields, FX, and equity valuations." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (federalreserve.gov/feeds/press_all.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "fda-press",
+    coverage: ["Biotech & Health", "Data & Analytics"],
+    description:
+      "US Food and Drug Administration — primary drug approvals, medical device clearances, clinical guidance, and public health alerts.",
+    reliability: { type: "editorial", bias: "Official US federal health regulator.", quality: "high", notes: "High-conviction catalysts for biotech, healthcare, and diagnostics." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (fda.gov press-releases/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "nist-news",
+    coverage: ["Research", "Cybersecurity", "Artificial Intelligence", "Quantum Computing", "Hardware & Chips"],
+    description:
+      "National Institute of Standards and Technology — US federal AI safety frameworks, CHIPS Act metrology, post-quantum cryptography, and cyber standards.",
+    reliability: { type: "editorial", bias: "US Department of Commerce scientific agency.", quality: "high", notes: "Sets enterprise compliance baselines years ahead of commercial adoption." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (nist.gov/news-events/news/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "nsf-news",
+    coverage: ["Research", "Artificial Intelligence", "Quantum Computing", "Climate Tech", "Space Tech"],
+    description:
+      "US National Science Foundation — federal R&D grants, national AI research institutes, semiconductor fellowships, and university breakthroughs.",
+    reliability: { type: "editorial", bias: "Official US basic science funding agency.", quality: "high", notes: "Early leading indicator of where public R&D dollars flow." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (new.nsf.gov/rss/rss_www_news.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "energy-gov",
+    coverage: ["Climate Tech", "Commodities & Macro", "Money Flows & Capital"],
+    description:
+      "US Department of Energy — grid modernization, nuclear energy, clean manufacturing loans, ARPA-E awards, and critical-mineral supply chains.",
+    reliability: { type: "editorial", bias: "Official US federal energy department.", quality: "high", notes: "Tracks multi-billion-dollar energy infrastructure and industrial grants." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (energy.gov/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "gao-reports",
+    coverage: ["Data & Analytics", "Money Flows & Capital", "Cybersecurity"],
+    description:
+      "US Government Accountability Office — nonpartisan empirical audits of federal spending, defense procurement, immigration backlogs, and public programs.",
+    reliability: { type: "editorial", bias: "Independent congressional audit watchdog.", quality: "high", notes: "Packed with concrete budget figures, operational gaps, and vendor opportunities." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (gao.gov/rss/reports.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "uk-gov",
+    coverage: ["Money Flows & Capital", "Demographics & Immigration", "Startups & Funding"],
+    description:
+      "UK GOV.UK Official News & Communications — ministerial announcements from HM Treasury, DSIT, Home Office visas, CMA, and UK trade agencies.",
+    reliability: { type: "editorial", bias: "Official UK Government publishing platform.", quality: "high", notes: "Clean public Atom feed spanning UK regulation, AI policy, and skilled migration." },
+    cadence: "hourly",
+    access: { method: "Atom feed (gov.uk/search/news-and-communications.atom)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "ecb-press",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Commodities & Macro"],
+    description:
+      "European Central Bank — Eurozone monetary policy, interest rates, digital euro progress, and European banking stability releases.",
+    reliability: { type: "editorial", bias: "Official Eurozone central bank.", quality: "high", notes: "Essential anchor for European money flows, EUR FX, and credit conditions." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (ecb.europa.eu/rss/press.html)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "eu-parliament",
+    coverage: ["Money Flows & Capital", "Demographics & Immigration", "Cybersecurity", "Climate Tech"],
+    description:
+      "European Parliament Top Stories — legislative votes on AI, digital markets, border & migration pacts, industrial policy, and trade.",
+    reliability: { type: "editorial", bias: "Official EU legislative newsroom.", quality: "high", notes: "Tracks binding Brussels rules that reshape global product compliance." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (europarl.europa.eu/rss/doc/top-stories/en.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "un-news",
+    coverage: ["Demographics & Immigration", "Climate Tech", "Commodities & Macro"],
+    description:
+      "United Nations News — global migration, human population trends, multilateral treaties, food security, and geopolitical developments.",
+    reliability: { type: "editorial", bias: "Official UN global news service.", quality: "high", notes: "Broad international coverage across Africa, Asia, LatAm, MENA, and Europe." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (news.un.org/feed/subscribe/en/news/all/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "worldbank-news",
+    coverage: ["Money Flows & Capital", "Data & Analytics", "Demographics & Immigration", "Jobs & Labor"],
+    description:
+      "World Bank Global Data & News — emerging-market economic updates, infrastructure financing, job creation, migration policy, and trade analytics.",
+    reliability: { type: "editorial", bias: "Multilateral development economics institution.", quality: "high", notes: "Zero-key public JSON API covering global growth and capital allocation." },
+    cadence: "daily",
+    access: { method: "World Bank v2 JSON API (search.worldbank.org/api/v2/news)", auth: "None (public)", rateLimit: "Polite polling", failureMode: "API unavailable — skipped." },
+  },
+  // Stocks, Financial Hub, Crypto & Commodities
+  {
+    id: "cnbc-finance",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Commodities & Macro"],
+    description:
+      "CNBC Markets & Finance — Wall Street equities, institutional fund flows, quarterly earnings, bond yields, and macro catalysts.",
+    reliability: { type: "editorial", bias: "US financial television and digital markets desk.", quality: "high", notes: "Fast breaking coverage of equity moves, ETF flows, and corporate guidance." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (search.cnbc.com finance feed)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "marketwatch",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Commodities & Macro"],
+    description:
+      "MarketWatch — US and global stock indices, Treasury bond yields, corporate earnings, retirement & personal capital trends.",
+    reliability: { type: "editorial", bias: "Dow Jones consumer & institutional market wire.", quality: "high", notes: "Concise market headlines tied to concrete price and yield movements." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (feeds.content.dowjones.io/public/rss/mw_topstories)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "seeking-alpha",
+    coverage: ["Stocks & Equities", "Money Flows & Capital"],
+    description:
+      "Seeking Alpha Market Currents — rapid ticker-level stock alerts, M&A bids, guidance revisions, and sector money-flow catalysts.",
+    reliability: { type: "editorial", bias: "Active equity investor newsflash wire.", quality: "medium", notes: "High frequency quantitative updates on earnings, buybacks, and valuations." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (seekingalpha.com/market_currents.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "coindesk",
+    coverage: ["Web3 & Crypto", "Money Flows & Capital", "Stocks & Equities"],
+    description:
+      "CoinDesk — institutional digital assets, spot crypto ETF inflows/outflows, stablecoin settlement, and global crypto policy.",
+    reliability: { type: "editorial", bias: "Digital-asset financial newsroom.", quality: "high", notes: "Tracks institutional crypto liquidity, Bitcoin/Ethereum flows, and regulation." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (coindesk.com/arc/outboundfeeds/rss/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "cointelegraph",
+    coverage: ["Web3 & Crypto", "Money Flows & Capital"],
+    description:
+      "Cointelegraph — global cryptocurrency markets, Layer-1/Layer-2 ecosystems, stablecoins, exchange flows, and Web3 adoption.",
+    reliability: { type: "editorial", bias: "Broad crypto-native digital outlet.", quality: "medium", notes: "Broad international crypto newsflow with feed imagery." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (cointelegraph.com/rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "decrypt",
+    coverage: ["Web3 & Crypto", "Artificial Intelligence", "Money Flows & Capital"],
+    description:
+      "Decrypt — crypto infrastructure, AI × Web3 convergence, DeFi protocols, digital culture, and token economics.",
+    reliability: { type: "editorial", bias: "Accessible Web3 and emerging-tech desk.", quality: "medium", notes: "Strong coverage of AI agents on-chain, consumer crypto, and regulatory rulings." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (decrypt.co/feed)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "investing-comm",
+    coverage: ["Commodities & Macro", "Money Flows & Capital"],
+    description:
+      "Investing.com Commodities & Futures — live price drivers for gold, silver, crude oil, natural gas, copper, and agricultural futures.",
+    reliability: { type: "editorial", bias: "Global multi-asset futures and commodities wire.", quality: "high", notes: "Surfaces physical commodity price breakouts and supply squeezes." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (investing.com/rss/news_11.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "oilprice",
+    coverage: ["Commodities & Macro", "Climate Tech", "Money Flows & Capital"],
+    description:
+      "OilPrice.com — crude oil, OPEC+, LNG trade, uranium, lithium, copper, and global energy geopolitics.",
+    reliability: { type: "editorial", bias: "Energy & commodities specialist outlet.", quality: "high", notes: "Connects physical energy supply and critical-mineral markets to macro trends." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (oilprice.com/rss/main)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "eia-energy",
+    coverage: ["Commodities & Macro", "Data & Analytics", "Climate Tech"],
+    description:
+      "US Energy Information Administration (Today in Energy) — official federal charts and data analytics on oil, gas, power grids, and renewables.",
+    reliability: { type: "editorial", bias: "Independent US federal energy statistics agency.", quality: "high", notes: "Pure empirical energy and commodity datasets backed by official government surveys." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (eia.gov/rss/todayinenergy.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  // Data Analytics, Demographics, Immigration, Jobs, Business Opportunities & Motivation
+  {
+    id: "pew-research",
+    coverage: ["Data & Analytics", "Demographics & Immigration", "Jobs & Labor"],
+    description:
+      "Pew Research Center — nonpartisan empirical surveys and data analytics on demographics, immigration, AI adoption, workforce shifts, and public opinion.",
+    reliability: { type: "editorial", bias: "Nonpartisan fact tank using rigorous statistical sampling.", quality: "high", notes: "Gold-standard percentage & cohort data for human dynamics and trend stories." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (pewresearch.org/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "ourworldindata",
+    coverage: ["Data & Analytics", "Demographics & Immigration", "Climate Tech", "Biotech & Health"],
+    description:
+      "Our World in Data — Oxford-affiliated empirical research charting global human population, fertility, migration, poverty, energy, and health.",
+    reliability: { type: "editorial", bias: "Open-access empirical research publication.", quality: "high", notes: "Long-horizon statistical narratives ideal for data analytics and deep-dive creator content." },
+    cadence: "weekly",
+    access: { method: "Atom feed (ourworldindata.org/atom.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "census-gov",
+    coverage: ["Data & Analytics", "Demographics & Immigration", "Money Flows & Capital"],
+    description:
+      "US Census Bureau Economic & Population Indicators — official releases on business formations, housing starts, retail sales, trade, and demographics.",
+    reliability: { type: "editorial", bias: "Official US federal statistical agency.", quality: "high", notes: "Hard monthly economic and population indicators straight from the Census Bureau." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (census.gov/economic-indicators/indicator.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "bls-latest",
+    coverage: ["Jobs & Labor", "Data & Analytics", "Commodities & Macro"],
+    description:
+      "US Bureau of Labor Statistics — official payrolls, job openings (JOLTS), CPI inflation, wage growth, and occupational labor dynamics.",
+    reliability: { type: "editorial", bias: "Official US Department of Labor statistics agency.", quality: "high", notes: "Authoritative labor-market and wage analytics moving both careers and markets." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (bls.gov/feed/bls_latest.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "fred-blog",
+    coverage: ["Data & Analytics", "Stocks & Equities", "Jobs & Labor", "Money Flows & Capital"],
+    description:
+      "Federal Reserve Bank of St. Louis FRED Blog — visual economic data analytics unpacking labor, inflation, debt, demographics, and money supply.",
+    reliability: { type: "editorial", bias: "Regional Federal Reserve research desk.", quality: "high", notes: "Every post anchors directly in reproducible FRED macroeconomic time-series data." },
+    cadence: "weekly",
+    access: { method: "RSS 2.0 feed (fredblog.stlouisfed.org/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "canada-ircc",
+    coverage: ["Demographics & Immigration", "Jobs & Labor"],
+    description:
+      "Immigration, Refugees and Citizenship Canada (IRCC) — official announcements on Express Entry, skilled worker pathways, work permits, and global talent mobility.",
+    reliability: { type: "editorial", bias: "Official Government of Canada immigration ministry.", quality: "high", notes: "High-value primary source for skilled immigration, work visas, and talent flows." },
+    cadence: "daily",
+    access: { method: "Canada Open Government Atom feed (api.io.canada.ca IRCC)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "prb-pop",
+    coverage: ["Demographics & Immigration", "Data & Analytics", "Biotech & Health"],
+    description:
+      "Population Reference Bureau (PRB) — empirical global demographics, aging societies, fertility rates, urbanization, and human population dynamics.",
+    reliability: { type: "editorial", bias: "Nonprofit demographic research institute.", quality: "high", notes: "Explains structural population tides shaping labor, real estate, and consumer markets." },
+    cadence: "weekly",
+    access: { method: "RSS 2.0 feed (prb.org/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "hn-jobs",
+    coverage: ["Jobs & Labor", "Startups & Funding", "Developer Tools"],
+    description:
+      "YC & Startup Job Opportunities (HN Jobs) — live engineering, AI, product, and operations hiring signals directly from Y Combinator startups.",
+    reliability: { type: "community-curated", bias: "Direct Y Combinator company job postings.", quality: "high", notes: "Reveals both active job opportunities and which technical roles funded startups prioritize." },
+    cadence: "hourly",
+    access: { method: "Algolia HN Jobs JSON API (hn.algolia.com/api/v1/search_by_date?tags=job)", auth: "None (public)", rateLimit: "Polite polling", failureMode: "API unavailable — skipped." },
+  },
+  {
+    id: "sba-fedreg",
+    coverage: ["Money Flows & Capital", "Startups & Funding", "Jobs & Labor"],
+    description:
+      "US Small Business Administration (Federal Register) — official SBA lending updates, federal contracting set-asides, disaster grants, and SMB opportunities.",
+    reliability: { type: "editorial", bias: "Official US Small Business Administration filings.", quality: "high", notes: "Direct primary source for small-business financing rules and procurement wedges." },
+    cadence: "daily",
+    access: { method: "Federal Register JSON API (small-business-administration)", auth: "None (public)", rateLimit: "Polite polling", failureMode: "API unavailable — skipped." },
+  },
+  {
+    id: "entrepreneur",
+    coverage: ["Startups & Funding", "Motivation & Leadership", "Money Flows & Capital"],
+    description:
+      "Entrepreneur — small business opportunities, franchise growth, solopreneur monetization, sales strategy, and founder playbooks.",
+    reliability: { type: "editorial", bias: "Small-business and commercial builder magazine.", quality: "medium", notes: "Expands opportunity ideation beyond Silicon Valley VC into practical SMB businesses." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (entrepreneur.com/latest.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "psyche-aeon",
+    coverage: ["Motivation & Leadership", "Demographics & Immigration", "Research"],
+    description:
+      "Psyche (by Aeon) — evidence-backed essays on motivation, mental resilience, human dynamics, focus, purpose, and behavioral psychology.",
+    reliability: { type: "editorial", bias: "Psychologist- and researcher-authored human-dynamics journal.", quality: "high", notes: "Substantive motivation and human-behavior insight free from empty cliches." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (psyche.co/feed.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----
@@ -1264,5 +1564,40 @@ export const TOPIC_TAXONOMY: SubTheme[] = [
       "Open Courseware & OER",
       "Assessment & Proctoring",
     ],
+  },
+  {
+    topic: "Stocks & Equities",
+    description: "Public equities, Wall Street earnings, Treasury yields, central banks, and institutional market structure.",
+    subThemes: ["Equities & Earnings", "Treasury Yields", "Central Banks", "ETF Flows", "IPOs & Buybacks"],
+  },
+  {
+    topic: "Commodities & Macro",
+    description: "Gold, oil, LNG, copper, lithium, critical minerals, inflation, and global supply corridors.",
+    subThemes: ["Crude Oil & LNG", "Gold & Precious Metals", "Critical Minerals", "Freight & Trade", "Energy Data"],
+  },
+  {
+    topic: "Money Flows & Capital",
+    description: "Tracking where institutional, venture, sovereign, government-grant, and on-chain capital actually flows.",
+    subThemes: ["VC & M&A Flows", "ETF & Institutional Liquidity", "Government Grants & Tariffs", "On-Chain TVL", "AI CapEx"],
+  },
+  {
+    topic: "Data & Analytics",
+    description: "Empirical datasets, Census & BLS indicators, FRED series, Pew surveys, and quantitative benchmarks.",
+    subThemes: ["Macro Indicators", "Survey Data", "Federal Audits", "Quantitative Benchmarks", "Visual Telemetry"],
+  },
+  {
+    topic: "Jobs & Labor",
+    description: "Hiring surges, startup roles, BLS payrolls, wage growth, remote work, and emerging skill demand.",
+    subThemes: ["Startup Hiring", "BLS & JOLTS Data", "Wage Dynamics", "Remote Roles", "Career Arbitrage"],
+  },
+  {
+    topic: "Demographics & Immigration",
+    description: "Human population shifts, aging & fertility, skilled visas, border policy, urbanization, and talent mobility.",
+    subThemes: ["Skilled Visas & Talent", "Population & Fertility", "Urbanization", "Migration Policy", "Workforce Aging"],
+  },
+  {
+    topic: "Motivation & Leadership",
+    description: "Behavioral psychology, decision models, founder resilience, high-agency habits, and human dynamics.",
+    subThemes: ["Mental Models", "Founder Resilience", "Behavioral Dynamics", "Leadership Craft", "Purpose & Focus"],
   },
 ];

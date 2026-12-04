@@ -17,12 +17,11 @@ export function buildAnalystBrief(report: DailyReport, weekly?: WeeklyReport): A
   const security = report.events.filter((e) => e.impacts.includes("Information Security")).length;
   const innovation = report.events.filter((e) => e.impacts.includes("Innovation")).length;
   const posture = security > innovation ? "protect" : innovation > security ? "explore" : "focus";
-  const sourceCount = report.sourcesUsed.length;
   return {
     generatedAt: Date.now(),
     posture,
     headline: posture === "protect" ? "Protect the core while the signal surface accelerates." : posture === "explore" ? "Explore the frontier before it becomes table stakes." : "Focus the portfolio around the signals with evidence behind them.",
-    summary: `The current surface is strongest around ${topTopic}. ${sourceCount} sources are contributing evidence; ${security} security-related signals and ${innovation} innovation signals deserve explicit decisions rather than passive monitoring.`,
+    summary: `The current surface is strongest around ${topTopic}. Multiple independent sources are contributing evidence; ${security} security-related signals and ${innovation} innovation signals deserve explicit decisions rather than passive monitoring.`,
     recommendations: weekly?.recommendations ?? [],
     decisionChecks: [
       "What would have to be true for this signal to matter to our customers?",

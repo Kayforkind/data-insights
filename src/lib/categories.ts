@@ -20,6 +20,13 @@ export const NEWS_CATEGORIES: { id: NewsCategory; label: string; color: string }
   { id: "Cybersecurity", label: "Cybersecurity", color: "#dc2626" },
   { id: "Web3 & Crypto", label: "Web3 & Crypto", color: "#eab308" },
   { id: "Business & Finance", label: "Business", color: "#a16207" },
+  { id: "Stocks & Markets", label: "Stocks & Markets", color: "#0f766e" },
+  { id: "Commodities & Trade", label: "Commodities", color: "#92400e" },
+  { id: "Data & Analytics", label: "Data & Analytics", color: "#0284c7" },
+  { id: "Jobs & Careers", label: "Jobs & Careers", color: "#059669" },
+  { id: "Business Opportunities", label: "Opportunities", color: "#d97706" },
+  { id: "Demographics & Migration", label: "Demographics", color: "#9a3412" },
+  { id: "Motivation & Mindset", label: "Motivation", color: "#be185d" },
   { id: "Startups & Products", label: "Startups", color: "#16a34a" },
   { id: "Consumer Tech", label: "Consumer Tech", color: "#f43f5e" },
   { id: "Politics", label: "Politics", color: "#9f1239" },
@@ -113,6 +120,66 @@ const LEX: { category: NewsCategory; keywords: string[] }[] = [
       "crypto", "blockchain", "defi", "bitcoin", "ethereum", " web3",
       "nft", "stablecoin", "tokeniz", "wallet", "on-chain", "solana",
       "eurr", "eurc", "regulated issuer",
+    ],
+  },
+  {
+    category: "Commodities & Trade",
+    keywords: [
+      "crude oil", "brent ", "wti ", "gold price", "silver ", "copper ",
+      "lithium", "natural gas", "lng ", "uranium", "wheat", "commodit",
+      "opec", "bullion", "rare earth", "freight rate", "petroleum",
+    ],
+  },
+  {
+    category: "Stocks & Markets",
+    keywords: [
+      "s&p 500", "nasdaq", "dow jones", "wall street", "equities",
+      "stock market", "earnings beat", "earnings miss", "dividend",
+      "treasury yield", "bond yield", "rate cut", "rate hike",
+      "etf inflow", "etf outflow", "short interest", "share buyback",
+    ],
+  },
+  {
+    category: "Demographics & Migration",
+    keywords: [
+      "immigra", "migration", "migrant", "visa ", "visas", "h-1b",
+      "green card", "asylum", "citizenship", "ircc", "refugee",
+      "population", "fertility", "birth rate", "aging population",
+      "demographic", "census", "urbanization", "human dynamics",
+    ],
+  },
+  {
+    category: "Jobs & Careers",
+    keywords: [
+      " is hiring", "hiring ", "job opening", "job market", "labor market",
+      "payroll", "unemployment", "employment situation", "jolts",
+      "remote role", "workforce", "talent shortage", "wage growth",
+      "recruiting", "careers ", "job opportunit",
+    ],
+  },
+  {
+    category: "Business Opportunities",
+    keywords: [
+      "small business", "sba ", "grant opportunity", "federal contract",
+      "procurement", "rfp ", "franchise", "commercializ",
+      "market opportunity", "business opportunity", "underserved market",
+      "set-aside", "govcon",
+    ],
+  },
+  {
+    category: "Data & Analytics",
+    keywords: [
+      "our world in data", "pew research", "fred blog", "economic indicator",
+      "statistical", "survey finds", "poll finds", "empirical", "data analytics",
+      "gao report", "audit report", "year-over-year", "telemetry",
+    ],
+  },
+  {
+    category: "Motivation & Mindset",
+    keywords: [
+      "motivation", "resilience", "mindset", "mental model", "burnout",
+      "self-discipline", "high-agency", "decision-making", "psychology of",
+      "fulfillment", "founder mental", "leadership lesson",
     ],
   },
   {
@@ -263,6 +330,8 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "nature-news":
     case "quanta":
     case "phys-org":
+    case "nist-news":
+    case "nsf-news":
       return "Research";
     case "arxiv-robotics":
       return "Robotics & Makers";
@@ -275,6 +344,9 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "npr-politics":
     case "thehill":
     case "politico":
+    case "federal-register":
+    case "uk-gov":
+    case "eu-parliament":
       return "Politics";
     case "bbc-world":
     case "dw-world":
@@ -282,18 +354,53 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "aljazeera":
     case "scmp":
     case "cna-asia":
+    case "un-news":
       return "International";
     case "techcrunch":
     case "nikkei-asia":
       return "Business & Finance";
+    case "cnbc-finance":
+    case "marketwatch":
+    case "seeking-alpha":
+    case "sec-press":
+    case "fed-press":
+    case "ecb-press":
+      return "Stocks & Markets";
+    case "investing-comm":
+    case "oilprice":
+    case "eia-energy":
+      return "Commodities & Trade";
+    case "pew-research":
+    case "ourworldindata":
+    case "census-gov":
+    case "fred-blog":
+    case "gao-reports":
+      return "Data & Analytics";
+    case "bls-latest":
+    case "hn-jobs":
+      return "Jobs & Careers";
+    case "sba-fedreg":
+    case "entrepreneur":
+    case "worldbank-news":
+      return "Business Opportunities";
+    case "canada-ircc":
+    case "prb-pop":
+      return "Demographics & Migration";
+    case "psyche-aeon":
+      return "Motivation & Mindset";
     case "canary-media":
     case "carbon-brief":
+    case "energy-gov":
       return "Climate & Energy";
     case "stat-news":
     case "gen-biotech":
     case "endpoints":
+    case "fda-press":
       return "Biotech & Health";
     case "defiant":
+    case "coindesk":
+    case "cointelegraph":
+    case "decrypt":
       return "Web3 & Crypto";
     case "spacenews":
       return "Space";

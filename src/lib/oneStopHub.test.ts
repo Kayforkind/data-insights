@@ -1,0 +1,242 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildIdeaSlug, extractCanonicalIdeaId, ideaPath } from "./ideaSlug";
+import { readIdeaById, upsertIdeas } from "./ideaStore";
+import { memoryKvDocStore, setDocStore } from "./storage";
+import { buildCreatorBriefs } from "./creatorStudio";
+import { extractMoneyFlowSignals } from "./moneyFlows";
+import {
+  buildDomainAccelerationHeatmap,
+  buildStorylineTrends,
+  buildStoryScatterPoints,
+  extractQuantitativeFacts,
+} from "./storyTrendAnalytics";
+import { synthesizeReport } from "./synthesize";
+import type { GeneratedIdea, ReportEvent } from "./types";
+import type { TrendBoard } from "./trendPulseStore";
+
+function sampleStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
+  return {
+    id: "st-hub-1",
+    source: "cnbc-finance",
+    title: "Spot Bitcoin ETF records $1.4B weekly institutional inflow as Treasury yields ease",
+    url: "https://cnbc.com/story/btc-etf",
+    publishedAt: Date.now() - 2 * 3_600_000,
+    score: 210,
+    who: "Institutional funds",
+    what: "ETF inflows hit $1.4B",
+    when: "Dec 4, 2026",
+    where: "Global",
+    why: "Rate expectations shifted",
+    how: "Spot ETF creations",
+    summary: "Institutional inflows accelerated across spot Bitcoin ETFs.",
+    excerpt: "Net spot inflows reached $1.4B while 10-year Treasury yields dropped 12 bps.",
+    contentBasis: "rss-excerpt",
+    impacts: ["Technology", "Innovation"],
+    signals: ["etf inflow", "treasury yield"],
+    ideasWorthExploring: [],
+    whatToWatch: [],
+    topics: ["Web3 & Crypto", "Money Flows & Capital"],
+    categories: ["Web3 & Crypto", "Stocks & Markets"],
+    alsoOn: ["coindesk", "marketwatch"],
+    enrichment: {
+      summary: "Institutional investors allocated $1.4B into spot Bitcoin ETFs as Treasury yields softened.",
+      keyPoints: [
+        "$1.4B net weekly inflow across US spot crypto ETFs",
+        "10-year Treasury yield declined 12 bps after softer CPI data",
+        "Corporate treasury desks expanded liquidity hedging",
+      ],
+      significance: "Confirms renewed institutional risk appetite across digital assets and macro liquidity.",
+      entities: ["Bitcoin ETF", "US Treasury"],
+      sentiment: "positive",
+      impactScore: 88,
+      confidence: "high",
+      whatToWatch: ["Next FOMC dot plot"],
+      model: "groq/llama",
+      generatedAt: Date.now(),
+    },
+    ...overrides,
+  };
+}
+
+function sampleIdea(overrides: Partial<GeneratedIdea> = {}): GeneratedIdea {
+  return {
+    id: "idea-flow-1",
+    storyId: "st-hub-1",
+    storyTitle: "Spot Bitcoin ETF records $1.4B weekly institutional inflow as Treasury yields ease",
+    title: "Institutional ETF & Treasury Flow Radar",
+    problem: "RIAs and CFOs lack a unified daily view of spot crypto ETF creations versus Treasury yield shifts.",
+    inspiration: "$1.4B weekly spot ETF inflow coincided with a 12 bps Treasury yield move.",
+    description: "Automated liquidity alert and client-ready brief mapping ETF inflows against bond yields.",
+    audience: "Independent RIAs and corporate treasury analysts",
+    approach: "2-week MVP aggregating daily ETF creation tables and US Treasury Fiscal Data.",
+    whyNow: "Institutional crypto allocations and rate volatility are moving in lockstep.",
+    categories: ["Stocks & Markets", "Web3 & Crypto"],
+    topics: ["Money Flows & Capital", "Web3 & Crypto"],
+    novelty: 84,
+    feasibility: 90,
+    marketSignal: 88,
+    model: "groq/llama",
+    generatedAt: Date.now() - 1800_000,
+    ...overrides,
+  };
+}
+
+test("ideaSlug builds canonical SEO paths and readIdeaById resolves both hot and cold-vaulted ideas", async () => {
+  const idea = sampleIdea();
+  const slug = buildIdeaSlug(idea);
+  assert.match(slug, /^institutional-etf-treasury-flow-radar.*opportunity--idea-flow-1$/);
+  assert.equal(ideaPath(idea), `/ideas/${slug}`);
+  assert.equal(extractCanonicalIdeaId(slug), "idea-flow-1");
+  assert.equal(extractCanonicalIdeaId("idea-flow-1"), "idea-flow-1");
+
+  setDocStore(memoryKvDocStore());
+  const olderIdea = sampleIdea({
+    id: "idea-vaulted-99",
+    storyId: "st-old",
+    title: "SBA Set-Aside Bid Radar",
+    generatedAt: Date.now() - 20 * 86_400_000,
+  });
+  // Force olderIdea into a cold vault shard via hotLimit: 1.
+  await upsertIdeas([olderIdea, idea], { hotLimit: 1, maxPerShard: 10 });
+
+  const hotFound = await readIdeaById(slug);
+  assert.equal(hotFound?.id, "idea-flow-1");
+  const vaultFound = await readIdeaById("sba-set-aside-bid-radar-opportunity--idea-vaulted-99");
+  assert.equal(vaultFound?.id, "idea-vaulted-99");
+});
+
+test("buildCreatorBriefs scores trend, hook, value-add, and shelf-life with hooks and beat sheets", () => {
+  const now = Date.now();
+  const stories = [
+    sampleStory({ id: "st-hub-1", publishedAt: now - 3600_000 }),
+    sampleStory({
+      id: "st-hub-2",
+      source: "bls-latest",
+      title: "US economy adds 245,000 jobs as AI infrastructure hiring surges 34%",
+      categories: ["Jobs & Careers", "Data & Analytics"],
+      topics: ["Jobs & Labor", "Data & Analytics"],
+      alsoOn: ["cnbc-finance"],
+      publishedAt: now - 5 * 3600_000,
+    }),
+  ];
+  const board: TrendBoard = {
+    generatedAt: now,
+    nextRunAt: now + 3_600_000,
+    durationMs: 120,
+    model: "groq/llama",
+    sources: ["google", "gnews"],
+    degraded: false,
+    boardNumber: 9,
+    geo: "global",
+    items: [
+      {
+        key: "bitcoin-etf",
+        rank: 1,
+        title: "Bitcoin ETF Inflows",
+        category: "Web3 & Crypto",
+        summary: "Institutional ETF inflows hit $1.4B.",
+        momentum: "breaking",
+        mentions: { google: 50_000 },
+        storyIds: ["st-hub-1"],
+      },
+    ],
+  };
+
+  const briefs = buildCreatorBriefs({
+    stories,
+    board,
+    ideas: [sampleIdea()],
+    views: { "st-hub-1": { total: 420, human: 300, nonHuman: 120, updatedAt: now } },
+    now,
+  });
+
+  assert.equal(briefs.length, 2);
+  const top = briefs[0]!;
+  assert.ok(top.creatorScore >= 70 && top.creatorScore <= 100);
+  assert.ok(top.trendScore >= 70);
+  assert.equal(top.hooks.length, 3);
+  assert.equal(top.outlineBeats.length, 4);
+  assert.equal(top.matchedTrendTitle, "Bitcoin ETF Inflows");
+  assert.match(top.linkedIdeaHref ?? "", /^\/ideas\/.*--idea-flow-1$/);
+});
+
+test("storyTrendAnalytics builds concrete storylines, scatter points, heatmap, and clean hard-data facts", () => {
+  const now = Date.now();
+  const stories = [
+    sampleStory({ id: "s1", publishedAt: now - 2 * 3600_000 }),
+    sampleStory({
+      id: "s2",
+      source: "oilprice",
+      title: "Brent crude oil jumps 6.4% as OPEC extends output cuts",
+      categories: ["Commodities & Trade"],
+      topics: ["Commodities & Macro"],
+      alsoOn: ["investing-comm"],
+      publishedAt: now - 4 * 3600_000,
+      enrichment: {
+        summary: "Oil markets repriced higher after OPEC+ extended curbs.",
+        keyPoints: ["Brent crude rallied 6.4% in Asian trading"],
+        significance: "Higher energy costs ripple into freight and inflation.",
+        entities: ["OPEC", "Brent"],
+        sentiment: "negative",
+        impactScore: 84,
+        confidence: "high",
+        whatToWatch: ["EIA inventories"],
+        model: "groq/llama",
+        generatedAt: now,
+      },
+    }),
+    sampleStory({
+      id: "s3",
+      source: "federal-register",
+      title: "Treasury and Commerce announce $3.2B semiconductor manufacturing grant under 2026 rule",
+      excerpt: "Federal Register rulemaking opens $3.2B domestic manufacturing grant applications.",
+      categories: ["Politics", "Business Opportunities"],
+      topics: ["Money Flows & Capital"],
+      enrichment: undefined,
+      publishedAt: now - 8 * 3600_000,
+    }),
+  ];
+
+  const storylines = buildStorylineTrends(stories, null, [sampleIdea({ storyId: "s1" })], now, 5);
+  assert.ok(storylines.length >= 2);
+  assert.ok(storylines.every((l) => l.relevantStories.length >= 1));
+  assert.ok(storylines.every((l) => l.dailyCounts.length === 7));
+
+  const scatter = buildStoryScatterPoints(stories, [sampleIdea({ storyId: "s1" })], now, 10);
+  assert.equal(scatter.length, 3);
+  assert.ok(scatter.every((p) => p.impact >= 40 && p.impact <= 100 && p.velocity >= 10));
+
+  const facts = extractQuantitativeFacts(stories, 10);
+  assert.ok(facts.some((f) => f.figure === "$1.4B"));
+  assert.ok(facts.some((f) => f.figure === "6.4%"));
+  assert.ok(facts.every((f) => f.figure !== "2026"));
+
+  const heatmap = buildDomainAccelerationHeatmap(stories, now);
+  assert.ok(heatmap.length >= 2);
+  assert.ok(heatmap.every((h) => h.count24h >= 1 && h.acceleration > 0));
+
+  const flows = extractMoneyFlowSignals(stories, now, 10);
+  assert.ok(flows.totalInflows >= 1);
+  assert.ok(flows.sectors.some((s) => s.sector === "Crypto & On-Chain" && s.totalCount >= 1));
+  assert.ok(flows.sectors.some((s) => s.sector === "Gold, Oil & Commodities" && s.totalCount >= 1));
+  assert.ok(flows.sectors.some((s) => s.sector === "Gov Grants & Tariffs" && s.totalCount >= 1));
+});
+
+test("synthesizeReport executiveSummary uses multi-source phrasing without raw source counts", async () => {
+  const report = await synthesizeReport(
+    [
+      {
+        source: "federal-register",
+        title: "Federal Register publishes AI procurement rule",
+        url: "https://federalregister.gov/doc/1",
+        publishedAt: Date.now(),
+        contentBasis: "api-metadata",
+      },
+    ],
+    ["federal-register", "cnbc-finance"],
+    [],
+  );
+  assert.match(report.executiveSummary, /multiple live/i);
+  assert.doesNotMatch(report.executiveSummary, /\d+\s+live source/i);
+});

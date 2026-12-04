@@ -21,9 +21,10 @@ export default function AboutPage() {
       >
         <TrustSection title="Who it is for">
           <p>
-            Founders, technical leads, and operators who make decisions early in the day and cannot
-            read forty feeds to do it. The brief assumes you can read a spec sheet and do not need
-            consumer gadget coverage explained to you.
+            Founders, creators, investors, and operators who make decisions early in the day and
+            cannot manually monitor multiple global, financial, government, and research feeds to do
+            it. Every brief assumes you want hard evidence, clear money-flow and policy signals, and
+            zero filler.
           </p>
         </TrustSection>
 

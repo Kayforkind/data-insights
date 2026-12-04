@@ -54,7 +54,7 @@ export default async function SourceDetailPage({ params, searchParams }: Props) 
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
           <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.2em] text-white/65">
             <Link href="/sources" className="transition hover:text-gold-soft">
-              ← All {Object.keys(SOURCES).length} Sources
+              ← All Sources
             </Link>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-2">

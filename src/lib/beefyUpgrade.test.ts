@@ -50,8 +50,8 @@ function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   };
 }
 
-test("50 configured sources include Digg, politics, international desks, and deep science/innovation feeds with accurate desk mapping", () => {
-  assert.equal(Object.keys(SOURCES).length, 50);
+test("83 configured sources include gov, markets, crypto, commodities, demographics, jobs, data, and innovation feeds with accurate desk mapping", () => {
+  assert.equal(Object.keys(SOURCES).length, 83);
   for (const id of [
     "npr-politics",
     "thehill",
@@ -70,6 +70,29 @@ test("50 configured sources include Digg, politics, international desks, and dee
     "quanta",
     "phys-org",
     "fast-company",
+    "federal-register",
+    "sec-press",
+    "fed-press",
+    "uk-gov",
+    "ecb-press",
+    "eu-parliament",
+    "worldbank-news",
+    "cnbc-finance",
+    "coindesk",
+    "investing-comm",
+    "oilprice",
+    "eia-energy",
+    "pew-research",
+    "ourworldindata",
+    "census-gov",
+    "bls-latest",
+    "fred-blog",
+    "canada-ircc",
+    "prb-pop",
+    "hn-jobs",
+    "sba-fedreg",
+    "entrepreneur",
+    "psyche-aeon",
   ] as const) {
     assert.ok(SOURCES[id], `Missing source ${id}`);
   }
@@ -79,6 +102,13 @@ test("50 configured sources include Digg, politics, international desks, and dee
   assert.equal(classifyCategories("Room-temperature photonic quantum prototype demonstrated", "", "nature-news")[0], "Research");
   assert.equal(classifyCategories("Regional port corridor expands freight rail capacity", "", "nikkei-asia")[0], "Business & Finance");
   assert.equal(classifyCategories("Regional port corridor expands freight rail capacity", "", "dw-world")[0], "International");
+  assert.equal(classifyCategories("Brent crude oil rallies on supply tightening", "", "oilprice")[0], "Commodities & Trade");
+  assert.equal(classifyCategories("S&P 500 rallies after rate cut expectation", "", "cnbc-finance")[0], "Stocks & Markets");
+  assert.equal(classifyCategories("Canada opens new skilled immigration visa pathway", "", "canada-ircc")[0], "Demographics & Migration");
+  assert.equal(classifyCategories("Startup is hiring senior product engineers", "", "hn-jobs")[0], "Jobs & Careers");
+  assert.equal(classifyCategories("Small business grant opportunity opens under SBA", "", "sba-fedreg")[0], "Business Opportunities");
+  assert.equal(classifyCategories("Empirical survey finds productivity shift across cohorts", "", "pew-research")[0], "Data & Analytics");
+  assert.equal(classifyCategories("High-agency mental model for founder resilience", "", "psyche-aeon")[0], "Motivation & Mindset");
   assert.equal(
     hasDecisiveFounderSignal("Supreme Court weighs executive order on federal tariffs"),
     true,

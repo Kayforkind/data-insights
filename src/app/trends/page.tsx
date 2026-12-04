@@ -12,14 +12,23 @@ import { StoryBoard } from "@/components/trends/StoryBoard";
 import { TrendTape } from "@/components/trends/TrendTape";
 import { TrendingNow } from "@/components/trends/TrendingNow";
 import { GeoSwitcher } from "@/components/trends/GeoSwitcher";
+import { StoryDrivenAnalytics } from "@/components/trends/StoryDrivenAnalytics";
 import { RankTimeline, TopicVolumeTimeline } from "@/components/viz/RankTimeline";
 import { geoById } from "@/lib/trendGeos";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { readIdeas } from "@/lib/ideaStore";
 import { ensureStories } from "@/lib/report-server";
 import { computeTrends } from "@/lib/trends";
 import { readThemes } from "@/lib/themeStore";
 import { readTrendBoard, readTrendHistory } from "@/lib/trendPulseStore";
 import { dailySeries, rankTimeline } from "@/lib/signalViz";
+import {
+  buildStorylineTrends,
+  buildStoryScatterPoints,
+  extractQuantitativeFacts,
+  summarizeCorpusAnalytics,
+} from "@/lib/storyTrendAnalytics";
+import { storyPath } from "@/lib/storySlug";
 import { topicColor } from "@/components/report/TopicBadge";
 import { categoryColor } from "@/lib/categories";
 import { JsonLd } from "@/components/JsonLd";
@@ -67,6 +76,7 @@ export const metadata: Metadata = {
  */
 
 const SECTIONS = [
+  { id: "storylines", kicker: "Story analytics", title: "Story-driven trends & data" },
   { id: "board", kicker: "The board", title: "The day, story by story" },
   { id: "wire", kicker: "The wire", title: "Trending now" },
   { id: "channels", kicker: "The channels", title: "Where the signal comes from" },
@@ -93,12 +103,13 @@ export default async function TrendsPage({ searchParams }: Props) {
   const activeGeo = geo?.id ?? "global";
 
   await ensureStories();
-  const [stories, themes, board, history, adSense] = await Promise.all([
+  const [stories, themes, board, history, adSense, ideas] = await Promise.all([
     readArchiveStories(),
     readThemes(),
     readTrendBoard(activeGeo),
     readTrendHistory(activeGeo, 12),
     readAdSenseConfig(),
+    readIdeas(),
   ]);
   const { topics, categories } = computeTrends(stories);
   const hot = topics[0];
@@ -128,6 +139,10 @@ export default async function TrendsPage({ searchParams }: Props) {
   const now = deskClock();
   const storyTitleById = new Map(stories.map((s) => [s.id, s.title]));
   const storyById = new Map(stories.map((s) => [s.id, s]));
+  const storylines = buildStorylineTrends(stories, board, ideas, now, 8);
+  const scatterPoints = buildStoryScatterPoints(stories, ideas, now, 22);
+  const quantitativeFacts = extractQuantitativeFacts(stories, 6);
+  const corpusSummary = summarizeCorpusAnalytics(stories, ideas, now);
 
   // Top 3 actionable founder takeaways directly synthesized from the live board + linked stories
   const executivePlaybook = (board?.items ?? []).slice(0, 3).map((item) => {
@@ -161,7 +176,7 @@ export default async function TrendsPage({ searchParams }: Props) {
         brief?.builderMove ??
         brief?.opportunitySummary ??
         item.summary,
-      linkedStoryId: linked?.id ?? null,
+      linkedStoryPath: linked ? storyPath(linked) : null,
     };
   });
   const topicVolumeSeries = colouredTopics.slice(0, 5).map((entry) => ({
@@ -393,9 +408,9 @@ export default async function TrendsPage({ searchParams }: Props) {
                         >
                           Deep read →
                         </Link>
-                        {item.linkedStoryId ? (
+                        {item.linkedStoryPath ? (
                           <Link
-                            href={`/story/${item.linkedStoryId}`}
+                            href={item.linkedStoryPath}
                             prefetch={false}
                             className="text-muted underline decoration-rule underline-offset-4 hover:text-ink"
                           >
@@ -409,15 +424,34 @@ export default async function TrendsPage({ searchParams }: Props) {
               </section>
             ) : null}
 
+            {/* 0 — Story-Driven Trends & Data Analytics: real storylines, relevant stories, scatter matrix & hard figures */}
+            <section id="storylines" className="scroll-mt-24">
+              <SectionHead
+                index="01"
+                kicker={SECTIONS[0].kicker}
+                title={SECTIONS[0].title}
+                note="Concrete storylines and empirical numbers drawn straight from our assessed stories — not generic category bars."
+              />
+              <div className="mt-5">
+                <StoryDrivenAnalytics
+                  storylines={storylines}
+                  scatterPoints={scatterPoints}
+                  facts={quantitativeFacts}
+                  summary={corpusSummary}
+                  compact
+                />
+              </div>
+            </section>
+
             {/* 1 — the board: the day's real stories, each with its own facts.
                 Ranked by one documented weight (momentum, reinforced by
                 channel corroboration, plus a live-board bonus) and capped at
                 two stories per topic, so one running story cannot fill it. */}
             <section id="board" className="scroll-mt-24">
               <SectionHead
-                index="01"
-                kicker={SECTIONS[0].kicker}
-                title={SECTIONS[0].title}
+                index="02"
+                kicker={SECTIONS[1].kicker}
+                title={SECTIONS[1].title}
                 note="One real story per card, with its picture and its own facts: what happened, the concrete points, why it matters — then the measured reasons it is here. At most two stories from any one topic."
               />
               <div className="mt-5">
@@ -444,8 +478,8 @@ export default async function TrendsPage({ searchParams }: Props) {
             <section id="channels" className="scroll-mt-24">
               <SectionHead
                 index="03"
-                kicker={SECTIONS[2].kicker}
-                title={SECTIONS[2].title}
+                kicker={SECTIONS[3].kicker}
+                title={SECTIONS[3].title}
                 note="Five fixed channels, one story each, so nothing is counted twice — and the busiest desk takes the widest tile."
               />
               <div className="mt-5">
@@ -458,8 +492,8 @@ export default async function TrendsPage({ searchParams }: Props) {
             <section id="momentum" className="scroll-mt-24">
               <SectionHead
                 index="04"
-                kicker={SECTIONS[3].kicker}
-                title={SECTIONS[3].title}
+                kicker={SECTIONS[4].kicker}
+                title={SECTIONS[4].title}
                 note="Each row is one topic or desk: today against its usual day, on one shared ruler."
               />
 
@@ -502,8 +536,8 @@ export default async function TrendsPage({ searchParams }: Props) {
             <section id="themes" className="scroll-mt-24">
               <SectionHead
                 index="05"
-                kicker={SECTIONS[4].kicker}
-                title={SECTIONS[4].title}
+                kicker={SECTIONS[5].kicker}
+                title={SECTIONS[5].title}
                 note="When several live stories point at the same shift, the desk writes the thesis."
               />
               {shownThemes.length > 0 ? (
@@ -584,8 +618,8 @@ export default async function TrendsPage({ searchParams }: Props) {
               <section id="history" className="scroll-mt-24">
                 <SectionHead
                   index="06"
-                  kicker={SECTIONS[5].kicker}
-                  title={SECTIONS[5].title}
+                  kicker={SECTIONS[6].kicker}
+                  title={SECTIONS[6].title}
                   note={
                     hasDenseRankTimeline
                       ? "One line per current entry, drawn from the stored board snapshots."
@@ -634,7 +668,7 @@ function ThemeLinks({
         return (
           <Link
             key={id}
-            href={`/story/${id}`}
+            href={storyPath({ id, title: raw })}
             prefetch={false}
             title={raw ?? id}
             className="text-[12px] text-indigo underline decoration-gold/40 underline-offset-4 transition hover:text-gold"

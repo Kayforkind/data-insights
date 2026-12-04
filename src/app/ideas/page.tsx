@@ -25,7 +25,7 @@ const STEPS = [
   {
     n: "01",
     title: "Signal in",
-    body: "The autonomous loop pulls 50 live global, international, IEEE, science, Digg & policy feeds into a permanent zero-roll-off vault.",
+    body: "The autonomous loop pulls signals across multiple live government, financial, crypto, commodity, demographic, job, and science sources into a permanent zero-roll-off vault.",
   },
   {
     n: "02",
@@ -158,7 +158,7 @@ export default async function IdeasPage() {
             href="/categories"
             className="text-xs font-semibold text-gold-ink transition hover:text-ink"
           >
-            Browse all {validCategories.size} story categories →
+            Browse all story categories →
           </Link>
         </div>
         <IdeaExplorer

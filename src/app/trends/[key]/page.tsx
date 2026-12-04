@@ -7,6 +7,11 @@ import { WorldReactions } from "@/components/perspectives/WorldReactions";
 import { readTrendBoard, readTrendHistory, trendPerspectiveId, trendPerspectiveIdParts, type TrendBoard, type TrendItem } from "@/lib/trendPulseStore";
 import { readTrendPerspective } from "@/lib/trendPerspectives";
 import { readArchiveStories } from "@/lib/storyArchive";
+import { readIdeas } from "@/lib/ideaStore";
+import { ideaConvictionScore } from "@/lib/ideaQuality";
+import { ideaPath } from "@/lib/ideaSlug";
+import { storyPath } from "@/lib/storySlug";
+import { extractQuantitativeFacts } from "@/lib/storyTrendAnalytics";
 import { distillStoryBrief } from "@/lib/storyBrief";
 import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
 import { geoById } from "@/lib/trendGeos";
@@ -105,7 +110,7 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
   const parts = trendPerspectiveIdParts(recordId);
 
   // Our own coverage: the board's cross-links, else a token search over the archive.
-  const stories = await readArchiveStories();
+  const [stories, allIdeas] = await Promise.all([readArchiveStories(), readIdeas()]);
   const linkedStories = (item?.storyIds ?? [])
     .map((id) => stories.find((s) => s.id === id))
     .filter((s): s is NonNullable<typeof s> => !!s);
@@ -116,8 +121,22 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
           const tokens = key.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 3);
           return tokens.some((t) => hay.includes(t));
         })
-        .slice(0, 4)
+        .slice(0, 6)
     : [];
+  const matchedCoverage = [...linkedStories, ...fallbackStories].slice(0, 6);
+  const matchedIds = new Set(matchedCoverage.map((s) => s.id));
+  const matchedIdeas = allIdeas
+    .filter((i) => matchedIds.has(i.storyId))
+    .sort((a, b) => ideaConvictionScore(b) - ideaConvictionScore(a))
+    .slice(0, 4);
+  const trendFacts = extractQuantitativeFacts(matchedCoverage, 4);
+  const nowClock = trendPageClock();
+  const sevenDayCounts = [0, 0, 0, 0, 0, 0, 0];
+  for (const s of matchedCoverage) {
+    const ageDays = Math.floor(Math.max(0, nowClock - s.publishedAt) / 86_400_000);
+    if (ageDays < 7) sevenDayCounts[6 - ageDays] += 1;
+  }
+  const maxDayCount = Math.max(1, ...sevenDayCounts);
 
   // Story-graph edges: reuse the reviewed-edge renderer against the top linked story,
   // filtered strictly to edges whose target shares a meaningful token with this trend.
@@ -323,20 +342,100 @@ export default async function TrendDetailPage({ params, searchParams }: Props) {
         {/* The perspectives room — same component as story pages */}
         <WorldReactions record={record} edges={edges} edgeStories={edgeStories} />
 
-        {/* Our coverage */}
-        {linkedStories.length > 0 || fallbackStories.length > 0 ? (
-          <section className="mt-8">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Our coverage</h2>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-              {[...linkedStories, ...fallbackStories].slice(0, 4).map((s) => (
-                <li key={s.id} className="paper-card p-4">
-                  <Link href={`/story/${s.id}`} className="text-[14px] font-medium leading-6 text-ink hover:text-indigo">
-                    {s.title}
-                  </Link>
-                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-muted">{s.summary}</p>
-                </li>
-              ))}
-            </ul>
+        {/* Our coverage + 7-day story velocity & sparked opportunities */}
+        {matchedCoverage.length > 0 ? (
+          <section className="mt-8 space-y-5">
+            <div className="paper-card p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                  7-Day Story Velocity &amp; Extracted Figures
+                </h2>
+                <span className="text-[11px] text-muted tnum">
+                  {matchedCoverage.length} relevant archived {matchedCoverage.length === 1 ? "story" : "stories"}
+                </span>
+              </div>
+              <div className="mt-4 flex items-end gap-2">
+                {sevenDayCounts.map((count, idx) => (
+                  <div key={idx} className="flex flex-1 flex-col items-center gap-1">
+                    <span className="text-[10px] font-semibold text-ink tnum">{count}</span>
+                    <div className="flex h-16 w-full items-end rounded-sm bg-surface-3 p-0.5">
+                      <div
+                        className="w-full rounded-sm bg-gold"
+                        style={{
+                          height: count === 0 ? "8%" : `${Math.max(20, Math.round((count / maxDayCount) * 100))}%`,
+                          opacity: count === 0 ? 0.25 : 0.9,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[9.5px] text-muted">{idx === 6 ? "Today" : `D-${6 - idx}`}</span>
+                  </div>
+                ))}
+              </div>
+              {trendFacts.length > 0 ? (
+                <div className="mt-4 grid gap-2 border-t border-rule pt-4 sm:grid-cols-2">
+                  {trendFacts.map((fact) => (
+                    <Link
+                      key={fact.id}
+                      href={fact.storyHref}
+                      className="rounded-sm border border-rule bg-surface-2/50 p-3 transition hover:border-gold"
+                    >
+                      <div className="font-serif-display text-lg font-bold text-gold-ink tnum">
+                        {fact.figure}
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[12px] text-ink-soft">
+                        {fact.contextClause}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <div>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                Relevant Stories Driving This Trend
+              </h2>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {matchedCoverage.map((s) => (
+                  <li key={s.id} className="paper-card p-4">
+                    <Link
+                      href={storyPath(s)}
+                      className="text-[14px] font-medium leading-6 text-ink hover:text-indigo"
+                    >
+                      {s.title}
+                    </Link>
+                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-muted">
+                      {s.enrichment?.summary ?? s.summary}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {matchedIdeas.length > 0 ? (
+              <div>
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-300">
+                  Sparked Startup &amp; Business Opportunities
+                </h2>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {matchedIdeas.map((idea) => (
+                    <Link
+                      key={idea.id}
+                      href={ideaPath(idea)}
+                      className="paper-card paper-card-hover block p-4"
+                    >
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300 tnum">
+                        Conviction {ideaConvictionScore(idea)}/100
+                      </div>
+                      <div className="mt-1 font-serif-display text-base font-semibold text-ink">
+                        {idea.title}
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[12px] text-muted">{idea.problem}</p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : null}
 

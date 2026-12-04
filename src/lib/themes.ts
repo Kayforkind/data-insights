@@ -113,6 +113,48 @@ export const CATEGORY_THEMES: Record<NewsCategory, CategoryTheme> = {
     pattern: "bars",
     gradient: ["#291a05", "#a16207"],
   },
+  "Stocks & Markets": {
+    icon: "💹",
+    tagline: "Equities, yields, central banks & institutional money flows",
+    pattern: "bars",
+    gradient: ["#042624", "#0f766e"],
+  },
+  "Commodities & Trade": {
+    icon: "🛢️",
+    tagline: "Gold, oil, critical minerals & physical trade corridors",
+    pattern: "stripes",
+    gradient: ["#2b1605", "#b45309"],
+  },
+  "Data & Analytics": {
+    icon: "📊",
+    tagline: "Empirical numbers, benchmarks & macro telemetry",
+    pattern: "bars",
+    gradient: ["#062038", "#0284c7"],
+  },
+  "Jobs & Careers": {
+    icon: "💼",
+    tagline: "Hiring surges, remote roles, wages & labor shifts",
+    pattern: "grid",
+    gradient: ["#05291c", "#059669"],
+  },
+  "Business Opportunities": {
+    icon: "🔑",
+    tagline: "Market wedges, SBA grants, procurement & new ventures",
+    pattern: "pulse",
+    gradient: ["#2d1a04", "#d97706"],
+  },
+  "Demographics & Migration": {
+    icon: "🌐",
+    tagline: "Human population dynamics, immigration & talent flows",
+    pattern: "globe",
+    gradient: ["#2c0f06", "#9a3412"],
+  },
+  "Motivation & Mindset": {
+    icon: "🧭",
+    tagline: "High-agency execution, decision models & human dynamics",
+    pattern: "waves",
+    gradient: ["#33071d", "#be185d"],
+  },
   "Consumer Tech": {
     icon: "📱",
     tagline: "What people buy, wear, and scroll",

@@ -12,12 +12,10 @@ import {
 } from "@/components/story/StoryActions";
 
 /**
- * Clean, structured top navigation bar:
- *  - 7 clear primary destinations (Home, Categories, Trends, Ideas, Briefings, Launch, Search)
- *  - Contextual `More ▾` dropdown for secondary rooms (Weekly, Archive, 38 Sources,
- *    Hall of Fame, Telemetry, Methodology, About) so the header never feels cluttered
- *  - Active highlights understand hierarchy (viewing `/story/*` or `/category/*`
- *    keeps `Categories` lit; viewing `/weekly` keeps `Briefings` lit)
+ * Clean, structured one-stop navigation bar:
+ *  - Primary destinations (Home, Categories, Trends, Analytics, Ideas, Creators, Briefings, Launch)
+ *  - Contextual `More ▾` dropdown for Search, Weekly, Archive, Sources,
+ *    Hall of Fame, Telemetry, Methodology, About so the header stays balanced
  */
 export function SiteNav({ showInspiration = false }: { showInspiration?: boolean }) {
   return (
@@ -36,16 +34,18 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
         </Link>
 
         {/* Desktop */}
-        <div className="hidden items-center gap-1 text-sm lg:flex">
+        <div className="hidden items-center gap-0.5 text-[13px] lg:flex">
           <NavLink href="/" label="Home" room="Front Page" />
           <NavLink
             href="/categories"
             label="Categories"
-            room="All 18 Categories & Stories"
+            room="All Categories & Stories"
             activePrefixes={["/categories", "/category/", "/story/"]}
           />
-          <NavLink href="/trends" label="Trends" room="Live World Trends" />
-          <NavLink href="/ideas" label="Ideas" room="Startup Idea Engine" />
+          <NavLink href="/trends" label="Trends" room="Live Story-Driven Trends" />
+          <NavLink href="/analytics" label="Analytics" room="Data Analytics & Money Flows" />
+          <NavLink href="/ideas" label="Ideas" room="Business & Startup Ideas" />
+          <NavLink href="/creators" label="Creators" room="Content Creator Studio" />
           <NavLink
             href="/report"
             label="Briefings"
@@ -53,7 +53,6 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
             activePrefixes={["/report", "/weekly"]}
           />
           <NavLink href="/launch" label="Launch" room="Launch Your Product" />
-          <NavLink href="/search" label="Search" room="Search All Stories" />
           <MoreNavDropdown showInspiration={showInspiration} />
           <span aria-hidden className="mx-1 h-4 w-px bg-white/15" />
           <AdminNavBadge />
@@ -73,7 +72,9 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
             activePrefixes={["/categories", "/category/", "/story/"]}
           />
           <NavLink href="/trends" label="Trends" room="Live Trends" />
+          <NavLink href="/analytics" label="Analytics" room="Data & Money Flows" />
           <NavLink href="/ideas" label="Ideas" room="Idea Engine" />
+          <NavLink href="/creators" label="Creators" room="Creator Studio" />
           <MoreNavDropdown showInspiration={showInspiration} />
           <AdminNavBadge />
           <ProfileNavPill compact />
@@ -116,9 +117,10 @@ function MoreNavDropdown({ showInspiration }: { showInspiration: boolean }) {
   }, []);
 
   const items = [
+    { href: "/search", label: "Search Stories", desc: "Search across every desk & topic" },
     { href: "/weekly", label: "Weekly Digest", desc: "7-day executive synthesis" },
     { href: "/history", label: "Full Archive", desc: "Zero-roll-off historical vault" },
-    { href: "/sources", label: "All 50 Sources", desc: "Global, IEEE, science & local feeds" },
+    { href: "/sources", label: "Sources", desc: "Multiple global, gov, financial & R&D feeds" },
     ...(showInspiration
       ? [{ href: "/inspiration", label: "Hall of Fame", desc: "Founder & builder dossiers" }]
       : []),

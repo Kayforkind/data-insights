@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "All 50 Global & Local Sources — Navigators Insights",
+  title: "Global, Government, Financial & Research Sources — Navigators Insights",
   description:
-    "Complete live directory of all 50 international, regional, IEEE/science innovation, AI lab, security, and US policy feeds powering Navigators Insights, plus our candidate coverage matrix.",
+    "Directory of the multiple government, central bank, stock market, crypto, commodity, demographic, labor, international news, IEEE/science, and developer sources powering Navigators Insights.",
   alternates: { canonical: "/sources" },
 };
 
@@ -28,11 +28,74 @@ interface SourceGroup {
 
 const SOURCE_GROUPS: readonly SourceGroup[] = [
   {
+    id: "gov-central-banks",
+    title: "US & International Government, Central Banks & Regulatory Agencies",
+    regionTag: "US Federal · UK GOV · EU Parliament · Central Banks · UN · World Bank",
+    subtitle:
+      "Primary public-sector rules, central bank interest-rate decisions, federal R&D grants, security advisories, and multilateral economic releases.",
+    sources: [
+      "federal-register",
+      "sec-press",
+      "fed-press",
+      "ecb-press",
+      "uk-gov",
+      "eu-parliament",
+      "un-news",
+      "worldbank-news",
+      "fda-press",
+      "ftc-press",
+      "cisa-kev",
+      "nist-news",
+      "nsf-news",
+      "energy-gov",
+      "gao-reports",
+      "eia-energy",
+    ],
+  },
+  {
+    id: "markets-crypto-commodities",
+    title: "Stocks, Financial Hub, Crypto & Commodities (Money Flows)",
+    regionTag: "Equities · Bonds · Digital Assets · Gold · Oil · Energy & Metals",
+    subtitle:
+      "Capital allocation signals across Wall Street equities, institutional crypto ETFs & on-chain liquidity, crude oil, bullion, and critical minerals.",
+    sources: [
+      "cnbc-finance",
+      "marketwatch",
+      "seeking-alpha",
+      "coindesk",
+      "cointelegraph",
+      "decrypt",
+      "defiant",
+      "investing-comm",
+      "oilprice",
+    ],
+  },
+  {
+    id: "data-demographics-jobs",
+    title: "Data Analytics, Demographics, Immigration, Jobs & Opportunities",
+    regionTag: "Empirical Surveys · Census · BLS · FRED · Visas · Hiring · Mindset",
+    subtitle:
+      "Hard statistical releases, human population dynamics, skilled immigration policy, live startup hiring, SBA business opportunities, and behavioral psychology.",
+    sources: [
+      "pew-research",
+      "ourworldindata",
+      "census-gov",
+      "bls-latest",
+      "fred-blog",
+      "canada-ircc",
+      "prb-pop",
+      "hn-jobs",
+      "sba-fedreg",
+      "entrepreneur",
+      "psyche-aeon",
+    ],
+  },
+  {
     id: "global-news",
-    title: "International News & Global Tech Desks",
+    title: "International News & Regional Tech Desks",
     regionTag: "Europe · UK · APAC · China · ASEAN · MENA · LatAm · Africa",
     subtitle:
-      "Real international broadcasters and non-US startup/business bureaus so global regulatory, trade, and emerging-market ideas surface alongside US news.",
+      "International broadcasters and non-US startup/business bureaus so global regulatory, trade, and emerging-market ideas surface alongside US news.",
     sources: [
       "bbc-world",
       "dw-world",
@@ -82,40 +145,33 @@ const SOURCE_GROUPS: readonly SourceGroup[] = [
     ],
   },
   {
-    id: "security",
-    title: "Cybersecurity & Vulnerability Intelligence",
-    regionTag: "US CISA + Global Threat Research",
-    subtitle:
-      "Primary federal exploited-vulnerability advisories and independent investigative security desks.",
-    sources: ["cisa-kev", "krebs-security", "thehackernews", "bleepingcomputer"],
-  },
-  {
-    id: "verticals",
-    title: "Biotech, Climate, Space & Web3 Verticals",
+    id: "security-verticals",
+    title: "Cybersecurity, Biotech, Climate & Space Specialists",
     regionTag: "Global Sector Specialists",
     subtitle:
-      "Domain-specific trade desks covering clinical trials, decarbonization grids, orbital launch, and on-chain finance.",
+      "Domain-specific investigative and trade desks covering zero-days, clinical trials, decarbonization grids, and orbital launch.",
     sources: [
+      "krebs-security",
+      "thehackernews",
+      "bleepingcomputer",
       "stat-news",
       "endpoints",
       "gen-biotech",
       "canary-media",
       "carbon-brief",
       "spacenews",
-      "defiant",
     ],
   },
   {
     id: "us-policy-community",
-    title: "US Policy, Startups & Community Pulse",
-    regionTag: "US National · Silicon Valley · Aggregators",
+    title: "US Politics, Startups & Community Pulse",
+    regionTag: "Washington · Silicon Valley · Multi-Source Aggregators",
     subtitle:
-      "Washington legislation, federal enforcement, startup launches, and cross-outlet community velocity.",
+      "Congressional policy, startup launches, and cross-outlet community velocity.",
     sources: [
       "politico",
       "thehill",
       "npr-politics",
-      "ftc-press",
       "techcrunch",
       "producthunt",
       "digg",
@@ -137,59 +193,52 @@ const NEXT_WAVE_CANDIDATES: readonly {
 }[] = [
   {
     region: "Australia / Oceania",
-    source: "ABC News Australia",
-    domain: "Regional Policy, Trade & Energy",
-    access: "$0 Public RSS (HTTP 200 verified)",
-    status: "Ready for Wave 2",
+    source: "ABC News Australia / RBA",
+    domain: "APAC Policy, Trade, Minerals & Central Bank",
+    access: "$0 Public RSS",
+    status: "Ready for next wave",
   },
   {
     region: "Africa",
     source: "TechCabal / Disrupt Africa",
-    domain: "African Fintech, Mobility & Startups",
+    domain: "African Fintech, Demographics & Startups",
     access: "$0 Public RSS",
-    status: "Ready for Wave 2",
+    status: "Ready for next wave",
   },
   {
     region: "Latin America",
     source: "Contxto / LatamList",
-    domain: "LatAm Venture, Fintech & AI",
+    domain: "LatAm Venture, Commodities & Fintech",
     access: "$0 Public RSS",
-    status: "Ready for Wave 2",
+    status: "Ready for next wave",
   },
   {
     region: "India / South Asia",
-    source: "The Hindu Tech / Inc42",
-    domain: "India SaaS, DPI, Chips & Policy",
+    source: "The Hindu Tech / Inc42 / RBI",
+    domain: "India SaaS, DPI, Labor & Markets",
     access: "$0 Public RSS",
-    status: "Ready for Wave 2",
+    status: "Ready for next wave",
   },
   {
     region: "EU / Deep R&D",
     source: "EU CORDIS & CERN News",
     domain: "Horizon Europe Grants, Physics & Labs",
     access: "$0 Public RSS",
-    status: "Ready for Wave 2",
+    status: "Ready for next wave",
   },
   {
-    region: "US Federal R&D & Patents",
-    source: "DARPA / ARPA-E / USPTO Bulk",
-    domain: "Defense Tech, Grid Moonshots & Patents",
-    access: "$0 Public RSS / Open Data",
-    status: "Ready for Wave 2",
+    region: "US Municipal & State",
+    source: "StateScoop / Route Fifty / GovTech",
+    domain: "State & City Infrastructure Tech & RFPs",
+    access: "$0 Public RSS",
+    status: "Ready for next wave",
   },
   {
-    region: "Global Wire & Markets",
+    region: "Global Wire & Institutional",
     source: "Reuters / Bloomberg / Financial Times / The Economist",
     domain: "Institutional Markets, M&A & Geopolitics",
     access: "Commercial Enterprise License / Paywalled",
     status: "Excluded (paid / paywalled)",
-  },
-  {
-    region: "US Local / Municipal",
-    source: "StateScoop / Route Fifty / GovTech",
-    domain: "US State & City Infrastructure Tech",
-    access: "$0 Public RSS",
-    status: "Ready for Wave 2",
   },
 ];
 
@@ -203,58 +252,61 @@ export default async function SourcesPage() {
     storyCountBySource.set(s.source, (storyCountBySource.get(s.source) ?? 0) + 1);
   }
 
-  const totalConfigured = Object.keys(SOURCES).length;
-
   return (
     <main className="min-h-full bg-background">
       <SiteNav />
       <TrustPage
-        eyebrow={`Global Intelligence Registry · ${totalConfigured} Sources`}
-        title="Local, International & Innovation Sources"
-        standfirst="Ideas come from everywhere — Tokyo chip fabs, European startups, IEEE labs, Nature journals, Singapore trade corridors, Washington hearings, and Silicon Valley commits. Click any source below to inspect its archived stories."
+        eyebrow="Global & Public Intelligence Registry · Multiple Verified Sources"
+        title="Multiple Global, Government, Market & Research Sources"
+        standfirst="Ideas and opportunities come from everywhere — central banks, federal registries, stock and commodity desks, crypto liquidity, demographic surveys, labor statistics, IEEE labs, international newsrooms, and open-source commits. Click any source below to inspect its archived signals."
         updated="December 2026"
       >
-        <TrustSection title="Live Pipeline Snapshot">
+        <TrustSection title="Multi-Source Intake Overview">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="paper-card p-3.5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Active Sources
+                Source Intake
               </div>
-              <div className="mt-1 font-serif-display text-2xl font-bold text-ink tnum">
-                {totalConfigured}
-              </div>
-              <div className="text-[11px] text-muted">9 international · 8 IEEE/science</div>
-            </div>
-            <div className="paper-card p-3.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Healthy / Checked
-              </div>
-              <div className="mt-1 font-serif-display text-2xl font-bold text-emerald-700 tnum">
-                {audit.healthyCount}/{totalConfigured}
+              <div className="mt-1 font-serif-display text-2xl font-bold text-ink">
+                Multiple Sources
               </div>
               <div className="text-[11px] text-muted">
-                {audit.runsAnalyzed} persisted KV runs analyzed
+                Gov, central banks, markets, data &amp; R&amp;D
               </div>
             </div>
             <div className="paper-card p-3.5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Hot Archive Stories
+                Pipeline Health
+              </div>
+              <div className="mt-1 font-serif-display text-2xl font-bold text-emerald-700">
+                Live Monitored
+              </div>
+              <div className="text-[11px] text-muted">
+                {audit.runsAnalyzed} persisted intake cycles audited
+              </div>
+            </div>
+            <div className="paper-card p-3.5">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                Archived Stories
               </div>
               <div className="mt-1 font-serif-display text-2xl font-bold text-ink tnum">
                 {stories.length.toLocaleString("en-US")}
               </div>
-              <div className="text-[11px] text-muted">Across all 18 intelligence desks</div>
+              <div className="text-[11px] text-muted">Zero-roll-off permanent vault</div>
             </div>
             <div className="paper-card p-3.5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Explore Desks
+                One-Stop Rooms
               </div>
               <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                <Link href="/categories" className="text-gold-ink hover:underline">
-                  All 18 Categories →
+                <Link href="/analytics" className="text-gold-ink hover:underline">
+                  Analytics &amp; Flows →
                 </Link>
-                <Link href="/ideas" className="text-indigo hover:underline">
-                  18/18 Ideas →
+                <Link href="/creators" className="text-indigo hover:underline">
+                  Creator Studio →
+                </Link>
+                <Link href="/ideas" className="text-emerald-700 hover:underline">
+                  Ideas →
                 </Link>
               </div>
             </div>
@@ -262,7 +314,7 @@ export default async function SourcesPage() {
         </TrustSection>
 
         {SOURCE_GROUPS.map((group) => (
-          <TrustSection key={group.id} title={`${group.title} (${group.sources.length})`}>
+          <TrustSection key={group.id} title={group.title}>
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
               {group.regionTag}
             </p>
@@ -302,7 +354,7 @@ export default async function SourcesPage() {
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${statusBadge}`}
                         >
-                          {row?.status ?? "pending"}
+                          {row?.status ?? "active"}
                         </span>
                       </div>
 
@@ -333,11 +385,11 @@ export default async function SourcesPage() {
           </TrustSection>
         ))}
 
-        <TrustSection title="Next-Wave Global & Local Candidates (What Else We Could Add)">
+        <TrustSection title="Next-Wave Regional & Specialist Candidates">
           <p className="mb-4 text-[13.5px] leading-6 text-ink-soft">
-            Comparison of high-signal regional, patent, and institutional sources outside our
-            current 50 active feeds, separating free public RSS/open-data feeds from paid wire
-            licenses.
+            Comparison of additional regional, municipal, and institutional sources evaluated
+            alongside our active multi-source registry, separating free public RSS/open-data feeds
+            from commercial wire licenses.
           </p>
           <div className="overflow-x-auto rounded-sm border border-rule">
             <table className="w-full border-collapse text-left text-[12.5px]">

@@ -1,5 +1,6 @@
 import { readDoc, writeDoc } from "./storage";
 import { ideaConvictionScore, ideaIdFor, upgradeIdeaQuality } from "./ideaQuality";
+import { extractCanonicalIdeaId } from "./ideaSlug";
 import type { GeneratedIdea } from "./types";
 
 export { ideaIdFor };
@@ -200,6 +201,25 @@ export async function readIdeas(): Promise<GeneratedIdea[]> {
   return Object.values(archive.ideas)
     .map((idea) => upgradeIdeaQuality(idea))
     .sort((a, b) => b.generatedAt - a.generatedAt);
+}
+
+/**
+ * Look up one idea by raw ID or SEO slug across the hot archive first and
+ * cold monthly shards second so every permanent `/ideas/[slug]` URL resolves.
+ */
+export async function readIdeaById(slugOrId: string): Promise<GeneratedIdea | null> {
+  const id = extractCanonicalIdeaId(slugOrId);
+  if (!id) return null;
+  const archive = await readArchive();
+  const hotHit = archive.ideas[id];
+  if (hotHit) return upgradeIdeaQuality(hotHit);
+
+  const index = await readVaultIndex();
+  const shardKey = index.byId[id];
+  if (!shardKey) return null;
+  const shard = await readDoc<IdeaVaultShard>(`${IDEAS_VAULT_PREFIX}${shardKey}.json`);
+  const vaulted = shard?.ideas?.[id];
+  return vaulted ? upgradeIdeaQuality(vaulted) : null;
 }
 
 /**

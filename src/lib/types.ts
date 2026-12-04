@@ -29,7 +29,14 @@ export type Topic =
   | "Web3 & Crypto"
   | "Space Tech"
   | "Quantum Computing"
-  | "EdTech";
+  | "EdTech"
+  | "Stocks & Equities"
+  | "Commodities & Macro"
+  | "Money Flows & Capital"
+  | "Data & Analytics"
+  | "Jobs & Labor"
+  | "Demographics & Immigration"
+  | "Motivation & Leadership";
 
 export const TOPICS: Topic[] = [
   "Artificial Intelligence",
@@ -47,6 +54,13 @@ export const TOPICS: Topic[] = [
   "Space Tech",
   "Quantum Computing",
   "EdTech",
+  "Stocks & Equities",
+  "Commodities & Macro",
+  "Money Flows & Capital",
+  "Data & Analytics",
+  "Jobs & Labor",
+  "Demographics & Immigration",
+  "Motivation & Leadership",
 ];
 
 /**
@@ -65,6 +79,13 @@ export type NewsCategory =
   | "Climate & Energy"
   | "Space"
   | "Business & Finance"
+  | "Stocks & Markets"
+  | "Commodities & Trade"
+  | "Data & Analytics"
+  | "Jobs & Careers"
+  | "Business Opportunities"
+  | "Demographics & Migration"
+  | "Motivation & Mindset"
   | "Consumer Tech"
   | "Politics"
   | "US Domestic"
@@ -124,7 +145,40 @@ export type SourceId =
   | "nature-news"
   | "quanta"
   | "phys-org"
-  | "fast-company";
+  | "fast-company"
+  | "federal-register"
+  | "sec-press"
+  | "fed-press"
+  | "fda-press"
+  | "nist-news"
+  | "nsf-news"
+  | "energy-gov"
+  | "gao-reports"
+  | "uk-gov"
+  | "ecb-press"
+  | "eu-parliament"
+  | "un-news"
+  | "worldbank-news"
+  | "cnbc-finance"
+  | "marketwatch"
+  | "seeking-alpha"
+  | "coindesk"
+  | "cointelegraph"
+  | "decrypt"
+  | "investing-comm"
+  | "oilprice"
+  | "eia-energy"
+  | "pew-research"
+  | "ourworldindata"
+  | "census-gov"
+  | "bls-latest"
+  | "fred-blog"
+  | "canada-ircc"
+  | "prb-pop"
+  | "hn-jobs"
+  | "sba-fedreg"
+  | "entrepreneur"
+  | "psyche-aeon";
 
 export interface SourceMeta {
   id: SourceId;
@@ -183,6 +237,39 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   quanta: { id: "quanta", label: "Quanta Magazine", accent: "#c2410c" },
   "phys-org": { id: "phys-org", label: "Phys.org", accent: "#047857" },
   "fast-company": { id: "fast-company", label: "Fast Company", accent: "#334155" },
+  "federal-register": { id: "federal-register", label: "US Federal Register", accent: "#1e3a8a" },
+  "sec-press": { id: "sec-press", label: "US SEC Filings & Press", accent: "#1d4ed8" },
+  "fed-press": { id: "fed-press", label: "Federal Reserve", accent: "#0f766e" },
+  "fda-press": { id: "fda-press", label: "US FDA Announcements", accent: "#0369a1" },
+  "nist-news": { id: "nist-news", label: "NIST (US Standards)", accent: "#2563eb" },
+  "nsf-news": { id: "nsf-news", label: "US National Science Foundation", accent: "#4338ca" },
+  "energy-gov": { id: "energy-gov", label: "US Dept. of Energy", accent: "#047857" },
+  "gao-reports": { id: "gao-reports", label: "US GAO Audit Reports", accent: "#334155" },
+  "uk-gov": { id: "uk-gov", label: "UK GOV.UK Official", accent: "#1d4ed8" },
+  "ecb-press": { id: "ecb-press", label: "European Central Bank", accent: "#003399" },
+  "eu-parliament": { id: "eu-parliament", label: "European Parliament", accent: "#1e40af" },
+  "un-news": { id: "un-news", label: "United Nations News", accent: "#0284c7" },
+  "worldbank-news": { id: "worldbank-news", label: "World Bank Data & News", accent: "#0369a1" },
+  "cnbc-finance": { id: "cnbc-finance", label: "CNBC Markets & Finance", accent: "#005594" },
+  marketwatch: { id: "marketwatch", label: "MarketWatch", accent: "#00873c" },
+  "seeking-alpha": { id: "seeking-alpha", label: "Seeking Alpha Markets", accent: "#d97706" },
+  coindesk: { id: "coindesk", label: "CoinDesk", accent: "#f59e0b" },
+  cointelegraph: { id: "cointelegraph", label: "Cointelegraph", accent: "#ca8a04" },
+  decrypt: { id: "decrypt", label: "Decrypt", accent: "#7c3aed" },
+  "investing-comm": { id: "investing-comm", label: "Investing.com Commodities", accent: "#b45309" },
+  oilprice: { id: "oilprice", label: "OilPrice Energy & Metals", accent: "#92400e" },
+  "eia-energy": { id: "eia-energy", label: "US EIA Commodity Data", accent: "#0d9488" },
+  "pew-research": { id: "pew-research", label: "Pew Research Center", accent: "#b45309" },
+  ourworldindata: { id: "ourworldindata", label: "Our World in Data", accent: "#0284c7" },
+  "census-gov": { id: "census-gov", label: "US Census Indicators", accent: "#0f766e" },
+  "bls-latest": { id: "bls-latest", label: "US Bureau of Labor Statistics", accent: "#1e3a8a" },
+  "fred-blog": { id: "fred-blog", label: "St. Louis Fed (FRED Data)", accent: "#047857" },
+  "canada-ircc": { id: "canada-ircc", label: "Canada Immigration (IRCC)", accent: "#dc2626" },
+  "prb-pop": { id: "prb-pop", label: "Population Reference Bureau", accent: "#9a3412" },
+  "hn-jobs": { id: "hn-jobs", label: "YC & Tech Jobs (HN)", accent: "#059669" },
+  "sba-fedreg": { id: "sba-fedreg", label: "US Small Business Admin (SBA)", accent: "#d97706" },
+  entrepreneur: { id: "entrepreneur", label: "Entrepreneur", accent: "#b45309" },
+  "psyche-aeon": { id: "psyche-aeon", label: "Psyche & Human Dynamics", accent: "#be185d" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";

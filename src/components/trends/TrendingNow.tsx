@@ -196,7 +196,7 @@ function HistoryCard({ board }: { board: TrendBoard }) {
         ))}
       </ol>
       <p className="mt-2.5 text-[11px] text-muted">
-        {board.items.length} items · {board.sources.length} sources
+        {board.items.length} items · multiple live collectors
       </p>
     </li>
   );

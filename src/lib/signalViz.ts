@@ -47,14 +47,20 @@ export const FAMILIES: FamilyMeta[] = [
       "thehill", "politico", "bbc-world", "digg",
       "rest-of-world", "sifted", "nikkei-asia", "dw-world", "france24",
       "aljazeera", "scmp", "cna-asia", "fast-company",
+      "federal-register", "sec-press", "fed-press", "fda-press",
+      "energy-gov", "gao-reports", "uk-gov", "ecb-press", "eu-parliament",
+      "un-news", "worldbank-news", "cnbc-finance", "marketwatch",
+      "seeking-alpha", "coindesk", "cointelegraph", "decrypt",
+      "investing-comm", "oilprice", "eia-energy", "bls-latest",
+      "canada-ircc", "sba-fedreg", "entrepreneur", "psyche-aeon",
     ],
   },
   {
     id: "products",
     label: "Products",
-    blurb: "Launches and maker releases",
+    blurb: "Launches, job openings and maker releases",
     color: "#16a34a",
-    sources: ["producthunt"],
+    sources: ["producthunt", "hn-jobs"],
   },
   {
     id: "code",
@@ -75,7 +81,12 @@ export const FAMILIES: FamilyMeta[] = [
     label: "Research",
     blurb: "Preprints, frontier labs & engineering journals",
     color: "#0891b2",
-    sources: ["arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog", "mit-tech-review", "nature-news", "quanta", "phys-org"],
+    sources: [
+      "arxiv-ai", "arxiv-robotics", "deepmind-blog", "huggingface-blog",
+      "mit-tech-review", "nature-news", "quanta", "phys-org",
+      "nist-news", "nsf-news", "pew-research", "ourworldindata",
+      "census-gov", "fred-blog", "prb-pop",
+    ],
   },
 ];
 

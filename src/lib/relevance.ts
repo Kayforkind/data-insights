@@ -67,12 +67,45 @@ const SOURCE_TIER: Record<SourceId, SourceTier> = {
   "nature-news": 0,
   quanta: 0,
   "phys-org": 0,
-  // General technology & applied innovation press
+  "federal-register": 0,
+  "sec-press": 0,
+  "fed-press": 0,
+  "fda-press": 0,
+  "nist-news": 0,
+  "nsf-news": 0,
+  "energy-gov": 0,
+  "gao-reports": 0,
+  "uk-gov": 0,
+  "ecb-press": 0,
+  "eu-parliament": 0,
+  "un-news": 0,
+  "worldbank-news": 0,
+  "cnbc-finance": 0,
+  marketwatch: 0,
+  coindesk: 0,
+  "investing-comm": 0,
+  oilprice: 0,
+  "eia-energy": 0,
+  "pew-research": 0,
+  ourworldindata: 0,
+  "census-gov": 0,
+  "bls-latest": 0,
+  "fred-blog": 0,
+  "canada-ircc": 0,
+  "prb-pop": 0,
+  "hn-jobs": 0,
+  "sba-fedreg": 0,
+  // General technology, markets & applied innovation press
   verge: 1,
   defiant: 1,
   producthunt: 1,
   youtube: 1,
   "fast-company": 1,
+  "seeking-alpha": 1,
+  cointelegraph: 1,
+  decrypt: 1,
+  entrepreneur: 1,
+  "psyche-aeon": 1,
   // Consumer-facing
   engadget: 2,
   reddit: 2,
@@ -104,6 +137,13 @@ const FOUNDER_SIGNALS: { re: RegExp; weight: number; label: string }[] = [
   { re: /\b(robot|autonomous|humanoid|drone|lidar|actuator|battery|solar|grid|fusion|nuclear)\b/i, weight: 8, label: "deep tech" },
   { re: /\b(quantum|photonics|nanotech|materials? science|superconduct|breakthrough|prototype|patent|manufacturing|supply chain|aerospace|desalinat|neurotech|agritech|ieee|peer[- ]review)\b/i, weight: 10, label: "innovation" },
   { re: /\b(european union|\beu\b|asean|indo-pacific|middle east|latin america|africa|sovereign|trade corridor|semiconductor export)\b/i, weight: 8, label: "global macro" },
+  { re: /\b(s&p 500|nasdaq|treasury yield|bond yield|etf inflow|etf outflow|rate cut|rate hike|fed funds|ecb\b|sec\b|money flow|liquidity|capital flow|earnings beat|wall street|bitcoin etf|stablecoin|tvl\b)\b/i, weight: 11, label: "markets & money flows" },
+  { re: /\b(crude oil|brent|wti|gold price|bullion|copper|lithium|natural gas|lng\b|uranium|opec|commodit|critical mineral)\b/i, weight: 9, label: "commodities" },
+  { re: /\b(immigra|migration|visa\b|visas|h-1b|citizenship|ircc|population|fertility|birth rate|demographic|census|urbanization)\b/i, weight: 10, label: "demographics & migration" },
+  { re: /\b(is hiring|job opening|labor market|payroll|unemployment|employment situation|jolts|workforce|wage growth|talent shortage)\b/i, weight: 9, label: "jobs & labor" },
+  { re: /\b(small business|sba\b|grant opportunity|federal contract|procurement|rfp\b|set-aside|business opportunity|federal register|subsidy)\b/i, weight: 11, label: "business opportunity" },
+  { re: /\b(our world in data|pew research|fred\b|economic indicator|empirical|dataset|survey finds|gao report|audit report|year-over-year|percentile|median)\b/i, weight: 10, label: "data analytics" },
+  { re: /\b(motivation|resilience|mental model|high-agency|decision-making|leadership|burnout)\b/i, weight: 7, label: "motivation" },
   { re: /\b(clinical trial|fda\b|biotech|crispr|genom|drug|therapeutic|diagnostic)\b/i, weight: 10, label: "bio" },
   { re: /\b(hi(?:re|ring|res)|layoff|headcount|talent|compensation|remote work)\b/i, weight: 6, label: "talent" },
   { re: /\b(price|pricing|per[- ]seat|subscription|enterprise tier|free tier|rate limit)\b/i, weight: 7, label: "pricing" },
@@ -157,7 +197,7 @@ export function isConsumerFluff(title: string, excerpt?: string): boolean {
 }
 
 /** Signal classes that outrank a consumer-content penalty outright. */
-const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon", "innovation"]);
+const DECISIVE_SIGNALS = new Set(["capital", "policy exposure", "security risk", "infrastructure", "silicon", "innovation", "markets & money flows", "business opportunity", "data analytics"]);
 
 /** Which founder signals a block of text carries. */
 export function founderSignalLabels(title: string, excerpt?: string | null): string[] {

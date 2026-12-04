@@ -131,6 +131,41 @@ const TOPIC_LEX: Record<Topic, string[]> = {
     "k-12", "curriculum", "upskill", "credential", "assessment",
     "classroom", "coursera", "udemy", "duolingo", "proctor",
   ],
+  "Stocks & Equities": [
+    "s&p 500", "nasdaq", "dow jones", "wall street", "equities", "stock market",
+    "earnings", "dividend", "treasury yield", "bond yield", "sec ", "etf",
+    "share buyback", "nasdaq", "nyse", "ipo", "market cap",
+  ],
+  "Commodities & Macro": [
+    "crude oil", "brent", "wti", "gold price", "bullion", "silver", "copper",
+    "lithium", "natural gas", "lng", "uranium", "wheat", "commodit", "opec",
+    "eia ", "inflation", "central bank", "federal reserve", "ecb ", "interest rate",
+  ],
+  "Money Flows & Capital": [
+    "inflow", "outflow", "money flow", "capital flow", "liquidity", "tvl",
+    "fundraising", "valuation", "acqui", "merger", "grant", "subsidy",
+    "tariff", "capex", "venture capital", "private equity", "sovereign wealth",
+  ],
+  "Data & Analytics": [
+    "pew research", "our world in data", "fred ", "census", "empirical",
+    "statistical", "survey finds", "dataset", "benchmark", "data analytics",
+    "gao report", "economic indicator", "year-over-year", "percentile",
+  ],
+  "Jobs & Labor": [
+    "is hiring", "hiring", "job opening", "labor market", "payroll",
+    "unemployment", "jolts", "workforce", "wage growth", "remote job",
+    "talent shortage", "bls ", "career", "recruiting",
+  ],
+  "Demographics & Immigration": [
+    "immigra", "migration", "migrant", "visa", "h-1b", "green card",
+    "citizenship", "ircc", "refugee", "population", "fertility",
+    "birth rate", "aging", "demographic", "urbanization",
+  ],
+  "Motivation & Leadership": [
+    "motivation", "resilience", "mindset", "mental model", "burnout",
+    "high-agency", "decision-making", "leadership", "purpose", "psychology",
+    "habit", "discipline", "fulfillment",
+  ],
 };
 
 const STOP = new Set([
@@ -469,6 +504,41 @@ function brainstormIdeas(
       "Is there a credentialing or skills-verification layer you could build that employers would pay for?",
       "What's the distribution advantage (institutional partnerships, B2B2C) that would make this defensible against consumer-only entrants?",
     ],
+    "Stocks & Equities": (lead) => [
+      `How does ${lead}... change capital costs, valuation multiples, or customer budgets in your sector?`,
+      "Could real-time earnings, yield, or SEC-filing monitoring be turned into a focused decision workflow?",
+      "Which adjacent suppliers or competitors face margin pressure from this repricing?",
+    ],
+    "Commodities & Macro": (lead) => [
+      `Does ${lead}... create a physical input-cost shock or supply-chain hedge opportunity?`,
+      "Which logistics, procurement, or energy-efficiency product becomes urgent if these prices hold?",
+      "What regional producers or trade corridors gain leverage from this commodity shift?",
+    ],
+    "Money Flows & Capital": (lead) => [
+      `If capital follows ${lead}..., which underserved workflow or tooling vendor captures the second-order spend?`,
+      "Could you align a product, grant proposal, or service offering directly with this new funding pool?",
+      "Which incumbents are stranded on the wrong side of this liquidity shift?",
+    ],
+    "Data & Analytics": (lead) => [
+      `What counter-intuitive fact in ${lead}... could anchor a high-trust benchmark, calculator, or product wedge?`,
+      "Could automating ingestion and visualization of this public dataset serve an underserved B2B niche?",
+      "Which operational decision changes immediately once teams see these empirical numbers?",
+    ],
+    "Jobs & Labor": (lead) => [
+      `Does ${lead}... point to an acute hiring or upskilling bottleneck you can productize or train for?`,
+      "Which roles and skills are gaining pricing power as companies reallocate headcount?",
+      "Could an automated screening, workflow, or talent-matching tool remove friction here?",
+    ],
+    "Demographics & Immigration": (lead) => [
+      `How does ${lead}... reshape cross-border talent mobility, compliance tooling, or regional demand?`,
+      "Which housing, healthcare, fintech, or relocation workflow is underserved by this demographic tide?",
+      "What multi-year consumer or workforce trend is baked in regardless of short-term headlines?",
+    ],
+    "Motivation & Leadership": (lead) => [
+      `Which concrete habit or decision framework from ${lead}... can your team operationalize this week?`,
+      "How could coaching, accountability, or team-ritual tools turn this insight into measurable output?",
+      "What recurring founder or creator bottleneck does this behavioral principle unlock?",
+    ],
   };
 
   // Topic-driven ideas (primary topic first, then secondary if room).
@@ -552,6 +622,34 @@ function watchForTopics(topics: Topic[]): string[] {
     EdTech: [
       "Track institutional adoption and district/state procurement as scale signals.",
       "Watch for accreditation and credit-transfer recognition as validity signals.",
+    ],
+    "Stocks & Equities": [
+      "Monitor Treasury yields, earnings revisions, and institutional ETF flows for confirmation.",
+      "Watch central bank commentary and SEC guidance for market-structure shifts.",
+    ],
+    "Commodities & Macro": [
+      "Track EIA inventory reports, OPEC output decisions, and physical spot-futures spreads.",
+      "Watch freight rates and critical-mineral bottlenecks feeding into industrial margins.",
+    ],
+    "Money Flows & Capital": [
+      "Follow net sector inflows, grant disbursements, and M&A volume for durable rotation.",
+      "Watch tariff enforcement timelines and sovereign capex commitments.",
+    ],
+    "Data & Analytics": [
+      "Monitor monthly Census, BLS, and FRED revisions against consensus forecasts.",
+      "Watch for secondary empirical studies replicating or revising the headline metric.",
+    ],
+    "Jobs & Labor": [
+      "Track JOLTS job openings, wage growth, and YC/startup role mixes week over week.",
+      "Watch for hiring freezes or surges across AI infrastructure, security, and operations.",
+    ],
+    "Demographics & Immigration": [
+      "Follow IRCC, USCIS, and UK/EU visa quota announcements and processing wait times.",
+      "Watch long-horizon cohort shifts in fertility, aging, and metro-area migration.",
+    ],
+    "Motivation & Leadership": [
+      "Track retention, burnout, and team execution velocity as practical validation signals.",
+      "Watch which creator and leadership frameworks sustain real habit adherence.",
     ],
   };
   const out: string[] = [];
@@ -658,15 +756,14 @@ export function assembleDailyReport(
   const leadThemes = themes.slice(0, 3).map((t) => t.theme).join(", ");
   const topicNames = byTopic.map((t) => t.topic).join(", ");
   const executiveSummary =
-    `Today's briefing synthesizes ${events.length} signals across ${sourcesUsed.length} live source(s) ` +
-    `(${sourcesUsed.map((s) => SOURCES[s].label).join(", ")}). ` +
-    `Dominant themes: ${leadThemes || "broad-spectrum tech and security activity"}. ` +
-    `Focus topics in scope: ${topicNames || "general technology"}. ` +
+    `Today's briefing synthesizes ${events.length} high-signal developments across multiple live global, financial, government, data, and research sources. ` +
+    `Dominant themes: ${leadThemes || "broad-spectrum technology, markets, policy, and research activity"}. ` +
+    `Focus topics in scope: ${topicNames || "general technology and macro"}. ` +
     `Information Security, Technology, Innovation, and Lifestyle vectors are each represented below ` +
     `with a 5W1H breakdown, topic tagging, and forward-looking questions. ` +
     (sourcesFailed.length
-      ? `Note: ${sourcesFailed.map((s) => SOURCES[s].label).join(", ")} were unavailable at generation time.`
-      : "All configured sources responded successfully.");
+      ? "Some upstream feeds were temporarily unreachable during this cycle and will retry automatically."
+      : "Live source intake completed cleanly.");
 
   const keyQuestions = [
     "Which of today's signals could become a material risk or opportunity within 90 days?",

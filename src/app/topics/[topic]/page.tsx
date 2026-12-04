@@ -96,6 +96,41 @@ const TOPIC_QUESTIONS: Record<Topic, string[]> = {
     "Is there a credentialing or skills-verification layer employers would pay for?",
     "Which institutional-adoption signal indicates scale vs. consumer-only reach?",
   ],
+  "Stocks & Equities": [
+    "Which earnings guidance shift or Treasury yield move is repricing sector multiples right now?",
+    "Where are institutional ETF inflows diverging from retail sentiment?",
+    "Which regulatory or central bank catalyst changes capital cost over the next quarter?",
+  ],
+  "Commodities & Macro": [
+    "Which physical supply bottleneck (oil, copper, lithium, LNG, bullion) is feeding directly into input costs?",
+    "How do EIA or OPEC shifts alter energy, freight, or manufacturing unit economics?",
+    "Which commodity repricing creates a hedging or logistics software wedge?",
+  ],
+  "Money Flows & Capital": [
+    "Where are institutional, sovereign, federal-grant, and on-chain flows concentrating this week?",
+    "Which tariff, subsidy, or capex shift redirects budget away from legacy vendors?",
+    "What second-order picks-and-shovels business benefits from this capital rotation?",
+  ],
+  "Data & Analytics": [
+    "What empirical denominator or benchmark in this dataset contradicts prevailing narratives?",
+    "How can teams turn this Census, FRED, BLS, or Pew trend into a concrete product or market forecast?",
+    "Which recurring federal or statistical release unlocks an automated analytics product?",
+  ],
+  "Jobs & Labor": [
+    "Which technical or domain roles are seeing the steepest hiring velocity right now?",
+    "What wage, remote-work, or JOLTS shift signals an emerging talent bottleneck?",
+    "Which skill transition gives professionals the highest leverage over the next 12 months?",
+  ],
+  "Demographics & Immigration": [
+    "How do skilled-visa policy changes (US, Canada IRCC, UK, EU) redirect global founder and engineering talent?",
+    "Which aging, fertility, or urbanization trend creates durable 5-year demand?",
+    "Where do population dynamics open underserved housing, healthcare, or fintech markets?",
+  ],
+  "Motivation & Leadership": [
+    "Which evidence-backed mental model here directly improves decision quality under uncertainty?",
+    "How can founders and creators design sustainable focus systems that outlast burnout?",
+    "What leadership or behavioral shift separates compounding teams from stalled ones?",
+  ],
 };
 
 export async function generateMetadata({

@@ -5,7 +5,6 @@ import { AlsoOn, CategoryChip } from "@/components/layouts/LayoutBits";
 import { SmartImage } from "@/components/SmartImage";
 import { PostedDate } from "@/components/PostedDate";
 import { StorySlider } from "@/components/layouts/StorySlider";
-import { NEWS_CATEGORIES } from "@/lib/categories";
 import type { LayoutExampleData } from "@/lib/layoutExamples";
 import type { PortalCardData } from "@/lib/rights";
 import { absUrl } from "@/lib/siteUrl";
@@ -35,8 +34,6 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
     totals,
   } = data;
   const visibleSections = sections.filter((s) => s.stories.length > 0);
-  const allCategories = NEWS_CATEGORIES.filter((c) => c.id !== "Top News");
-  const totalSourceCount = Object.keys(SOURCES).length;
   const homeLd = [
     {
       "@context": "https://schema.org",
@@ -71,7 +68,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-5 pb-4 pt-5 sm:px-8">
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
             <p className="text-[10px] uppercase tracking-[0.28em] text-muted">
-              {briefing.date} · {briefing.sourceCount}/{totalSourceCount} global sources ·{" "}
+              {briefing.date} · Multiple global, financial, government &amp; research sources ·{" "}
               {totals.stories.toLocaleString("en-US")} archived stories
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -82,16 +79,28 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
                 Today&apos;s Report →
               </Link>
               <Link
+                href="/analytics"
+                className="inline-flex items-center gap-1 rounded-sm border border-gold/45 bg-gold/10 px-3 py-1.5 text-[11px] font-semibold text-gold-ink transition hover:bg-gold/20"
+              >
+                Analytics &amp; Flows
+              </Link>
+              <Link
+                href="/creators"
+                className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
+              >
+                Creator Studio
+              </Link>
+              <Link
                 href="/categories"
                 className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
               >
-                All {allCategories.length} Categories
+                All Categories
               </Link>
               <Link
                 href="/sources"
                 className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
               >
-                {totalSourceCount} Sources
+                Sources
               </Link>
             </div>
           </div>

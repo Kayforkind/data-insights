@@ -25,6 +25,8 @@ const TABS = [
 const GATED: Record<string, boolean> = { "/inspiration": true };
 
 const MORE = [
+  { href: "/analytics", label: "Data & Money Flows", icon: "📊" },
+  { href: "/creators", label: "Creator Studio", icon: "🎬" },
   { href: "/profile", label: "Saved & profile", icon: "🔖" },
   { href: "/report", label: "Daily briefing", icon: "📋" },
   { href: "/weekly", label: "Weekly review", icon: "🗓️" },
@@ -32,7 +34,7 @@ const MORE = [
   { href: "/search", label: "Search all stories", icon: "🔍" },
   { href: "/inspiration", label: "Inspiration", icon: "✨" },
   { href: "/history", label: "The archive", icon: "🗂️" },
-  { href: "/sources", label: "All 50 sources", icon: "📡" },
+  { href: "/sources", label: "Sources", icon: "📡" },
   { href: "/methodology", label: "Methodology", icon: "📐" },
   { href: "/about", label: "About", icon: "ℹ️" },
 ];

@@ -23,7 +23,7 @@ const SYSTEM = `You are the trends editor for Navigators Insights, a technology,
 ${HOUSE_VOICE}
 You receive the current UTC date and candidate topics with per-source mention weights (Google Trends, localized Google News, Wikipedia pageviews, Hacker News, Reddit, YouTube, Product Hunt / GitHub / Steam hot lists, and the site's own archive).
 Pick and rank the items most worth a busy reader's attention RIGHT NOW.
-Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, AND major Politics, Elections, Legislation, Geopolitics, Trade/Tariffs, Central Banks & Macroeconomics. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
+Prioritize technology, AI, software, startups, cybersecurity, science, energy, hardware, stocks/markets, crypto, commodities & money flows, jobs & business opportunities, demographics & immigration, empirical data analytics, AND major Politics, Elections, Legislation, Geopolitics, Trade/Tariffs, Central Banks & Macroeconomics. Cap pure Wikipedia-only general-interest entries to at most 2 of 12 items, and NEVER pick celebrity obituaries, actor filmographies, sports fixtures, or entertainment trivia.
 Each source is a different kind of attention (regional news, mass search, developer community, encyclopedia interest, builder launches). The board must reflect that mix: never draw more than 7 of 12 items from a single source, and on regional macro-region editions prioritize genuine regional political, economic, and tech shifts over generic global chatter.
 Hard rules:
 - Only use the provided candidates. Never invent a topic, number, or event.
@@ -282,7 +282,14 @@ export async function synthesizeBoard(
 const CATEGORY_KEYWORDS: [RegExp, string][] = [
   [/\b(ai|gpt|llm|openai|anthropic|gemini|model|copilot)\b/i, "AI"],
   [/\b(cyber|hack|breach|ransom|malware|phish|vulnerab|zero-day)\b/i, "Cybersecurity"],
-  [/\b(bitcoin|crypto|ethereum|blockchain|token)\b/i, "Web3 & Crypto"],
+  [/\b(bitcoin|crypto|ethereum|blockchain|token|stablecoin|defi)\b/i, "Web3 & Crypto"],
+  [/\b(crude oil|gold price|bullion|copper|lithium|natural gas|lng|uranium|opec|commodit)\b/i, "Commodities & Trade"],
+  [/\b(s&p 500|nasdaq|dow jones|wall street|stock market|earnings|treasury yield|rate cut|rate hike|etf inflow|fed funds|sec )\b/i, "Stocks & Markets"],
+  [/\b(immigra|migration|visa|h-1b|population|fertility|demographic|census|ircc)\b/i, "Demographics & Migration"],
+  [/\b(job opening|labor market|payroll|unemployment|hiring|workforce|wage growth|jolts)\b/i, "Jobs & Careers"],
+  [/\b(small business|sba |grant opportunity|federal contract|procurement|business opportunity)\b/i, "Business Opportunities"],
+  [/\b(pew research|our world in data|fred |economic indicator|survey finds|data analytics|gao report)\b/i, "Data & Analytics"],
+  [/\b(motivation|resilience|mindset|mental model|burnout|leadership)\b/i, "Motivation & Mindset"],
   [/\b(game|gaming|playstation|xbox|nintendo|steam)\b/i, "Gaming"],
   [/\b(rocket|nasa|spacex|orbit|satellite|mars|moon)\b/i, "Space"],
   [/\b(startup|funding|launch|seed series|ipo)\b/i, "Startups & Products"],

@@ -26,11 +26,14 @@ export async function GET() {
 
 ## Primary Rooms
 - [Front Page & Live Briefing](${absUrl("/")})
-- [Live Trends Observatory](${absUrl("/trends")})
+- [All Categories & Story Directory](${absUrl("/categories")})
+- [Live Story-Driven Trends](${absUrl("/trends")})
+- [Data Analytics & Money Flows Hub](${absUrl("/analytics")})
+- [Content Creators Studio](${absUrl("/creators")})
 - [Launch & Builder Feed (Show NI, Links, Ask NI)](${absUrl("/launch")})
 - [Daily Scout Report](${absUrl("/report")})
 - [Weekly Intelligence Synthesis](${absUrl("/weekly")})
-- [Startup Ideas Explorer](${absUrl("/ideas")})
+- [Startup & Business Opportunity Blueprints](${absUrl("/ideas")})
 - [Daily Brief Archive](${absUrl("/history")})
 - [RSS 2.0 Feed](${absUrl("/feed.xml")})
 - [XML Sitemap](${absUrl("/sitemap.xml")})

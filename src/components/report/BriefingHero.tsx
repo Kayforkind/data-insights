@@ -1,5 +1,5 @@
+import Link from "next/link";
 import type { DailyReport } from "@/lib/types";
-import { SOURCES } from "@/lib/types";
 
 function fmtDate(ts: number) {
   return new Date(ts).toLocaleString("en-US", {
@@ -52,20 +52,19 @@ export function BriefingHero({ report }: { report: DailyReport }) {
           </div>
           <dl className="grid grid-cols-2 gap-3 border-l border-white/15 pl-6 lg:grid-cols-1">
             <Stat label="Signals reviewed" value={report.totalEvents} />
-            <Stat label="Live sources" value={report.sourcesUsed.length} />
+            <Stat label="Source intake" value="Multi-source" />
             <Stat label="Impact vectors" value={report.byImpact.length} />
             <Stat label="Top themes" value={report.topThemes.length} />
           </dl>
         </div>
         <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[11px] text-white/50">
           <span className="uppercase tracking-[0.18em] text-gold-soft">Provenance</span>
-          {report.sourcesUsed.map((s) => (
-            <span key={s} className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: SOURCES[s].accent }} />
-              {SOURCES[s].label}
-            </span>
-          ))}
-          {report.sourcesFailed.length > 0 && <span className="text-amber-300">Unavailable: {report.sourcesFailed.map((s) => SOURCES[s].label).join(", ")}</span>}
+          <span>
+            Synthesized across multiple global, financial, government, demographic, and research feeds.
+          </span>
+          <Link href="/sources" className="text-gold-soft underline underline-offset-4 hover:text-white">
+            Explore source directory →
+          </Link>
           <span className="ml-auto tnum">Generated {fmtDate(report.generatedAt)}</span>
         </div>
       </div>
@@ -73,6 +72,6 @@ export function BriefingHero({ report }: { report: DailyReport }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return <div className="border border-white/10 bg-white/[0.035] p-3"><dt className="text-[10px] uppercase tracking-[0.15em] text-white/45">{label}</dt><dd className="mt-1 font-serif-display text-2xl text-white tnum">{value}</dd></div>;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { categoryColor } from "@/lib/categories";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
+import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
 import type { GeneratedIdea } from "@/lib/types";
 import { PostedDate } from "@/components/PostedDate";
@@ -151,7 +152,9 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
       {/* Title + format pill */}
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-serif-display text-xl font-semibold leading-snug text-ink">
-          {idea.title}
+          <Link href={ideaPath(idea)} className="transition hover:text-gold-ink hover:underline">
+            {idea.title}
+          </Link>
         </h3>
         {idea.format ? (
           <span className="rounded-full border border-rule bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
@@ -280,8 +283,14 @@ export function IdeaCard({ idea }: { idea: GeneratedIdea }) {
         </details>
       ) : null}
 
-      {/* 1-Click Founder Export Actions */}
+      {/* 1-Click Founder Export & Blueprint Page Actions */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Link
+          href={ideaPath(idea)}
+          className="inline-flex items-center gap-1 rounded-sm bg-navy px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo"
+        >
+          Full Blueprint →
+        </Link>
         <button
           type="button"
           onClick={() => handleCopy("spec")}
