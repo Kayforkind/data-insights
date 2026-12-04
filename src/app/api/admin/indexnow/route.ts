@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminSession } from "@/lib/adminAuth";
+import { isAdminRequest, isAdminSession } from "@/lib/adminAuth";
 import {
   notifyFreshInsightsContent,
   pushNavigatorsRootUrls,
@@ -8,8 +8,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  if (!(await isAdminSession())) {
+export async function GET(req: Request) {
+  if (!(isAdminRequest(req) || (await isAdminSession()))) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const ledger = await readIndexLedger();
@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await isAdminSession())) {
+  if (!(isAdminRequest(req) || (await isAdminSession()))) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

@@ -50,8 +50,8 @@ function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   };
 }
 
-test("106 configured sources include gov, markets, crypto, commodities, religion, cosmos, fraud safety, insurance, and industry feeds with accurate desk mapping", () => {
-  assert.equal(Object.keys(SOURCES).length, 106);
+test("120 configured sources include gov, markets, crypto, commodities, religion, cosmos, fraud safety, insurance, regional global, EU R&D, and US state feeds with accurate desk mapping", () => {
+  assert.equal(Object.keys(SOURCES).length, 120);
   for (const id of [
     "npr-politics",
     "thehill",
@@ -116,6 +116,20 @@ test("106 configured sources include gov, markets, crypto, commodities, religion
     "retail-dive",
     "healthcare-dive",
     "housingwire",
+    "abc-au",
+    "rba-au",
+    "disrupt-africa",
+    "african-biz",
+    "latamlist",
+    "mercopress",
+    "thehindu-tech",
+    "inc42",
+    "rbi-press",
+    "cern-courier",
+    "eso-space",
+    "ec-press",
+    "statescoop",
+    "routefifty",
   ] as const) {
     assert.ok(SOURCES[id], `Missing source ${id}`);
   }
@@ -137,6 +151,8 @@ test("106 configured sources include gov, markets, crypto, commodities, religion
   assert.equal(classifyCategories("FTC warns consumers about deepfake wire fraud scam campaign", "", "ftc-scams")[0], "Fraud & User Safety");
   assert.equal(classifyCategories("Reinsurers reprice wildfire catastrophe bonds ahead of renewal season", "", "insurance-jrnl")[0], "Insurance & Industries");
   assert.equal(classifyCategories("Port congestion slows manufacturing freight and retail inventory restocking", "", "supplychain-dive")[0], "Insurance & Industries");
+  assert.equal(classifyCategories("State CIO office modernizes municipal cloud portal", "", "statescoop")[0], "State Domestic");
+  assert.equal(classifyCategories("County transit agency upgrades regional bridges", "", "routefifty")[0], "State Domestic");
   assert.equal(
     hasDecisiveFounderSignal("Supreme Court weighs executive order on federal tariffs"),
     true,

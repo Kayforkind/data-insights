@@ -215,7 +215,21 @@ export type SourceId =
   | "mfg-dive"
   | "retail-dive"
   | "healthcare-dive"
-  | "housingwire";
+  | "housingwire"
+  | "abc-au"
+  | "rba-au"
+  | "disrupt-africa"
+  | "african-biz"
+  | "latamlist"
+  | "mercopress"
+  | "thehindu-tech"
+  | "inc42"
+  | "rbi-press"
+  | "cern-courier"
+  | "eso-space"
+  | "ec-press"
+  | "statescoop"
+  | "routefifty";
 
 export interface SourceMeta {
   id: SourceId;
@@ -330,6 +344,20 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   "retail-dive": { id: "retail-dive", label: "Retail Dive", accent: "#db2777" },
   "healthcare-dive": { id: "healthcare-dive", label: "Healthcare Dive", accent: "#0891b2" },
   housingwire: { id: "housingwire", label: "HousingWire (Real Estate)", accent: "#a16207" },
+  "abc-au": { id: "abc-au", label: "ABC News Australia", accent: "#0058cc" },
+  "rba-au": { id: "rba-au", label: "Reserve Bank of Australia", accent: "#1d428a" },
+  "disrupt-africa": { id: "disrupt-africa", label: "Disrupt Africa", accent: "#d97706" },
+  "african-biz": { id: "african-biz", label: "African Business", accent: "#b45309" },
+  latamlist: { id: "latamlist", label: "LatamList", accent: "#0d9488" },
+  mercopress: { id: "mercopress", label: "MercoPress LatAm", accent: "#1e40af" },
+  "thehindu-tech": { id: "thehindu-tech", label: "The Hindu Tech", accent: "#1d3557" },
+  inc42: { id: "inc42", label: "Inc42 India", accent: "#e11d48" },
+  "rbi-press": { id: "rbi-press", label: "Reserve Bank of India", accent: "#1e3a8a" },
+  "cern-courier": { id: "cern-courier", label: "CERN Courier", accent: "#0053a1" },
+  "eso-space": { id: "eso-space", label: "European Southern Observatory", accent: "#0284c7" },
+  "ec-press": { id: "ec-press", label: "European Commission Official", accent: "#003399" },
+  statescoop: { id: "statescoop", label: "StateScoop", accent: "#2563eb" },
+  routefifty: { id: "routefifty", label: "Route Fifty", accent: "#0f766e" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";

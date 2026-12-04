@@ -57,6 +57,9 @@ export const FAMILIES: FamilyMeta[] = [
       "dark-reading", "malwarebytes", "cpsc-recalls", "insurance-jrnl",
       "artemis-ins", "supplychain-dive", "mfg-dive", "retail-dive",
       "healthcare-dive", "housingwire",
+      "abc-au", "rba-au", "disrupt-africa", "african-biz",
+      "latamlist", "mercopress", "thehindu-tech", "inc42",
+      "rbi-press", "ec-press", "statescoop", "routefifty",
     ],
   },
   {
@@ -92,6 +95,7 @@ export const FAMILIES: FamilyMeta[] = [
       "census-gov", "fred-blog", "prb-pop", "pew-religion", "conv-religion",
       "nasa-universe", "nasa-breaking", "universe-today", "earthsky",
       "sciencedaily-sp", "sciencedaily-top", "smithsonian-sci",
+      "cern-courier", "eso-space",
     ],
   },
 ];

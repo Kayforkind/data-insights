@@ -4,6 +4,11 @@ import { readArchiveStories } from "./storyArchive";
 import { listPublicLaunches } from "./productLaunches";
 import { isSafePublicRecord } from "./contentSafety";
 import { storyPath } from "./storySlug";
+import { NEWS_CATEGORIES } from "./categories";
+import { categorySlug } from "./themes";
+import { SOURCES, TOPICS } from "./types";
+import { readIdeas } from "./ideaStore";
+import { ideaPath } from "./ideaSlug";
 
 /**
  * Instant Search Indexing Engine:
@@ -40,7 +45,10 @@ const BLOCKED_PATH_PREFIXES = [
 
 const HUB_PATHS = new Set([
   "/",
+  "/categories",
   "/trends",
+  "/analytics",
+  "/creators",
   "/report",
   "/weekly",
   "/ideas",
@@ -400,32 +408,61 @@ export async function notifyFreshInsightsContent(opts: {
   note?: string;
   timeoutMs?: number;
 } = {}): Promise<FreshNotifyResult> {
-  const [stories, launches] = await Promise.all([
+  const [stories, launches, ideas] = await Promise.all([
     readArchiveStories().catch(() => []),
     listPublicLaunches(undefined, "new").catch(() => []),
+    readIdeas().catch(() => []),
   ]);
 
   const hubUrls = [
     absUrl("/"),
     absUrl("/categories"),
     absUrl("/trends"),
+    absUrl("/analytics"),
+    absUrl("/creators"),
     absUrl("/report"),
     absUrl("/weekly"),
     absUrl("/ideas"),
     absUrl("/launch"),
+    absUrl("/sources"),
   ];
+
+  const categoryUrls = NEWS_CATEGORIES.filter(
+    (c) => c.id !== "Top News" && c.id !== "Other",
+  ).map((c) => absUrl(`/category/${categorySlug(c.id)}`));
+
+  const topicUrls = TOPICS.map((topic) =>
+    absUrl(`/topics/${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`),
+  );
+
+  const sourceUrls = Object.keys(SOURCES).map((id) => absUrl(`/sources/${id}`));
 
   const storyUrls = [...stories]
     .filter((s) => isSafePublicRecord(s.title, s.summary, s.url))
     .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, 40)
+    .slice(0, 60)
     .map((s) => absUrl(storyPath(s)));
+
+  const ideaUrls = [...ideas]
+    .filter((idea) => isSafePublicRecord(idea.title, idea.problem, idea.description))
+    .sort((a, b) => b.generatedAt - a.generatedAt)
+    .slice(0, 35)
+    .map((idea) => absUrl(ideaPath(idea)));
 
   const launchUrls = launches
     .slice(0, 15)
     .map((l) => absUrl(`/launch/${l.id}`));
 
-  const allUrls = [...(opts.extraUrls ?? []), ...hubUrls, ...launchUrls, ...storyUrls];
+  const allUrls = [
+    ...(opts.extraUrls ?? []),
+    ...hubUrls,
+    ...categoryUrls,
+    ...topicUrls,
+    ...sourceUrls,
+    ...ideaUrls,
+    ...launchUrls,
+    ...storyUrls,
+  ];
   const timeout = opts.timeoutMs ?? 5500;
 
   const [idx, websub] = await Promise.all([

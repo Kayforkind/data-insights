@@ -1029,6 +1029,21 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "retail-dive", fn: () => fetchRss("https://www.retaildive.com/feeds/news/", "retail-dive", ["retail", "commerce", "industries"], 10, cursors) },
     { id: "healthcare-dive", fn: () => fetchRss("https://www.healthcaredive.com/feeds/news/", "healthcare-dive", ["healthcare", "insurance", "industries"], 10, cursors) },
     { id: "housingwire", fn: () => fetchRss("https://www.housingwire.com/feed/", "housingwire", ["housing", "real-estate", "insurance"], 10, cursors) },
+    // P13: Regional Global (Oceania, Africa, LatAm, India), EU Deep R&D & US State/Municipal
+    { id: "abc-au", fn: () => fetchRss("https://www.abc.net.au/news/feed/51120/rss.xml", "abc-au", ["australia", "oceania", "international"], 10, cursors) },
+    { id: "rba-au", fn: () => fetchRss("https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "rba-au", ["australia", "central-bank", "rates"], 10, cursors) },
+    { id: "disrupt-africa", fn: () => fetchRss("https://disruptafrica.com/feed/", "disrupt-africa", ["africa", "startups", "fintech"], 10, cursors) },
+    { id: "african-biz", fn: () => fetchRss("https://african.business/feed", "african-biz", ["africa", "business", "trade"], 10, cursors) },
+    { id: "latamlist", fn: () => fetchRss("https://latamlist.com/feed/", "latamlist", ["latam", "startups", "venture"], 10, cursors) },
+    { id: "mercopress", fn: () => fetchRss("https://en.mercopress.com/rss/", "mercopress", ["latam", "trade", "commodities"], 10, cursors) },
+    { id: "thehindu-tech", fn: () => fetchRss("https://www.thehindu.com/sci-tech/technology/feeder/default.rss", "thehindu-tech", ["india", "tech", "policy"], 10, cursors) },
+    { id: "inc42", fn: () => fetchRss("https://inc42.com/feed/", "inc42", ["india", "startups", "saas"], 10, cursors) },
+    { id: "rbi-press", fn: () => fetchRss("https://rbi.org.in/pressreleases_rss.xml", "rbi-press", ["india", "central-bank", "fintech"], 10, cursors) },
+    { id: "cern-courier", fn: () => fetchRss("https://cerncourier.com/feed/", "cern-courier", ["physics", "research", "eu-rd"], 10, cursors) },
+    { id: "eso-space", fn: () => fetchRss("https://www.eso.org/public/news/feed/", "eso-space", ["cosmos", "galaxies", "astronomy"], 10, cursors) },
+    { id: "ec-press", fn: () => fetchRss("https://ec.europa.eu/commission/presscorner/api/rss?language=en", "ec-press", ["eu", "government", "grants"], 10, cursors) },
+    { id: "statescoop", fn: () => fetchRss("https://statescoop.com/feed/", "statescoop", ["us-states", "govtech", "procurement"], 10, cursors) },
+    { id: "routefifty", fn: () => fetchRss("https://www.routefifty.com/rss/all/", "routefifty", ["municipal", "state-policy", "infrastructure"], 10, cursors) },
   ];
 }
 

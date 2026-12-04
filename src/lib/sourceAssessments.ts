@@ -1569,6 +1569,132 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
     cadence: "hourly",
     access: { method: "RSS 2.0 feed (housingwire.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
   },
+  {
+    id: "abc-au",
+    coverage: ["Commodities & Macro", "Money Flows & Capital", "Jobs & Labor"],
+    description:
+      "ABC News Australia — public broadcaster covering Oceania policy, APAC trade, critical minerals, regional security, and technology.",
+    reliability: { type: "editorial", bias: "Australian public broadcaster newsroom.", quality: "high", notes: "Primary Oceania lens complementing US and European wires." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (abc.net.au/news/feed/51120/rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "rba-au",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Commodities & Macro"],
+    description:
+      "Reserve Bank of Australia — official central bank cash-rate decisions, monetary policy statements, and financial stability releases.",
+    reliability: { type: "editorial", bias: "Official Australian central bank communications.", quality: "high", notes: "Direct APAC rate-cycle and FX driver." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (rba.gov.au/rss/rss-cb-media-releases.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "disrupt-africa",
+    coverage: ["Startups & Funding", "Money Flows & Capital", "Web3 & Crypto"],
+    description:
+      "Disrupt Africa — African startup funding rounds, fintech expansion, logistics ventures, and regional tech ecosystems.",
+    reliability: { type: "editorial", bias: "Pan-African venture and startup newsroom.", quality: "high", notes: "High-signal emerging-market founder & fintech intelligence." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (disruptafrica.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "african-biz",
+    coverage: ["Money Flows & Capital", "Commodities & Macro", "Supply Chain & Industries"],
+    description:
+      "African Business — continental macroeconomics, infrastructure finance, energy corridors, trade agreements, and enterprise growth.",
+    reliability: { type: "editorial", bias: "Pan-African business and policy editorial desk.", quality: "high", notes: "Covers capital flows, infrastructure, and trade across 54 markets." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (african.business/feed)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "latamlist",
+    coverage: ["Startups & Funding", "Money Flows & Capital", "Web3 & Crypto"],
+    description:
+      "LatamList — Latin American venture capital, fintech launches, cross-border SaaS, and founder news across Brazil, Mexico, and Andean hubs.",
+    reliability: { type: "editorial", bias: "Latin America venture & startup newsroom.", quality: "high", notes: "Tracks regional deals, payments rails, and B2B launches." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (latamlist.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "mercopress",
+    coverage: ["Commodities & Macro", "Supply Chain & Industries", "Demographics & Immigration"],
+    description:
+      "MercoPress — South Atlantic & Mercosur trade, agriculture/energy commodities, shipping corridors, and regional policy.",
+    reliability: { type: "editorial", bias: "South American regional wire.", quality: "high", notes: "Strong coverage of LatAm trade blocs, commodities, and macro." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (en.mercopress.com/rss/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "thehindu-tech",
+    coverage: ["Artificial Intelligence", "Developer Tools", "Consumer Tech"],
+    description:
+      "The Hindu Science & Technology — Indian digital public infrastructure (DPI), enterprise IT, telecom regulation, and deep-tech research.",
+    reliability: { type: "editorial", bias: "Major Indian national broadsheet tech desk.", quality: "high", notes: "Tracks South Asia tech policy, AI adoption, and telecom shifts." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (thehindu.com/sci-tech/technology/feeder/default.rss)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "inc42",
+    coverage: ["Startups & Funding", "Money Flows & Capital", "Artificial Intelligence"],
+    description:
+      "Inc42 — India startup funding tracker, SaaS IPOs, quick-commerce, fintech regulation, and founder intelligence.",
+    reliability: { type: "editorial", bias: "Indian startup and venture trade media.", quality: "high", notes: "Primary deal-flow and consumer/SaaS barometer for South Asia." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (inc42.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "rbi-press",
+    coverage: ["Stocks & Equities", "Money Flows & Capital", "Cybercrime, Fraud & Safety"],
+    description:
+      "Reserve Bank of India — official monetary policy, UPI/payments regulations, banking supervision, and FX liquidity announcements.",
+    reliability: { type: "editorial", bias: "Official Indian central bank press releases.", quality: "high", notes: "Primary regulatory signal for India fintech, banking, and macro." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (rbi.org.in/pressreleases_rss.xml)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "cern-courier",
+    coverage: ["Research", "Quantum Computing", "Hardware & Chips"],
+    description:
+      "CERN Courier — European particle physics, detector engineering, superconducting magnets, accelerator R&D, and open scientific computing.",
+    reliability: { type: "peer-reviewed", bias: "International high-energy physics community journal.", quality: "high", notes: "Frontier physics instrumentation and computing breakthroughs." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (cerncourier.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "eso-space",
+    coverage: ["Stars, Galaxies & Cosmos", "Research", "Space Tech"],
+    description:
+      "European Southern Observatory (ESO) — Very Large Telescope (VLT) and ELT discoveries across exoplanets, black holes, and distant galaxies.",
+    reliability: { type: "peer-reviewed", bias: "Intergovernmental European astronomy observatory.", quality: "high", notes: "Primary southern-hemisphere observatory releases and datasets." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (eso.org/public/news/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "ec-press",
+    coverage: ["Money Flows & Capital", "Data & Analytics", "Climate Tech"],
+    description:
+      "European Commission Official Presscorner — EU regulatory proposals, Horizon Europe R&D grants, digital-markets enforcement, and trade rulings.",
+    reliability: { type: "editorial", bias: "Official European Union executive press service.", quality: "high", notes: "Primary EU policy, R&D funding, and antitrust enforcement wire." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (ec.europa.eu/commission/presscorner/api/rss?language=en)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "statescoop",
+    coverage: ["Cybersecurity", "Data & Analytics", "Artificial Intelligence"],
+    description:
+      "StateScoop — US state and local government IT modernization, civic cybersecurity, public-sector AI procurement, and state CIO initiatives.",
+    reliability: { type: "editorial", bias: "US state & local public-sector tech trade press.", quality: "high", notes: "Direct window into state-level RFPs, GovTech budgets, and cyber defense." },
+    cadence: "daily",
+    access: { method: "RSS 2.0 feed (statescoop.com/feed/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
+  {
+    id: "routefifty",
+    coverage: ["Supply Chain & Industries", "Jobs & Labor", "Data & Analytics"],
+    description:
+      "Route Fifty — US city, county, and state infrastructure, municipal budgets, transit, housing policy, and public-sector workforce trends.",
+    reliability: { type: "editorial", bias: "US state & municipal governance newsroom.", quality: "high", notes: "Surfaces local infrastructure contracts, municipal policy, and civic bottlenecks." },
+    cadence: "hourly",
+    access: { method: "RSS 2.0 feed (routefifty.com/rss/all/)", auth: "None (public)", rateLimit: "None documented", failureMode: "Feed unavailable — skipped." },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----

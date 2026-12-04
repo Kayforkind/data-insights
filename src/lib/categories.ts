@@ -351,6 +351,7 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "github-blog":
     case "lobsters":
     case "arstechnica":
+    case "thehindu-tech":
       return "Software & Dev";
     case "openai-news":
     case "deepmind-blog":
@@ -361,6 +362,9 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "rest-of-world":
     case "sifted":
     case "fast-company":
+    case "disrupt-africa":
+    case "latamlist":
+    case "inc42":
       return "Startups & Products";
     case "youtube":
     case "instagram":
@@ -375,6 +379,7 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "phys-org":
     case "nist-news":
     case "nsf-news":
+    case "cern-courier":
       return "Research";
     case "arxiv-robotics":
       return "Robotics & Makers";
@@ -401,6 +406,7 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "sciencedaily-sp":
     case "sciencedaily-top":
     case "smithsonian-sci":
+    case "eso-space":
       return "Cosmos & Discoveries";
     case "insurance-jrnl":
     case "artemis-ins":
@@ -416,7 +422,11 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "federal-register":
     case "uk-gov":
     case "eu-parliament":
+    case "ec-press":
       return "Politics";
+    case "statescoop":
+    case "routefifty":
+      return "State Domestic";
     case "bbc-world":
     case "dw-world":
     case "france24":
@@ -424,9 +434,12 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "scmp":
     case "cna-asia":
     case "un-news":
+    case "abc-au":
+    case "mercopress":
       return "International";
     case "techcrunch":
     case "nikkei-asia":
+    case "african-biz":
       return "Business & Finance";
     case "cnbc-finance":
     case "marketwatch":
@@ -434,6 +447,8 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
     case "sec-press":
     case "fed-press":
     case "ecb-press":
+    case "rba-au":
+    case "rbi-press":
       return "Stocks & Markets";
     case "investing-comm":
     case "oilprice":
