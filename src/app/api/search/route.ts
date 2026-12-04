@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readArchiveStories } from "@/lib/storyArchive";
+import { readAllSearchableStories } from "@/lib/storyArchive";
 import { ensureStories } from "@/lib/report-server";
 import { searchStories } from "@/lib/search";
 import type { NewsCategory, Topic } from "@/lib/types";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/search?q=&category=&topic=&limit=&offset=
- * Weighted lexical search over the append-only archive (public live posts).
+ * Weighted lexical search across hot + permanently vaulted archive stories.
  */
 export async function GET(req: Request) {
   await ensureStories();
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: "missing q" }, { status: 400 });
   }
 
-  const { total, hits } = searchStories(await readArchiveStories(), q, {
+  const { total, hits } = searchStories(await readAllSearchableStories(), q, {
     ...(category ? { category } : {}),
     ...(topic ? { topic } : {}),
     limit: Number(params.get("limit")) || 20,

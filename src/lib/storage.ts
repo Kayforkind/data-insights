@@ -325,9 +325,16 @@ export async function readDoc<T>(
 }
 
 /** Serialize + persist a JSON document atomically (cache warmed in place). */
-export async function writeDoc(name: string, value: unknown): Promise<void> {
+export async function writeDoc(
+  name: string,
+  value: unknown,
+  opts?: { compact?: boolean },
+): Promise<void> {
   const store = docStore();
-  await store.write(name, JSON.stringify(value, null, 2));
+  const serialized = opts?.compact
+    ? JSON.stringify(value)
+    : JSON.stringify(value, null, 2);
+  await store.write(name, serialized);
   if (store.stat) {
     const token = await store.stat(name);
     const cache = docParseCache.get(store);

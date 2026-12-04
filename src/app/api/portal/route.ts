@@ -21,11 +21,13 @@ export async function GET(req: Request) {
 
   // readArchiveStories() already drops brand marks and repeated images, so no
   // two cards — here or on the next page — show the same picture.
-  const stories = (await readArchiveStories()).slice(offset, offset + limit);
+  const allHot = await readArchiveStories();
+  const stories = allHot.slice(offset, offset + limit);
   return NextResponse.json(
     {
       rights: UNLICENSED_SURFACE,
-      total: await archiveCount(),
+      total: allHot.length,
+      archiveTotal: await archiveCount(),
       offset,
       limit,
       cards: stories.map(portalCard),

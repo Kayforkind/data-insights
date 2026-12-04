@@ -1,5 +1,13 @@
 import { readDoc, writeDoc } from "./storage";
-import type { ReportEvent, SocialPulse, StoryEnrichment, SourceId, StoryRevision } from "./types";
+import type {
+  NewsCategory,
+  ReportEvent,
+  SocialPulse,
+  SourceId,
+  StoryEnrichment,
+  StoryRevision,
+  Topic,
+} from "./types";
 import type { StoryFingerprint } from "./incremental";
 import { classifyCategories } from "./categories";
 import { decodeEntities } from "./rights";
@@ -8,22 +16,97 @@ import { applyStoryImagePlan } from "./storyImageQuality";
 import { findCanonicalDuplicate, titleKey } from "./dedup";
 
 /**
- * Persistent, append-only story archive (JSON on disk — the local store).
+ * Persistent hot + sharded-cold story archive.
  *
- * Page loads read from here. Network ingest (scheduler / Refresh) upserts only
- * new or rewritten stories by stable id and never deletes existing ones, so
- * the river survives feed rollover.
+ * `stories.json` keeps the newest `HOT_STORY_LIMIT` (2,000) stories for fast
+ * home/board rendering. Whenever ingest exceeds the hot window, older stories
+ * are spilled cleanly into monthly/sequential cold shards
+ * (`stories-vault-YYYY-MM-01.json`, capped at 1,500 stories each), indexed in
+ * `stories-vault-index.json`, and indexed for full-text search in quarterly
+ * directory docs (`stories-vault-dir-YYYY-QN.json`) **before** trimming the
+ * hot window — so zero stories ever roll off or get deleted.
  */
 
 const STORIES_DOC = "stories.json";
+const VAULT_INDEX_DOC = "stories-vault-index.json";
+const VAULT_SHARD_PREFIX = "stories-vault-";
+const VAULT_DIR_PREFIX = "stories-vault-dir-";
 
-/** Hard safety valve so the file cannot grow forever (years of stories). */
-const MAX_STORIES = 2_000;
+/** Fast hot working set held in `stories.json`. */
+export const HOT_STORY_LIMIT = 2_000;
+
+/** Hard cap per cold shard so every KV value stays ~3–4.5 MB (<25 MB limit). */
+export const MAX_STORIES_PER_SHARD = 1_500;
 
 type Archive = {
   stories: Record<string, ReportEvent>;
   updatedAt: number;
 };
+
+export interface VaultShardMeta {
+  shard: string;
+  month: string;
+  count: number;
+  oldestAt: number;
+  newestAt: number;
+  updatedAt: number;
+}
+
+export interface StoryVaultIndex {
+  byId: Record<string, string>;
+  shards: Record<string, VaultShardMeta>;
+  quarters: string[];
+  updatedAt: number;
+}
+
+export interface StoryVaultShard {
+  shard: string;
+  month: string;
+  stories: Record<string, ReportEvent>;
+  updatedAt: number;
+}
+
+export interface VaultDirectoryEntry {
+  id: string;
+  title: string;
+  url: string;
+  source: SourceId;
+  publishedAt: number;
+  summary: string;
+  excerpt?: string;
+  categories?: NewsCategory[];
+  topics: Topic[];
+  entities?: string[];
+  significance?: string;
+  shard: string;
+}
+
+interface VaultDirectoryDoc {
+  quarter: string;
+  entries: Record<string, VaultDirectoryEntry>;
+  updatedAt: number;
+}
+
+export interface ArchiveStats {
+  hotCount: number;
+  vaultCount: number;
+  totalCount: number;
+  vaultShardCount: number;
+  shards: VaultShardMeta[];
+  updatedAt: number;
+}
+
+function utcMonthKey(ms: number): string {
+  const d = new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now());
+  return d.toISOString().slice(0, 7);
+}
+
+function utcQuarterKey(ms: number): string {
+  const d = new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now());
+  const y = d.getUTCFullYear();
+  const q = Math.floor(d.getUTCMonth() / 3) + 1;
+  return `${y}-Q${q}`;
+}
 
 /** Normalize a URL before hashing so feed variants of the same story collide. */
 function normalizeUrl(raw: string): string {
@@ -58,15 +141,164 @@ export function stableStoryId(source: SourceId, url: string): string {
 
 let queue: Promise<unknown> = Promise.resolve();
 
-async function readArchive(): Promise<Archive> {
-  const parsed = await readDoc<Archive>(STORIES_DOC);
+async function readArchive(fresh = false): Promise<Archive> {
+  const parsed = await readDoc<Archive>(STORIES_DOC, { fresh });
   if (parsed && typeof parsed === "object" && parsed.stories) return parsed;
   // First run or corrupted file — start fresh.
   return { stories: {}, updatedAt: 0 };
 }
 
 async function writeArchive(archive: Archive): Promise<void> {
-  await writeDoc(STORIES_DOC, archive);
+  await writeDoc(STORIES_DOC, archive, { compact: true });
+}
+
+async function readVaultIndex(fresh = false): Promise<StoryVaultIndex> {
+  const parsed = await readDoc<StoryVaultIndex>(VAULT_INDEX_DOC, { fresh });
+  if (parsed && typeof parsed === "object" && parsed.byId && parsed.shards) {
+    return {
+      byId: parsed.byId,
+      shards: parsed.shards,
+      quarters: Array.isArray(parsed.quarters) ? parsed.quarters : [],
+      updatedAt: parsed.updatedAt ?? 0,
+    };
+  }
+  return { byId: {}, shards: {}, quarters: [], updatedAt: 0 };
+}
+
+function selectShardForMonth(
+  index: StoryVaultIndex,
+  month: string,
+  maxPerShard: number,
+): string {
+  const existing = Object.values(index.shards)
+    .filter((s) => s.month === month)
+    .sort((a, b) => a.shard.localeCompare(b.shard));
+  for (let i = existing.length - 1; i >= 0; i -= 1) {
+    if (existing[i].count < maxPerShard) return existing[i].shard;
+  }
+  const nextNum = existing.length + 1;
+  return `${month}-${String(nextNum).padStart(2, "0")}`;
+}
+
+function toDirectoryEntry(story: ReportEvent, shard: string): VaultDirectoryEntry {
+  return {
+    id: story.id,
+    title: story.title,
+    url: story.url,
+    source: story.source,
+    publishedAt: story.publishedAt,
+    summary: story.summary.slice(0, 400),
+    ...(story.excerpt ? { excerpt: story.excerpt.slice(0, 280) } : {}),
+    ...(story.categories?.length ? { categories: story.categories } : {}),
+    topics: story.topics,
+    ...(story.enrichment?.entities?.length
+      ? { entities: story.enrichment.entities.slice(0, 12) }
+      : {}),
+    ...(story.enrichment?.significance
+      ? { significance: story.enrichment.significance.slice(0, 220) }
+      : {}),
+    shard,
+  };
+}
+
+function recomputeShardMeta(shardKey: string, doc: StoryVaultShard, now: number): VaultShardMeta {
+  const stories = Object.values(doc.stories);
+  let oldestAt = Number.POSITIVE_INFINITY;
+  let newestAt = 0;
+  for (const s of stories) {
+    if (s.publishedAt < oldestAt) oldestAt = s.publishedAt;
+    if (s.publishedAt > newestAt) newestAt = s.publishedAt;
+  }
+  return {
+    shard: shardKey,
+    month: doc.month,
+    count: stories.length,
+    oldestAt: Number.isFinite(oldestAt) ? oldestAt : now,
+    newestAt,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Persist overflow stories into sharded KV documents + quarterly search
+ * directories and update `stories-vault-index.json` **before** the hot archive
+ * trims them out — preserving zero-roll-off crash safety.
+ */
+async function spillStoriesToVault(
+  overflow: ReportEvent[],
+  index: StoryVaultIndex,
+  maxPerShard: number,
+): Promise<void> {
+  if (overflow.length === 0) return;
+  const now = Date.now();
+  const shardCache = new Map<string, StoryVaultShard>();
+  const dirCache = new Map<string, VaultDirectoryDoc>();
+
+  const loadShard = async (shardKey: string, month: string): Promise<StoryVaultShard> => {
+    const cached = shardCache.get(shardKey);
+    if (cached) return cached;
+    const disk = await readDoc<StoryVaultShard>(`${VAULT_SHARD_PREFIX}${shardKey}.json`, { fresh: true });
+    const doc: StoryVaultShard =
+      disk && typeof disk === "object" && disk.stories
+        ? disk
+        : { shard: shardKey, month, stories: {}, updatedAt: now };
+    shardCache.set(shardKey, doc);
+    return doc;
+  };
+
+  const loadDir = async (quarter: string): Promise<VaultDirectoryDoc> => {
+    const cached = dirCache.get(quarter);
+    if (cached) return cached;
+    const disk = await readDoc<VaultDirectoryDoc>(`${VAULT_DIR_PREFIX}${quarter}.json`, { fresh: true });
+    const doc: VaultDirectoryDoc =
+      disk && typeof disk === "object" && disk.entries
+        ? disk
+        : { quarter, entries: {}, updatedAt: now };
+    dirCache.set(quarter, doc);
+    return doc;
+  };
+
+  for (const story of overflow) {
+    if (!story?.id) continue;
+    const month = utcMonthKey(story.publishedAt);
+    const assigned = index.byId[story.id];
+    const shardKey = assigned ?? selectShardForMonth(index, month, maxPerShard);
+    const shardDoc = await loadShard(shardKey, index.shards[shardKey]?.month ?? month);
+    const prev = shardDoc.stories[story.id];
+    shardDoc.stories[story.id] = prev
+      ? {
+          ...prev,
+          ...story,
+          enrichment: prev.enrichment ?? story.enrichment,
+          revisions: prev.revisions ?? story.revisions,
+          socialPulse: mergeSocialPulse(story.socialPulse, prev.socialPulse),
+        }
+      : story;
+    shardDoc.updatedAt = now;
+
+    index.byId[story.id] = shardKey;
+    index.shards[shardKey] = recomputeShardMeta(shardKey, shardDoc, now);
+
+    const quarter = utcQuarterKey(story.publishedAt);
+    const dirDoc = await loadDir(quarter);
+    dirDoc.entries[story.id] = toDirectoryEntry(shardDoc.stories[story.id], shardKey);
+    dirDoc.updatedAt = now;
+    if (!index.quarters.includes(quarter)) {
+      index.quarters.push(quarter);
+    }
+  }
+
+  index.quarters.sort().reverse();
+  index.updatedAt = now;
+
+  // Write Shard -> Quarterly Search Dir -> Vault Index before hot trim.
+  for (const [shardKey, doc] of shardCache) {
+    await writeDoc(`${VAULT_SHARD_PREFIX}${shardKey}.json`, doc, { compact: true });
+  }
+  for (const [quarter, doc] of dirCache) {
+    await writeDoc(`${VAULT_DIR_PREFIX}${quarter}.json`, doc, { compact: true });
+  }
+  await writeDoc(VAULT_INDEX_DOC, index, { compact: true });
 }
 
 /** Syndication window: the same wire story appears across sources within days. */
@@ -115,9 +347,17 @@ export function mergeSocialPulse(
  * its `alsoOn`, so the archive doesn't grow duplicate cards. Returns how many
  * brand-new stories were added.
  */
-export async function mergeStoriesIntoArchive(events: ReportEvent[]): Promise<number> {
+export async function mergeStoriesIntoArchive(
+  events: ReportEvent[],
+  opts?: { hotLimit?: number; maxPerShard?: number },
+): Promise<number> {
+  const hotLimit = Math.max(1, opts?.hotLimit ?? HOT_STORY_LIMIT);
+  const maxPerShard = Math.max(1, opts?.maxPerShard ?? MAX_STORIES_PER_SHARD);
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const [archive, vaultIndex] = await Promise.all([
+      readArchive(true),
+      readVaultIndex(true),
+    ]);
     let added = 0;
     for (const event of events) {
       if (!event?.id) continue;
@@ -143,6 +383,10 @@ export async function mergeStoriesIntoArchive(events: ReportEvent[]): Promise<nu
         };
         continue;
       }
+      // Already archived permanently in a cold vault shard — never duplicate back into hot.
+      if (vaultIndex.byId[event.id]) {
+        continue;
+      }
       // Brand-new story: is it the same wire story already archived from a
       // different source? Compare only against a recent window for speed.
       const candidates = Object.values(archive.stories).filter(
@@ -162,12 +406,15 @@ export async function mergeStoriesIntoArchive(events: ReportEvent[]): Promise<nu
       added += 1;
       archive.stories[event.id] = event;
     }
-    // Enforce the safety cap by dropping the very oldest stories only.
+    // Keep the hot working window bounded at `hotLimit`, spilling overflow to
+    // permanent monthly KV shards BEFORE trimming hot storage (zero roll-off).
     const all = Object.values(archive.stories).sort(
       (a, b) => b.publishedAt - a.publishedAt,
     );
-    if (all.length > MAX_STORIES) {
-      const keep = new Set(all.slice(0, MAX_STORIES).map((s) => s.id));
+    if (all.length > hotLimit) {
+      const overflow = all.slice(hotLimit);
+      await spillStoriesToVault(overflow, vaultIndex, maxPerShard);
+      const keep = new Set(all.slice(0, hotLimit).map((s) => s.id));
       archive.stories = Object.fromEntries(
         Object.entries(archive.stories).filter(([id]) => keep.has(id)),
       );
@@ -203,8 +450,93 @@ export async function readArchiveStories(): Promise<ReportEvent[]> {
 export async function readStory(id: string): Promise<ReportEvent | null> {
   if (!/^[a-z0-9-]+$/i.test(id)) return null;
   const archive = await readArchive();
-  const story = archive.stories[id];
-  return story ? backfillCategories(story) : null;
+  const hot = archive.stories[id];
+  if (hot) return backfillCategories(hot);
+
+  const index = await readVaultIndex();
+  const shardKey = index.byId[id];
+  if (!shardKey) return null;
+  const shard = await readDoc<StoryVaultShard>(`${VAULT_SHARD_PREFIX}${shardKey}.json`);
+  const cold = shard?.stories?.[id];
+  return cold ? backfillCategories(cold) : null;
+}
+
+/** Read one permanent vault shard (`YYYY-MM-NN`), newest first. */
+export async function readVaultShard(shard: string): Promise<ReportEvent[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(shard)) return [];
+  const doc = await readDoc<StoryVaultShard>(`${VAULT_SHARD_PREFIX}${shard}.json`);
+  if (!doc || typeof doc !== "object" || !doc.stories) return [];
+  return Object.values(doc.stories)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .map((s) => backfillCategories(s));
+}
+
+function directoryEntryToSearchableStory(entry: VaultDirectoryEntry): ReportEvent {
+  const hasEnrichMeta = Boolean(entry.entities?.length || entry.significance);
+  return backfillCategories({
+    id: entry.id,
+    source: entry.source,
+    title: entry.title,
+    url: entry.url,
+    publishedAt: entry.publishedAt,
+    who: "",
+    what: entry.title,
+    when: "",
+    where: "",
+    why: entry.significance ?? entry.summary,
+    how: "",
+    summary: entry.summary,
+    ...(entry.excerpt ? { excerpt: entry.excerpt } : {}),
+    contentBasis: "api-metadata",
+    impacts: [],
+    signals: [],
+    ideasWorthExploring: [],
+    whatToWatch: [],
+    ...(entry.categories?.length ? { categories: entry.categories } : {}),
+    topics: entry.topics ?? [],
+    ...(hasEnrichMeta
+      ? {
+          enrichment: {
+            summary: entry.summary,
+            keyPoints: [],
+            significance: entry.significance ?? "",
+            entities: entry.entities ?? [],
+            sentiment: "neutral",
+            impactScore: 50,
+            confidence: "medium",
+            whatToWatch: [],
+            model: "vault-directory",
+            generatedAt: entry.publishedAt,
+          },
+        }
+      : {}),
+  });
+}
+
+/**
+ * Full searchable corpus across the hot window plus up to `maxQuarters`
+ * permanent cold vault directory shards (deduplicated, hot wins).
+ */
+export async function readAllSearchableStories(maxQuarters = 8): Promise<ReportEvent[]> {
+  const [hot, index] = await Promise.all([readArchiveStories(), readVaultIndex()]);
+  if (index.quarters.length === 0) return hot;
+
+  const seen = new Set(hot.map((s) => s.id));
+  const quarterIds = index.quarters.slice(0, maxQuarters);
+  const dirs = await Promise.all(
+    quarterIds.map((q) => readDoc<VaultDirectoryDoc>(`${VAULT_DIR_PREFIX}${q}.json`)),
+  );
+
+  const combined = [...hot];
+  for (const dir of dirs) {
+    if (!dir || typeof dir !== "object" || !dir.entries) continue;
+    for (const entry of Object.values(dir.entries)) {
+      if (!entry?.id || seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      combined.push(directoryEntryToSearchableStory(entry));
+    }
+  }
+  return combined.sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
 /** Stories archived before categories existed get classified on read; titles
@@ -224,18 +556,37 @@ function backfillCategories(story: ReportEvent): ReportEvent {
   return { ...story, title, categories, imageUrl };
 }
 
-/** Persist AI analysis for one story (merge-safe: only touches enrichment). */
+/** Persist AI analysis for one story (hot archive or permanent cold shard). */
 export async function updateStoryEnrichment(
   id: string,
   enrichment: StoryEnrichment,
 ): Promise<void> {
   if (!/^[a-z0-9-]+$/i.test(id)) return;
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const archive = await readArchive(true);
     const story = archive.stories[id];
-    if (!story) return;
-    archive.stories[id] = { ...story, enrichment };
-    await writeArchive(archive);
+    if (story) {
+      archive.stories[id] = { ...story, enrichment };
+      await writeArchive(archive);
+      return;
+    }
+    const index = await readVaultIndex(true);
+    const shardKey = index.byId[id];
+    if (!shardKey) return;
+    const shard = await readDoc<StoryVaultShard>(`${VAULT_SHARD_PREFIX}${shardKey}.json`, { fresh: true });
+    const cold = shard?.stories?.[id];
+    if (!shard || !cold) return;
+    const updatedStory: ReportEvent = { ...cold, enrichment };
+    shard.stories[id] = updatedStory;
+    shard.updatedAt = Date.now();
+    await writeDoc(`${VAULT_SHARD_PREFIX}${shardKey}.json`, shard, { compact: true });
+    const quarter = utcQuarterKey(updatedStory.publishedAt);
+    const dir = await readDoc<VaultDirectoryDoc>(`${VAULT_DIR_PREFIX}${quarter}.json`, { fresh: true });
+    if (dir && dir.entries[id]) {
+      dir.entries[id] = toDirectoryEntry(updatedStory, shardKey);
+      dir.updatedAt = shard.updatedAt;
+      await writeDoc(`${VAULT_DIR_PREFIX}${quarter}.json`, dir, { compact: true });
+    }
   });
   queue = run.catch(() => undefined);
   return run;
@@ -245,7 +596,7 @@ export async function updateStoryEnrichment(
 export async function patchStoryImagePrompt(id: string, prompt: string): Promise<void> {
   if (!/^[a-z0-9-]+$/i.test(id)) return;
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const archive = await readArchive(true);
     const story = archive.stories[id];
     if (!story) return;
     archive.stories[id] = { ...story, storyImagePrompt: prompt };
@@ -264,7 +615,7 @@ export async function patchStoryFoundImage(
 ): Promise<number> {
   if (updates.length === 0) return 0;
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const archive = await readArchive(true);
     let n = 0;
     for (const { id, imageUrl, credit } of updates) {
       const story = archive.stories[id];
@@ -288,11 +639,22 @@ export async function updateStorySocialPulse(
 ): Promise<void> {
   if (!/^[a-z0-9-]+$/i.test(id)) return;
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const archive = await readArchive(true);
     const story = archive.stories[id];
-    if (!story) return;
-    archive.stories[id] = { ...story, socialPulse };
-    await writeArchive(archive);
+    if (story) {
+      archive.stories[id] = { ...story, socialPulse };
+      await writeArchive(archive);
+      return;
+    }
+    const index = await readVaultIndex(true);
+    const shardKey = index.byId[id];
+    if (!shardKey) return;
+    const shard = await readDoc<StoryVaultShard>(`${VAULT_SHARD_PREFIX}${shardKey}.json`, { fresh: true });
+    const cold = shard?.stories?.[id];
+    if (!shard || !cold) return;
+    shard.stories[id] = { ...cold, socialPulse };
+    shard.updatedAt = Date.now();
+    await writeDoc(`${VAULT_SHARD_PREFIX}${shardKey}.json`, shard, { compact: true });
   });
   queue = run.catch(() => undefined);
   return run;
@@ -303,7 +665,7 @@ export async function patchStoryImages(
 ): Promise<number> {
   if (updates.length === 0) return 0;
   const run = queue.then(async () => {
-    const archive = await readArchive();
+    const archive = await readArchive(true);
     let n = 0;
     for (const { id, imageUrl } of updates) {
       const story = archive.stories[id];
@@ -321,15 +683,35 @@ export async function patchStoryImages(
   return run;
 }
 
+/** Hot window + permanent cold vault statistics. */
+export async function archiveStats(): Promise<ArchiveStats> {
+  const [archive, index] = await Promise.all([readArchive(), readVaultIndex()]);
+  const hotIds = new Set(Object.keys(archive.stories));
+  let vaultCount = 0;
+  for (const id of Object.keys(index.byId)) {
+    if (!hotIds.has(id)) vaultCount += 1;
+  }
+  const shards = Object.values(index.shards).sort(
+    (a, b) => b.newestAt - a.newestAt || b.shard.localeCompare(a.shard),
+  );
+  return {
+    hotCount: hotIds.size,
+    vaultCount,
+    totalCount: hotIds.size + vaultCount,
+    vaultShardCount: shards.length,
+    shards,
+    updatedAt: Math.max(archive.updatedAt || 0, index.updatedAt || 0),
+  };
+}
+
 export async function archiveCount(): Promise<number> {
-  const archive = await readArchive();
-  return Object.keys(archive.stories).length;
+  return (await archiveStats()).totalCount;
 }
 
 /** Last time a merge wrote the archive (0 if it has never been written). */
 export async function archiveUpdatedAt(): Promise<number> {
-  const archive = await readArchive();
-  return archive.updatedAt;
+  const [archive, index] = await Promise.all([readArchive(), readVaultIndex()]);
+  return Math.max(archive.updatedAt || 0, index.updatedAt || 0);
 }
 
 /** Compact map used to skip unchanged feed items during incremental ingest. */

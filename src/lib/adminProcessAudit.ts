@@ -107,8 +107,9 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
       "7-day syndication clustering merges matching events into one canonical story listing other outlets under alsoOn.",
       "Headline rewrites by publishers are logged transparently under revisions[] rather than silently overwritten.",
       "Deterministic 18-desk taxonomy + founder-relevance weights prioritize AI, Security, Infra, Funding & Biotech over consumer deal fluff.",
+      "Stories past the 2,000 hot window auto-spill into permanent 1,500-story KV cold shards (stories-vault-YYYY-MM-01.json) + quarterly search indexes before trimming — zero stories ever roll off.",
     ],
-    outputs: ["stories.json (append-only, cap 2,000)", "5W1H + Desk Labels", "Founder Relevance Score"],
+    outputs: ["stories.json (2,000 hot) + stories-vault-* (permanent, 0 roll-off)", "5W1H + Desk Labels", "Founder Relevance Score"],
   },
   {
     step: "03",
@@ -136,7 +137,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
       "passesIdeaGate rejects generic filler and bans legacy 'Productize:' headline stubs.",
       "ideaConvictionScore (1–99) ranks genuine AI Venture Briefs ahead of deterministic structured blueprints so /ideas defaults to highest-conviction opportunities.",
     ],
-    outputs: ["ideas.json (cap 2,000)", "/ideas Conviction Board", "Story-linked Venture Cards"],
+    outputs: ["ideas.json (2,000 hot) + ideas-vault-* (permanent, 0 roll-off)", "/ideas Conviction Board", "Story-linked Venture Cards"],
   },
   {
     step: "05",

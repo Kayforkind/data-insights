@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { SearchClient } from "@/components/search/SearchClient";
-import { readArchiveStories } from "@/lib/storyArchive";
+import { archiveCount, readArchiveStories } from "@/lib/storyArchive";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,10 @@ export default async function SearchPage({
 }) {
   const sp = await searchParams;
   const initialQuery = typeof sp.q === "string" ? sp.q.trim() : "";
-  const allStories = await readArchiveStories();
+  const [allStories, totalArchived] = await Promise.all([
+    readArchiveStories(),
+    archiveCount(),
+  ]);
   const recentStories = allStories
     .slice()
     .sort((a, b) => b.publishedAt - a.publishedAt)
@@ -47,8 +50,8 @@ export default async function SearchPage({
           Find anything the engine has seen
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
-          Weighted full-text search over {allStories.length.toLocaleString("en-US")} archived stories — titles count most, then topics,
-          sections and assessment entities. Nothing is deleted, so old stories stay findable.
+          Weighted full-text search over {totalArchived.toLocaleString("en-US")} permanently archived stories — titles count most, then topics,
+          sections and assessment entities. Older stories spill into permanent cold shards instead of rolling off, so every signal stays findable.
         </p>
         <div className="mt-6">
           <SearchClient recentStories={recentStories} initialQuery={initialQuery} />

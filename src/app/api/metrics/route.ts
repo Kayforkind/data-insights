@@ -3,8 +3,8 @@ import { schedulerHealth } from "@/lib/scheduler";
 import { getSourceHealthAll, sourceHealthSummary } from "@/lib/sourceHealth";
 import { providerMetrics } from "@/lib/enrich";
 import { ingestionRunSummary } from "@/lib/rawLog";
-import { archiveCount } from "@/lib/storyArchive";
-import { ideaCount } from "@/lib/ideaStore";
+import { archiveStats } from "@/lib/storyArchive";
+import { ideaStats } from "@/lib/ideaStore";
 import { readThemes } from "@/lib/themeStore";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +12,12 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/metrics — observability export (JSON).
  * Scheduler heartbeat, per-source health, LLM provider counters, raw-run
- * retention summary, and archive sizes. Values only; never credentials.
+ * retention summary, and archive sizes (hot + permanent cold vault).
  */
 export async function GET() {
-  const [archive, ideas, themes, raw, provider] = await Promise.all([
-    archiveCount(),
-    ideaCount(),
+  const [storyStats, ideaArchiveStats, themes, raw, provider] = await Promise.all([
+    archiveStats(),
+    ideaStats(),
     readThemes(),
     ingestionRunSummary(),
     Promise.resolve(providerMetrics()),
@@ -27,7 +27,16 @@ export async function GET() {
     {
       process: { uptimeSec: Math.round(process.uptime()), at: Date.now() },
       scheduler: schedulerHealth(),
-      storage: { archive, ideas: await ideas, themes: themes.length },
+      storage: {
+        archive: storyStats.totalCount,
+        archiveHot: storyStats.hotCount,
+        archiveVault: storyStats.vaultCount,
+        archiveShards: storyStats.vaultShardCount,
+        ideas: ideaArchiveStats.totalCount,
+        ideasHot: ideaArchiveStats.hotCount,
+        ideasVault: ideaArchiveStats.vaultCount,
+        themes: themes.length,
+      },
       rawIngestion: raw,
       sources: {
         summary: sourceHealthSummary(),

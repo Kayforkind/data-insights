@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { archiveCount } from "@/lib/storyArchive";
-import { ideaCount } from "@/lib/ideaStore";
+import { archiveStats } from "@/lib/storyArchive";
+import { ideaStats } from "@/lib/ideaStore";
 import { sourceHealthSummary } from "@/lib/sourceHealth";
 import { schedulerHealth } from "@/lib/scheduler";
 import { ingestionRunSummary } from "@/lib/rawLog";
@@ -17,9 +17,9 @@ export const dynamic = "force-dynamic";
  * unattended pipeline actually alive": heartbeat age plus any live alerts.
  */
 export async function GET() {
-  const [stories, ideas, ingest, watchdog, backlog] = await Promise.all([
-    archiveCount(),
-    ideaCount(),
+  const [storyStats, ideaArchiveStats, ingest, watchdog, backlog] = await Promise.all([
+    archiveStats(),
+    ideaStats(),
     ingestionRunSummary(),
     runWatchdog().catch(() => null),
     trendBacklog().catch(() => null),
@@ -32,7 +32,14 @@ export async function GET() {
       processUptimeSec: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
       scheduler: schedulerHealth(),
-      storage: { stories, ideas },
+      storage: {
+        stories: storyStats.totalCount,
+        storiesHot: storyStats.hotCount,
+        storiesVault: storyStats.vaultCount,
+        ideas: ideaArchiveStats.totalCount,
+        ideasHot: ideaArchiveStats.hotCount,
+        ideasVault: ideaArchiveStats.vaultCount,
+      },
       ingest,
       sources: sourceHealthSummary(),
       watchdog: watchdog

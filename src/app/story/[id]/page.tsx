@@ -93,7 +93,9 @@ export default async function StoryPage({ params, searchParams }: Props) {
   const meta = SOURCES[story.source] ?? { label: story.source, accent: "#394f7d" };
   const contributor = contributorForCategories(story.categories);
   const all = await readArchiveStories();
-  const heroImage = all.find((s) => s.id === story.id)?.imageUrl;
+  const heroImage =
+    all.find((s) => s.id === story.id)?.imageUrl ??
+    (isWeakStoryImage(story.imageUrl) ? undefined : story.imageUrl);
   const primaryDesk = primaryCategory(story.categories);
   const storyCanonical = absUrl(`/story/${story.id}`);
   const storyDesc = storyMetaDescription({

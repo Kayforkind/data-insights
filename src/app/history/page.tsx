@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { listDailyReports } from "@/lib/storage";
+import { archiveStats } from "@/lib/storyArchive";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ function formatDayLabel(date: string): string {
 }
 
 export default async function HistoryPage() {
-  const reports = await listDailyReports();
+  const [reports, stats] = await Promise.all([listDailyReports(), archiveStats()]);
   const grouped: { ym: string; label: string; dates: string[] }[] = [];
   const byMonth = new Map<string, string[]>();
   for (const file of reports) {
@@ -58,10 +59,11 @@ export default async function HistoryPage() {
             <h1 className="font-serif-display text-5xl font-medium tracking-tight md:text-6xl">The signal archive.</h1>
             <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/65">A persistent record of generated daily reports — the longitudinal view of what changed, which themes accumulated, and when the evidence shifted.</p>
           </div>
-          <div className="mt-8 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mt-8 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
             <ArchiveStat label="Reports saved" value={reports.length} />
-            <ArchiveStat label="Cadence" value="Daily" />
-            <ArchiveStat label="Format" value="Brief + JSON" />
+            <ArchiveStat label="Total stories" value={stats.totalCount.toLocaleString("en-US")} />
+            <ArchiveStat label="Vault shards" value={stats.vaultShardCount} />
+            <ArchiveStat label="Cadence" value="Daily + 0 Roll-Off" />
           </div>
         </div>
       </header>
@@ -115,6 +117,52 @@ export default async function HistoryPage() {
               <Link href="/report" className="mt-6 inline-flex bg-navy px-4 py-2.5 text-sm font-medium text-white">Generate today&apos;s report →</Link>
             </div>
           )}
+          <div className="mt-14 border-t border-rule pt-12">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.24em] text-gold">02 / Permanent Story Vault</div>
+                <h2 className="mt-2 font-serif-display text-3xl font-semibold text-ink">
+                  Zero-roll-off story archive
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm text-muted">
+                  The newest {stats.hotCount.toLocaleString("en-US")} stories stay in the fast live index while older stories spill automatically into permanent 1,500-story cold shards ({stats.vaultCount.toLocaleString("en-US")} vaulted · {stats.totalCount.toLocaleString("en-US")} total preserved).
+                </p>
+              </div>
+              <Link href="/search" className="text-sm font-medium text-indigo underline decoration-gold underline-offset-4">
+                Search all {stats.totalCount.toLocaleString("en-US")} stories →
+              </Link>
+            </div>
+
+            {stats.shards.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {stats.shards.map((shard) => (
+                  <Link
+                    key={shard.shard}
+                    href={`/history/vault/${shard.shard}`}
+                    className="paper-card paper-card-hover block p-4"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-serif-display text-lg font-medium text-ink">
+                        {formatMonthHeading(shard.month)} · #{shard.shard.slice(-2)}
+                      </span>
+                      <span className="text-[11px] uppercase tracking-[0.12em] text-muted tnum">
+                        {shard.count.toLocaleString("en-US")} stories
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-muted tnum">
+                      {new Date(shard.oldestAt).toISOString().slice(0, 10)} →{" "}
+                      {new Date(shard.newestAt).toISOString().slice(0, 10)}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="paper-card p-6 text-sm text-muted">
+                All {stats.totalCount.toLocaleString("en-US")} stories currently fit inside the 2,000-story hot window. As soon as ingest crosses 2,000, older stories will auto-spill into monthly vault shards here with zero deletion.
+              </div>
+            )}
+          </div>
+
           <Link href="/" className="mt-10 inline-flex text-sm text-indigo underline decoration-gold underline-offset-4">← Back to overview</Link>
         </div>
       </section>

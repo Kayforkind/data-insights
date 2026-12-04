@@ -7,8 +7,8 @@ import { EDGE_TRAFFIC_BASELINE, summarizeSiteAnalytics } from "@/lib/siteAnalyti
 import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
-import { readArchiveStories } from "@/lib/storyArchive";
-import { readIdeas } from "@/lib/ideaStore";
+import { archiveStats, readArchiveStories } from "@/lib/storyArchive";
+import { ideaStats, readIdeas } from "@/lib/ideaStore";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { computeSourceRoi } from "@/lib/adminProcessAudit";
 import { readTrendBoard } from "@/lib/trendPulseStore";
@@ -71,7 +71,9 @@ export default async function AdminManagerPage() {
     launches,
     contacts,
     allStories,
+    storyArchiveStats,
     allIdeas,
+    ideaArchiveStats,
     globalBoard,
     reactions,
     allComments,
@@ -84,7 +86,9 @@ export default async function AdminManagerPage() {
     readAllLaunchesAdmin(),
     readContactMessages(),
     readArchiveStories(),
+    archiveStats(),
     readIdeas(),
+    ideaStats(),
     readTrendBoard("global"),
     readReactions(),
     readAllComments(),
@@ -303,20 +307,23 @@ export default async function AdminManagerPage() {
           </div>
 
           <div className="paper-card p-5">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold">
-              Editorial &amp; Idea Engine
+            <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold">
+              <span>Editorial &amp; Idea Engine</span>
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                0 Roll-Off Vault
+              </span>
             </div>
             <div className="tnum mt-2 flex items-baseline gap-2.5">
               <span className="font-serif-display text-3xl font-semibold text-ink">
-                {allStories.length.toLocaleString()}
+                {storyArchiveStats.totalCount.toLocaleString()}
               </span>
               <span className="text-xs text-muted">
-                stories ({stories24h} in 24h · {enrichedCount} AI-assessed)
+                stories ({storyArchiveStats.hotCount.toLocaleString()} hot · {storyArchiveStats.vaultCount.toLocaleString()} vaulted / {storyArchiveStats.vaultShardCount} shards · {stories24h} in 24h)
               </span>
             </div>
             <p className="tnum mt-2 text-xs text-muted">
-              <strong className="text-ink-soft">{ideaPage.total.toLocaleString()}</strong> startup
-              ideas · Top conviction <strong className="text-gold">{topConviction}/99</strong> ({aiBriefsInTop}/5 top are AI briefs)
+              <strong className="text-ink-soft">{ideaArchiveStats.totalCount.toLocaleString()}</strong> startup
+              ideas ({ideaArchiveStats.vaultCount.toLocaleString()} vaulted) · {enrichedCount} AI-assessed · Top conviction <strong className="text-gold">{topConviction}/99</strong> ({aiBriefsInTop}/5 AI)
             </p>
           </div>
 
@@ -624,7 +631,7 @@ export default async function AdminManagerPage() {
                 </h2>
               </div>
               <Link href="/ideas" className="text-xs text-gold underline decoration-gold/40">
-                All {ideaPage.total} →
+                All {ideaArchiveStats.totalCount.toLocaleString()} →
               </Link>
             </div>
             <ul className="mt-4 divide-y divide-rule">
