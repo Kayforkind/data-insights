@@ -33,7 +33,8 @@
     "NEXT_PUBLIC_SITE_URL": "https://insights.navigatorslab.com",
     "LAUNCH_MODE": "1",
     "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGdpu9fJiCRqYF5K",
-    "TURNSTILE_HOSTNAMES": "insights.navigatorslab.com"
+    "TURNSTILE_HOSTNAMES": "insights.navigatorslab.com",
+    "NEXT_PUBLIC_ADSENSE_CLIENT_ID": "ca-pub-2056965961729778"
   },
   "observability": {
     "enabled": true
