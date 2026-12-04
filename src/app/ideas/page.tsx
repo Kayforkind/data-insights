@@ -10,7 +10,7 @@ import { NEWS_CATEGORIES } from "@/lib/categories";
 import { ensureCategoryIdeaCoverage } from "@/lib/ideaEngine";
 import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { ideaPath } from "@/lib/ideaSlug";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { buildBreadcrumbLd, buildPageMetadata } from "@/lib/seoMeta";
 import { absUrl } from "@/lib/siteUrl";
 import type { NewsCategory } from "@/lib/types";
@@ -57,7 +57,7 @@ export default async function IdeasPage() {
   } catch {
     // Non-fatal: continue rendering whatever ideas are currently stored.
   }
-  const [ideas, adSense] = await Promise.all([readIdeas(), readAdSenseConfig()]);
+  const [ideas, adSense] = await Promise.all([readAllIdeas(), readAdSenseConfig()]);
 
   const topConvictionIdeas = [...ideas].sort((a, b) => {
     const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
@@ -140,8 +140,16 @@ export default async function IdeasPage() {
 
           {/* Engine stats */}
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Ideas sparked" value={String(ideas.length)} sub={`${byEngine} by LLM engine`} />
-            <StatCard label="Stories mined" value={String(storiesCovered)} sub="each linked to its source" />
+            <StatCard
+              label="Ideas sparked"
+              value={ideas.length.toLocaleString("en-US")}
+              sub={`${byEngine.toLocaleString("en-US")} by LLM engine · uncapped vault`}
+            />
+            <StatCard
+              label="Stories mined"
+              value={storiesCovered.toLocaleString("en-US")}
+              sub="each linked to its source"
+            />
             <StatCard
               label="Categories covered"
               value={`${categoriesTouched}/${validCategories.size}`}
@@ -182,7 +190,7 @@ export default async function IdeasPage() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
             <span className="h-px w-8 bg-gold" />
-            The idea board — {ideas.length} sparked · ranked by conviction
+            The idea board — {ideas.length.toLocaleString("en-US")} sparked · ranked by conviction
           </div>
           <Link
             href="/categories"

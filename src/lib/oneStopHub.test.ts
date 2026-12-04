@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildIdeaSlug, extractCanonicalIdeaId, ideaPath } from "./ideaSlug";
-import { readIdeaById, upsertIdeas } from "./ideaStore";
+import { readAllIdeas, readIdeaById, readIdeaPage, upsertIdeas } from "./ideaStore";
+import { portalCard } from "./rights";
+import { scoreBestOfBestStory, selectDiverseBestStories } from "./layoutExamples";
 import { memoryKvDocStore, setDocStore } from "./storage";
 import { buildCreatorBriefs } from "./creatorStudio";
 import { extractMoneyFlowSignals } from "./moneyFlows";
@@ -345,4 +347,102 @@ test("buildPageMetadata enforces SERP clamps, canonical path, default 1200x630 o
   assert.equal((ogImages[0] as { url: string; width: number; height: number }).width, 1200);
   assert.equal((meta.twitter as { card: string; images: string[] }).card, "summary_large_image");
   assert.deepEqual((meta.twitter as { card: string; images: string[] }).images, [DEFAULT_OG_IMAGE]);
+});
+
+test("readAllIdeas and readIdeaPage return all ideas across hot + cold vault shards with server-side sort, filter, and search", async () => {
+  setDocStore(memoryKvDocStore());
+  const now = Date.now();
+  const fiveIdeas: GeneratedIdea[] = [
+    sampleIdea({ id: "idea-v1", storyId: "sv1", title: "Quantum Vault Guard", categories: ["Cybersecurity"], novelty: 95, marketSignal: 80, generatedAt: now - 5 * 86_400_000 }),
+    sampleIdea({ id: "idea-v2", storyId: "sv2", title: "Wildfire Cat-Bond Radar", categories: ["Insurance & Industries"], novelty: 70, marketSignal: 96, generatedAt: now - 4 * 86_400_000 }),
+    sampleIdea({ id: "idea-v3", storyId: "sv3", title: "Pilgrimage Crowd Ops Hub", categories: ["Religion & Culture"], novelty: 82, marketSignal: 78, generatedAt: now - 3 * 86_400_000 }),
+    sampleIdea({ id: "idea-h1", storyId: "sh1", title: "JWST Exoplanet Kit", categories: ["Cosmos & Discoveries"], novelty: 88, marketSignal: 84, generatedAt: now - 2 * 3_600_000 }),
+    sampleIdea({ id: "idea-h2", storyId: "sh2", title: "Deepfake Invoice Shield", categories: ["Fraud & User Safety"], novelty: 76, marketSignal: 92, generatedAt: now - 1 * 3_600_000 }),
+  ];
+
+  // Force 3 ideas into cold vault shards and keep only 2 in hot ideas.json.
+  await upsertIdeas(fiveIdeas, { hotLimit: 2, maxPerShard: 2 });
+
+  const all = await readAllIdeas({ fresh: true });
+  assert.equal(all.length, 5, "readAllIdeas must merge hot + cold shards without truncation");
+
+  const newestPage = await readIdeaPage(2, 0, "newest");
+  assert.equal(newestPage.total, 5);
+  assert.equal(newestPage.vaultTotal, 5);
+  assert.equal(newestPage.ideas[0]?.id, "idea-h2");
+
+  const bySignal = await readIdeaPage(5, 0, "signal");
+  assert.equal(bySignal.ideas[0]?.id, "idea-v2", "Vaulted high-signal idea must rank #1 when sorting by signal");
+
+  const byNovelty = await readIdeaPage(5, 0, "novelty");
+  assert.equal(byNovelty.ideas[0]?.id, "idea-v1", "Vaulted high-novelty idea must rank #1 when sorting by novelty");
+
+  const catFiltered = await readIdeaPage(10, 0, "conviction", { category: "Religion & Culture" });
+  assert.equal(catFiltered.total, 1);
+  assert.equal(catFiltered.ideas[0]?.id, "idea-v3");
+
+  const searched = await readIdeaPage(10, 0, "conviction", { query: "wildfire" });
+  assert.equal(searched.total, 1);
+  assert.equal(searched.ideas[0]?.id, "idea-v2");
+});
+
+test("scoreBestOfBestStory promotes high-impact assessed corroborated stories over brand-new unassessed chatter, and selectDiverseBestStories diversifies desks", () => {
+  const now = Date.now();
+  const flagship = portalCard(
+    sampleStory({
+      id: "flagship-1",
+      title: "Major global AI export treaty signed across 28 nations",
+      categories: ["Politics"],
+      publishedAt: now - 6 * 3_600_000,
+      alsoOn: ["bbc-world", "dw-world", "politico"],
+      enrichment: {
+        summary: "Twenty-eight nations signed a binding compute export framework.",
+        keyPoints: ["Takes effect in 90 days"],
+        significance: "Redraws global GPU supply chains.",
+        entities: ["G7"],
+        sentiment: "neutral",
+        impactScore: 95,
+        confidence: "high",
+        whatToWatch: ["BIS rules"],
+        model: "groq/llama",
+        generatedAt: now - 5 * 3_600_000,
+      },
+    }),
+  );
+
+  const brandNewUnassessed = portalCard(
+    sampleStory({
+      id: "new-unassessed-1",
+      source: "techcrunch",
+      title: "Startup launches new AI developer API with $5M seed round",
+      categories: ["AI"],
+      publishedAt: now - 5 * 60_000,
+      alsoOn: [],
+      score: 12,
+      enrichment: undefined,
+    }),
+  );
+
+  const flagshipScore = scoreBestOfBestStory(flagship, 250, now);
+  const newScore = scoreBestOfBestStory(brandNewUnassessed, 0, now);
+  assert.ok(
+    flagshipScore > newScore + 10,
+    `Expected corroborated 95-impact assessed story (${flagshipScore.toFixed(1)}) to outrank fresh unassessed item (${newScore.toFixed(1)})`,
+  );
+
+  const pool = [
+    portalCard(sampleStory({ id: "ai-1", categories: ["AI"] })),
+    portalCard(sampleStory({ id: "ai-2", categories: ["AI"] })),
+    portalCard(sampleStory({ id: "sec-1", categories: ["Cybersecurity"] })),
+    portalCard(sampleStory({ id: "mkt-1", categories: ["Stocks & Markets"] })),
+    portalCard(sampleStory({ id: "cos-1", categories: ["Cosmos & Discoveries"] })),
+  ];
+  const used = new Set<string>();
+  const diverse = selectDiverseBestStories(pool, 4, used, 1);
+  assert.equal(diverse.length, 4);
+  assert.equal(
+    new Set(diverse.map((c) => c.categories[0])).size,
+    4,
+    "Top cross-category picks should span 4 distinct desks",
+  );
 });

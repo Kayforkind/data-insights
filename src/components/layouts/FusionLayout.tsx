@@ -5,12 +5,12 @@ import { AlsoOn, CategoryChip } from "@/components/layouts/LayoutBits";
 import { SmartImage } from "@/components/SmartImage";
 import { PostedDate } from "@/components/PostedDate";
 import { StorySlider } from "@/components/layouts/StorySlider";
-import type { LayoutExampleData } from "@/lib/layoutExamples";
+import { HomepageCategoryHub } from "@/components/layouts/HomepageCategoryHub";
+import { HOMEPAGE_DOMAIN_PILLARS, type LayoutExampleData } from "@/lib/layoutExamples";
 import type { PortalCardData } from "@/lib/rights";
 import { absUrl } from "@/lib/siteUrl";
 import { storyPath } from "@/lib/storySlug";
-import { categorySlug } from "@/lib/themes";
-import { SOURCES, type NewsCategory } from "@/lib/types";
+import { SOURCES } from "@/lib/types";
 
 function sourceLabel(id: PortalCardData["source"]): string {
   return SOURCES[id]?.label ?? id;
@@ -124,18 +124,24 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
             <a href="#fs-lead" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               The Lead
             </a>
-            <Link href="/categories" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink transition hover:text-ink">
+            <a href="#fs-desks" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink transition hover:text-ink">
+              Domain Desks ({visibleSections.length})
+            </a>
+            <Link href="/categories" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
               All Categories
             </Link>
-            {visibleSections.map((s) => (
-              <a
-                key={s.id}
-                href={`#fs-${s.id}`}
-                className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink"
-              >
-                {s.label}
-              </a>
-            ))}
+            <Link href="/trends" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+              Live Trends
+            </Link>
+            <Link href="/analytics" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+              Money Flows
+            </Link>
+            <Link href="/ideas" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+              Idea Engine
+            </Link>
+            <Link href="/creators" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
+              Creator Studio
+            </Link>
             {wall.length > 0 ? (
               <a href="#fs-wall" className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft transition hover:text-gold-ink">
                 Picture Wall
@@ -148,22 +154,37 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
       {/* The story slider — 6 distinct top stories carrying the front-page brief */}
       {sliderStories.length > 0 ? <StorySlider stories={sliderStories} /> : null}
 
-      {/* Editor's Lead & Top Signals — clean 2-column broadsheet band (no repeated Brief aside) */}
+      {/* Editor's Lead & Best-of-the-Best Cross-Category Top Signals */}
       {lead ? (
         <section
           id="fs-lead"
-          className="mx-auto grid max-w-7xl gap-0 px-5 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:divide-x lg:divide-rule"
+          className="mx-auto grid max-w-7xl gap-0 px-5 sm:px-8 lg:grid-cols-[1.1fr_1.15fr] lg:divide-x lg:divide-rule"
         >
           <article className="border-b border-rule py-7 lg:border-b-0 lg:pr-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">The Lead</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
+                  ★ Top of the Top · The Lead
+                </p>
+                <CategoryChip card={lead} />
+              </div>
               {lead.impactScore != null ? (
                 <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-gold tnum">
                   Impact {lead.impactScore}/100
                 </span>
               ) : null}
             </div>
-            <Link href={storyPath(lead)} className="group mt-2.5 block">
+            <Link href={storyPath(lead)} className="group mt-3 block">
+              {lead.imageUrl ? (
+                <div className="mb-4 aspect-[16/9] overflow-hidden rounded-sm border border-rule bg-surface-2">
+                  <SmartImage
+                    src={lead.imageUrl}
+                    alt={lead.title}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+                    fallbackLabel={sourceLabel(lead.source)}
+                  />
+                </div>
+              ) : null}
               <h2 className="font-serif-display text-2xl font-semibold leading-tight text-ink transition group-hover:text-gold-ink sm:text-3xl">
                 {lead.title}
               </h2>
@@ -184,62 +205,52 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
           </article>
 
           {secondary.length > 0 ? (
-            <div className="grid gap-x-6 gap-y-5 py-7 sm:grid-cols-2 lg:pl-8">
-              {secondary.map((card) => (
-                <Link key={card.id} href={storyPath(card)} className="group flex flex-col">
-                  <div className="flex items-center justify-between gap-2">
-                    <CategoryChip card={card} />
-                    {card.impactScore != null ? (
-                      <span className="text-[10px] font-semibold text-gold tnum">
-                        Impact {card.impactScore}
-                      </span>
+            <div className="py-7 lg:pl-8">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-rule pb-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
+                  Best of the Best · Top Cross-Category Signals
+                </span>
+                <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
+                  Ranked by impact &amp; corroboration
+                </span>
+              </div>
+              <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                {secondary.map((card) => (
+                  <Link key={card.id} href={storyPath(card)} className="group flex flex-col">
+                    <div className="flex items-center justify-between gap-2">
+                      <CategoryChip card={card} />
+                      {card.impactScore != null ? (
+                        <span className="text-[10px] font-semibold text-gold tnum">
+                          Impact {card.impactScore}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="mt-1.5 font-serif-display text-[15.5px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
+                      {card.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-muted">{card.dek}</p>
+                    {card.insight ? (
+                      <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-4 text-ink-soft">
+                        <span className="font-semibold text-gold">◆ </span>
+                        {card.insight}
+                      </p>
                     ) : null}
-                  </div>
-                  <h3 className="mt-1.5 font-serif-display text-[16px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
-                    {card.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-muted">{card.dek}</p>
-                  {card.insight ? (
-                    <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-4 text-ink-soft">
-                      <span className="font-semibold text-gold">◆ </span>
-                      {card.insight}
-                    </p>
-                  ) : null}
-                  <span className="mt-auto pt-2 text-[10px] uppercase tracking-wider text-muted">
-                    {sourceLabel(card.source)} · <PostedDate at={card.publishedAt} />
-                  </span>
-                </Link>
-              ))}
+                    <span className="mt-auto pt-2 text-[10px] uppercase tracking-wider text-muted">
+                      {sourceLabel(card.source)} · <PostedDate at={card.publishedAt} />
+                    </span>
+                  </Link>
+                ))}
+              </div>
             </div>
           ) : null}
         </section>
       ) : null}
 
-      {/* Desk rooms: disjoint stories per section with honest full desk counts */}
-      <section className="border-t-2 border-ink/80 bg-surface/30">
-        <div className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-8">
-          {visibleSections.map((section) => (
-            <section key={section.id} id={`fs-${section.id}`}>
-              <div className="flex items-baseline justify-between border-b border-rule pb-1.5">
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: section.color }}>
-                  {section.label}
-                </h2>
-                <Link
-                  href={`/category/${categorySlug(section.id as NewsCategory)}`}
-                  className="text-[10px] uppercase tracking-[0.18em] text-muted transition hover:text-gold-ink"
-                >
-                  All {section.totalCount} in {section.label} →
-                </Link>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
-                {section.stories.slice(0, 5).map((card) => (
-                  <DeskTile key={card.id} card={card} color={section.color} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      </section>
+      {/* 7-Pillar Domain & Category Hub: heat-ranked desks with Lead + Runners-Up */}
+      <HomepageCategoryHub
+        sections={visibleSections}
+        pillars={HOMEPAGE_DOMAIN_PILLARS.map((p) => ({ id: p.id, label: p.label }))}
+      />
 
       {/* The picture wall — strictly unseen photo-backed stories */}
       {wall.length > 0 ? (
@@ -264,7 +275,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
           <div>
             <div className="font-serif-display text-2xl">Your next good question is waiting.</div>
             <p className="mt-1 text-sm text-white/55">
-              {totals.stories.toLocaleString("en-US")} archived stories · {totals.desks} desks · {totals.sources} live sources
+              {totals.stories.toLocaleString("en-US")} archived stories · {totals.desks} active desks · Multiple verified sources
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -278,55 +289,6 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         </div>
       </section>
     </main>
-  );
-}
-
-function DeskTile({ card, color }: { card: PortalCardData; color: string }) {
-  const src = sourceLabel(card.source);
-  const href = storyPath(card);
-  return (
-    <article className="group border border-rule bg-surface transition hover:border-gold/60 hover:shadow-md">
-      <Link href={href} className="block aspect-[4/3] overflow-hidden">
-        {card.imageUrl ? (
-          <SmartImage
-            src={card.imageUrl}
-            alt={card.title}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-            fallbackLabel={src}
-          />
-        ) : (
-          <span
-            className="flex h-full w-full flex-col justify-between p-4"
-            style={{ background: `linear-gradient(150deg, ${color}2e, #131f3a)` }}
-          >
-            <span className="text-[9px] font-semibold uppercase tracking-[0.2em]" style={{ color }}>
-              {src}
-            </span>
-            <span className="font-serif-display text-[14px] font-semibold leading-snug text-white/90 line-clamp-4">
-              {card.title}
-            </span>
-          </span>
-        )}
-      </Link>
-      <div className="p-3">
-        <Link href={href}>
-          <h3 className="line-clamp-3 font-serif-display text-[13.5px] font-semibold leading-snug text-ink transition group-hover:text-gold-ink">
-            {card.title}
-          </h3>
-        </Link>
-        {card.insight ? (
-          <p className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-ink-soft">
-            <span className="font-semibold text-gold">◆ </span>
-            {card.insight}
-          </p>
-        ) : null}
-        <p className="mt-1.5 text-[9px] uppercase tracking-wider text-muted">
-          {src} · <PostedDate at={card.publishedAt} />
-          {card.impactScore != null ? ` · ${card.impactScore}` : ""}
-        </p>
-        <AlsoOn card={card} className="mt-0.5 block" />
-      </div>
-    </article>
   );
 }
 

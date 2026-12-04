@@ -4,7 +4,6 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { IdeaCard } from "@/components/ideas/IdeaCard";
 import { categoryColor } from "@/lib/categories";
-import { ideaConvictionScore } from "@/lib/ideaQuality";
 import type { GeneratedIdea, NewsCategory } from "@/lib/types";
 
 type SortKey = "conviction" | "newest" | "signal" | "novelty";
@@ -22,7 +21,7 @@ export function IdeaExplorer({
   categoryCounts,
 }: {
   ideas: GeneratedIdea[];
-  /** Every idea in the archive — `ideas` is only the first page. */
+  /** Every idea across the full hot + cold vault — `ideas` is only the first page. */
   total: number;
   /** Full-archive category counts so filter pills match `total`. */
   categoryCounts?: readonly [NewsCategory, number][];
@@ -33,55 +32,101 @@ export function IdeaExplorer({
   const [loadingMore, setLoadingMore] = useState(false);
   const [active, setActive] = useState<string>("All");
   const [sort, setSort] = useState<SortKey>("conviction");
+  const [queryInput, setQueryInput] = useState<string>("");
+  const [appliedQuery, setAppliedQuery] = useState<string>("");
   const [sparking, setSparking] = useState(false);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
-  async function selectCategory(nextCat: string) {
-    if (nextCat === active) return;
-    setActive(nextCat);
-    setMessage(null);
-    if (nextCat === "All") {
-      setBoard(ideas);
-      setFilteredTotal(total);
-      return;
-    }
+  async function fetchBoard(
+    nextCat: string,
+    nextSort: SortKey,
+    nextQuery: string,
+    nextOffset = 0,
+    append = false,
+  ) {
     setLoadingMore(true);
+    setMessage(null);
     try {
-      const res = await fetch(`/api/ideas?category=${encodeURIComponent(nextCat)}&limit=24`, {
-        cache: "no-store",
+      const sp = new URLSearchParams({
+        limit: "24",
+        offset: String(nextOffset),
+        sort: nextSort,
       });
+      if (nextCat !== "All") sp.set("category", nextCat);
+      if (nextQuery.trim()) sp.set("q", nextQuery.trim());
+      const res = await fetch(`/api/ideas?${sp.toString()}`, { cache: "no-store" });
       const data = (await res.json()) as { ideas?: GeneratedIdea[]; total?: number };
-      setBoard(data.ideas ?? []);
-      setFilteredTotal(typeof data.total === "number" ? data.total : (data.ideas?.length ?? 0));
+      const next = data.ideas ?? [];
+      if (typeof data.total === "number") setFilteredTotal(data.total);
+      if (append) {
+        setBoard((prev) => {
+          const seen = new Set(prev.map((i) => i.id));
+          return [...prev, ...next.filter((i) => !seen.has(i.id))];
+        });
+        if (next.length === 0) setMessage("That is every matching idea in the vault.");
+      } else {
+        setBoard(next);
+      }
     } catch {
-      setMessage("Could not filter ideas just now — showing loaded items.");
+      setMessage("Could not query the idea vault just now — showing loaded items.");
     } finally {
       setLoadingMore(false);
     }
   }
 
+  async function selectCategory(nextCat: string) {
+    if (nextCat === active) return;
+    setActive(nextCat);
+    if (nextCat === "All" && sort === "conviction" && !appliedQuery) {
+      setBoard(ideas);
+      setFilteredTotal(total);
+      setMessage(null);
+      return;
+    }
+    await fetchBoard(nextCat, sort, appliedQuery, 0, false);
+  }
+
+  async function selectSort(nextSort: SortKey) {
+    if (nextSort === sort) return;
+    setSort(nextSort);
+    if (active === "All" && nextSort === "conviction" && !appliedQuery) {
+      setBoard(ideas);
+      setFilteredTotal(total);
+      setMessage(null);
+      return;
+    }
+    await fetchBoard(active, nextSort, appliedQuery, 0, false);
+  }
+
+  async function submitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = queryInput.trim();
+    setAppliedQuery(cleaned);
+    if (active === "All" && sort === "conviction" && !cleaned) {
+      setBoard(ideas);
+      setFilteredTotal(total);
+      setMessage(null);
+      return;
+    }
+    await fetchBoard(active, sort, cleaned, 0, false);
+  }
+
+  async function clearSearch() {
+    setQueryInput("");
+    setAppliedQuery("");
+    if (active === "All" && sort === "conviction") {
+      setBoard(ideas);
+      setFilteredTotal(total);
+      setMessage(null);
+      return;
+    }
+    await fetchBoard(active, sort, "", 0, false);
+  }
+
   async function loadMore() {
     if (loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const catParam = active === "All" ? "" : `&category=${encodeURIComponent(active)}`;
-      const res = await fetch(`/api/ideas?offset=${board.length}&limit=24${catParam}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as { ideas?: GeneratedIdea[]; total?: number };
-      const next = data.ideas ?? [];
-      if (typeof data.total === "number") setFilteredTotal(data.total);
-      setBoard((prev) => {
-        const seen = new Set(prev.map((i) => i.id));
-        return [...prev, ...next.filter((i) => !seen.has(i.id))];
-      });
-      if (next.length === 0) setMessage("That is every matching idea in the archive.");
-    } catch {
-      setMessage("Could not load more ideas — try again.");
-    } finally {
-      setLoadingMore(false);
-    }
+    await fetchBoard(active, sort, appliedQuery, board.length, true);
   }
 
   const categories = useMemo(() => {
@@ -94,23 +139,6 @@ export function IdeaExplorer({
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [board, categoryCounts]);
-
-  const visible = useMemo(() => {
-    const filtered =
-      active === "All"
-        ? board
-        : board.filter((i) => i.categories.includes(active as NewsCategory));
-    const sorted = [...filtered];
-    if (sort === "conviction") {
-      sorted.sort((a, b) => {
-        const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
-        return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
-      });
-    } else if (sort === "novelty") sorted.sort((a, b) => b.novelty - a.novelty);
-    else if (sort === "signal") sorted.sort((a, b) => b.marketSignal - a.marketSignal);
-    else sorted.sort((a, b) => b.generatedAt - a.generatedAt);
-    return sorted;
-  }, [board, active, sort]);
 
   async function spark() {
     if (sparking) return;
@@ -126,7 +154,7 @@ export function IdeaExplorer({
       setMessage(
         data.generated
           ? `⚡ ${data.generated} new idea${data.generated === 1 ? "" : "s"} sparked`
-          : data.error ?? "Nothing new to spark right now — new stories land every 5 minutes.",
+          : data.error ?? "Nothing new to spark right now — new stories land every cycle.",
       );
       startTransition(() => router.refresh());
     } catch {
@@ -138,47 +166,42 @@ export function IdeaExplorer({
 
   return (
     <section id="ideas" className="scroll-mt-24">
-      {/* Controls */}
-      <div className="flex flex-col gap-3 border-b border-rule pb-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Search + Sort + Spark bar */}
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <form onSubmit={(e) => void submitSearch(e)} className="flex flex-1 items-center gap-2">
+          <input
+            type="search"
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder={`Search all ${total.toLocaleString("en-US")} blueprints (problem, buyer, industry, topic)…`}
+            aria-label="Search all opportunity blueprints"
+            className="w-full max-w-xl rounded-sm border border-rule bg-surface px-3.5 py-2 text-[13px] text-ink placeholder:text-muted focus:border-gold focus:outline-none"
+          />
           <button
-            onClick={() => void selectCategory("All")}
-            className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-              active === "All"
-                ? "bg-navy text-white"
-                : "border border-rule bg-surface text-ink-soft hover:border-gold hover:text-gold"
-            }`}
+            type="submit"
+            disabled={loadingMore}
+            className="rounded-sm border border-rule bg-navy px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-indigo disabled:opacity-60"
           >
-            All <span className="tnum opacity-70">{total}</span>
+            Search
           </button>
-          {categories.map(([cat, count]) => (
+          {appliedQuery ? (
             <button
-              key={cat}
-              onClick={() => void selectCategory(cat)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                active === cat
-                  ? "text-white"
-                  : "border border-rule bg-surface text-ink-soft hover:border-gold hover:text-gold"
-              }`}
-              style={active === cat ? { background: categoryColor(cat) } : undefined}
+              type="button"
+              onClick={() => void clearSearch()}
+              className="rounded-sm border border-rule bg-surface px-3 py-2 text-[12px] font-medium text-ink-soft transition hover:border-gold hover:text-ink"
             >
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: active === cat ? "#fff" : categoryColor(cat) }}
-              >
-              </span>
-              {cat} <span className="tnum opacity-70">{count}</span>
+              Clear
             </button>
-          ))}
-        </div>
+          ) : null}
+        </form>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded-sm border border-rule">
             {SORTS.map((s) => (
               <button
                 key={s.key}
-                onClick={() => setSort(s.key)}
+                type="button"
+                onClick={() => void selectSort(s.key)}
                 className={`whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:text-[11.5px] ${
                   sort === s.key ? "bg-navy text-white" : "bg-surface text-ink-soft hover:text-gold"
                 }`}
@@ -188,6 +211,7 @@ export function IdeaExplorer({
             ))}
           </div>
           <button
+            type="button"
             onClick={spark}
             disabled={sparking || pending}
             className="gold-gradient inline-flex items-center gap-2 rounded-sm px-4 py-2 text-[12.5px] font-semibold text-navy-deep transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60"
@@ -204,6 +228,41 @@ export function IdeaExplorer({
         </div>
       </div>
 
+      {/* Category Filter Pills */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-rule pb-3.5">
+        <button
+          type="button"
+          onClick={() => void selectCategory("All")}
+          className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+            active === "All"
+              ? "bg-navy text-white"
+              : "border border-rule bg-surface text-ink-soft hover:border-gold hover:text-gold"
+          }`}
+        >
+          All <span className="tnum opacity-70">{total.toLocaleString("en-US")}</span>
+        </button>
+        {categories.map(([cat, count]) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => void selectCategory(cat)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+              active === cat
+                ? "text-white"
+                : "border border-rule bg-surface text-ink-soft hover:border-gold hover:text-gold"
+            }`}
+            style={active === cat ? { background: categoryColor(cat) } : undefined}
+          >
+            <span
+              aria-hidden
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ background: active === cat ? "#fff" : categoryColor(cat) }}
+            />
+            {cat} <span className="tnum opacity-70">{count.toLocaleString("en-US")}</span>
+          </button>
+        ))}
+      </div>
+
       {message ? (
         <p className="mt-3 rounded-sm border border-gold/40 bg-gold/10 px-3 py-2 text-[12.5px] text-ink">
           {message}
@@ -211,19 +270,22 @@ export function IdeaExplorer({
       ) : null}
 
       {/* Grid */}
-      {visible.length > 0 ? (
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((idea) => (
+      {board.length > 0 ? (
+        <div className={`mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 ${loadingMore && board.length <= 24 ? "opacity-75" : ""}`}>
+          {board.map((idea) => (
             <IdeaCard key={idea.id} idea={idea} />
           ))}
         </div>
       ) : (
         <div className="mt-6 rounded-md border border-dashed border-rule bg-surface p-12 text-center">
           <span aria-hidden className="text-4xl">💡</span>
-          <p className="mt-3 font-serif-display text-2xl text-ink">No ideas here yet.</p>
+          <p className="mt-3 font-serif-display text-2xl text-ink">
+            {appliedQuery ? `No ideas matched “${appliedQuery}”.` : "No ideas here yet."}
+          </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Press <strong>⚡ Spark ideas</strong> — the engine reads the highest-signal assessments
-            and distills problem-first ideas. It also does this on its own every 5 minutes.
+            {appliedQuery
+              ? "Try a broader industry keyword or clear your search filter to explore all blueprints."
+              : "Press ⚡ Spark ideas — the engine reads the highest-signal assessments and distills problem-first ideas automatically."}
           </p>
         </div>
       )}
@@ -231,15 +293,19 @@ export function IdeaExplorer({
       {board.length > 0 && board.length < filteredTotal ? (
         <div className="mt-8 flex flex-col items-center gap-2">
           <button
+            type="button"
             onClick={loadMore}
             disabled={loadingMore}
             className="rounded-sm border border-rule bg-surface px-5 py-2.5 text-[13px] font-semibold text-ink transition hover:border-gold hover:text-gold disabled:opacity-60"
           >
-            {loadingMore ? "Loading…" : `Load more ideas (${filteredTotal - board.length} remaining)`}
+            {loadingMore
+              ? "Loading…"
+              : `Load more ideas (${(filteredTotal - board.length).toLocaleString("en-US")} remaining)`}
           </button>
           <p className="text-[11.5px] text-muted">
-            Showing {board.length} of {filteredTotal}
+            Showing {board.length.toLocaleString("en-US")} of {filteredTotal.toLocaleString("en-US")}
             {active === "All" ? "" : ` in ${active}`}
+            {appliedQuery ? ` matching “${appliedQuery}”` : ""}
           </p>
         </div>
       ) : null}

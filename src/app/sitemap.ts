@@ -12,7 +12,7 @@ import { readTrendBoard } from "@/lib/trendPulseStore";
 import { isOffTopicTrend } from "@/lib/trendHygiene";
 import { isDisallowedTrend } from "@/lib/trendPulseCollect";
 import { isSafePublicRecord } from "@/lib/contentSafety";
-import { readIdeas } from "@/lib/ideaStore";
+import { readAllIdeas } from "@/lib/ideaStore";
 import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
 
@@ -105,7 +105,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       listPublicLaunches(),
       listDailyReports(),
       readTrendBoard("global"),
-      readIdeas(),
+      readAllIdeas(),
     ]);
 
     launchEntries = launches.map((item) => ({
@@ -156,7 +156,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ideaEntries = [...ideas]
       .filter((idea) => isSafePublicRecord(idea.title, idea.problem, idea.description))
       .sort((a, b) => b.generatedAt - a.generatedAt)
-      .slice(0, 2000)
+      .slice(0, 10000)
       .map((idea) => ({
         url: absUrl(ideaPath(idea)),
         lastModified: new Date(idea.generatedAt),

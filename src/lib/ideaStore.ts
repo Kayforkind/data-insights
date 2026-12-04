@@ -1,9 +1,11 @@
 import { readDoc, writeDoc } from "./storage";
 import { ideaConvictionScore, ideaIdFor, upgradeIdeaQuality } from "./ideaQuality";
 import { extractCanonicalIdeaId } from "./ideaSlug";
-import type { GeneratedIdea } from "./types";
+import type { GeneratedIdea, NewsCategory } from "./types";
 
 export { ideaIdFor };
+
+export type IdeaSortKey = "conviction" | "newest" | "signal" | "novelty";
 
 /**
  * Persistent hot + sharded-cold startup idea archive.
@@ -60,6 +62,8 @@ export interface IdeaArchiveStats {
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+let allIdeasCache: { at: number; ideas: GeneratedIdea[] } | null = null;
+const ALL_IDEAS_CACHE_TTL_MS = 15_000;
 
 function utcMonthKey(ms: number): string {
   const d = new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now());
@@ -189,6 +193,7 @@ export async function upsertIdeas(
     }
     archive.updatedAt = Date.now();
     await writeArchive(archive);
+    allIdeasCache = null;
     return added;
   });
   queue = run.catch(() => undefined);
@@ -201,6 +206,76 @@ export async function readIdeas(): Promise<GeneratedIdea[]> {
   return Object.values(archive.ideas)
     .map((idea) => upgradeIdeaQuality(idea))
     .sort((a, b) => b.generatedAt - a.generatedAt);
+}
+
+/**
+ * Full uncapped idea archive merging hot `ideas.json` with all permanent cold
+ * monthly shards (`ideas-vault-*.json`). Uses a 15s in-isolate cache cleared
+ * immediately on `upsertIdeas` so paging and filtering stay fast with zero
+ * 2,000-item ceiling.
+ */
+export async function readAllIdeas(opts?: { fresh?: boolean }): Promise<GeneratedIdea[]> {
+  const now = Date.now();
+  if (!opts?.fresh && allIdeasCache && now - allIdeasCache.at < ALL_IDEAS_CACHE_TTL_MS) {
+    return allIdeasCache.ideas;
+  }
+
+  const [archive, index] = await Promise.all([
+    readArchive(opts?.fresh),
+    readVaultIndex(opts?.fresh),
+  ]);
+  const shardKeys = Object.keys(index.shards);
+  const shards =
+    shardKeys.length > 0
+      ? await Promise.all(
+          shardKeys.map((key) =>
+            readDoc<IdeaVaultShard>(`${IDEAS_VAULT_PREFIX}${key}.json`, { fresh: opts?.fresh }),
+          ),
+        )
+      : [];
+
+  const merged = new Map<string, GeneratedIdea>();
+  for (const shard of shards) {
+    if (!shard?.ideas) continue;
+    for (const idea of Object.values(shard.ideas)) {
+      if (idea?.id) merged.set(idea.id, upgradeIdeaQuality(idea));
+    }
+  }
+  // Hot archive always supersedes cold shard copies on duplicate IDs.
+  for (const idea of Object.values(archive.ideas)) {
+    if (idea?.id) merged.set(idea.id, upgradeIdeaQuality(idea));
+  }
+
+  const sorted = [...merged.values()].sort((a, b) => b.generatedAt - a.generatedAt);
+  allIdeasCache = { at: now, ideas: sorted };
+  return sorted;
+}
+
+/** Sort ideas deterministically by conviction, market signal, novelty, or newest. */
+export function sortIdeas(
+  ideas: readonly GeneratedIdea[],
+  sort: IdeaSortKey = "conviction",
+): GeneratedIdea[] {
+  const copy = [...ideas];
+  if (sort === "conviction") {
+    copy.sort((a, b) => {
+      const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
+      return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
+    });
+  } else if (sort === "signal") {
+    copy.sort((a, b) => {
+      const diff = b.marketSignal - a.marketSignal;
+      return diff !== 0 ? diff : ideaConvictionScore(b) - ideaConvictionScore(a);
+    });
+  } else if (sort === "novelty") {
+    copy.sort((a, b) => {
+      const diff = b.novelty - a.novelty;
+      return diff !== 0 ? diff : ideaConvictionScore(b) - ideaConvictionScore(a);
+    });
+  } else {
+    copy.sort((a, b) => b.generatedAt - a.generatedAt);
+  }
+  return copy;
 }
 
 /**
@@ -223,25 +298,48 @@ export async function readIdeaById(slugOrId: string): Promise<GeneratedIdea | nu
 }
 
 /**
- * One page of hot ideas, sorted by conviction (default) or newest.
- *
- * Paging is server-side so the payload is bounded by the page size, not the archive.
+ * One page of ideas across the full uncapped archive (hot + cold vault shards),
+ * sorted server-side with optional category and keyword filtering.
  */
 export async function readIdeaPage(
   limit = 24,
   offset = 0,
-  sort: "conviction" | "newest" = "conviction",
-): Promise<{ ideas: GeneratedIdea[]; total: number }> {
-  const all = await readIdeas();
-  const ordered =
-    sort === "conviction"
-      ? [...all].sort((a, b) => {
-          const diff = ideaConvictionScore(b) - ideaConvictionScore(a);
-          return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
-        })
-      : all;
+  sort: IdeaSortKey = "conviction",
+  opts?: { category?: string; query?: string },
+): Promise<{ ideas: GeneratedIdea[]; total: number; vaultTotal: number }> {
+  const all = await readAllIdeas();
+  const cat = opts?.category?.trim() || "";
+  const q = opts?.query?.trim().toLowerCase() || "";
+
+  let filtered = all;
+  if (cat && cat !== "All") {
+    filtered = filtered.filter((i) => i.categories.includes(cat as NewsCategory));
+  }
+  if (q) {
+    filtered = filtered.filter((i) => {
+      const hay = [
+        i.title,
+        i.problem,
+        i.description,
+        i.audience ?? "",
+        i.storyTitle,
+        i.format ?? "",
+        i.topics.join(" "),
+        i.categories.join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  const ordered = sortIdeas(filtered, sort);
   const start = Math.max(0, Math.min(offset, ordered.length));
-  return { ideas: ordered.slice(start, start + Math.max(0, limit)), total: ordered.length };
+  return {
+    ideas: ordered.slice(start, start + Math.max(0, limit)),
+    total: ordered.length,
+    vaultTotal: all.length,
+  };
 }
 
 /** Ideas sparked by one specific story (searches hot archive + cold shards). */
