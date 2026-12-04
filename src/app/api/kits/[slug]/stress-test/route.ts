@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminRequest } from "@/lib/adminAuth";
 import { getExecutionKit } from "@/lib/kits/registry";
 import { clampSimulatorInput, computeKitSimulation } from "@/lib/kits/simulation";
 import { clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
@@ -124,6 +125,13 @@ function evaluateStressTest(
 }
 
 export async function POST(req: Request, { params }: RouteCtx) {
+  if (!isAdminRequest(req)) {
+    return NextResponse.json(
+      { error: "Unauthorized — admin review mode" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   const limit = takeToken(clientKey(req, "kitStressTest"), RATE_LIMITS.kitStressTest);
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec);
 
@@ -170,5 +178,8 @@ export async function POST(req: Request, { params }: RouteCtx) {
     typeof body.goalNote === "string" ? body.goalNote.trim().slice(0, 280) : undefined;
 
   const report = evaluateStressTest(availableCashUsd, sim, goalNote);
-  return NextResponse.json(report, { status: 200 });
+  return NextResponse.json(report, {
+    status: 200,
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

@@ -41,6 +41,13 @@ export default async function AdminHubPage() {
 
   const rooms = [
     {
+      href: "/admin/kits",
+      kicker: "Monetization Prototype · v3",
+      title: "Execution Operating Kits Lab",
+      stat: "Flagship Kit #1 + Master Plan",
+      desc: "Review the $125 → $19 Execution Kit prototype, test the interactive P&L and cash-trough simulator, download the 7-folder ZIP, and read the recorded v3 Master Plan.",
+    },
+    {
       href: "/admin/subscribers",
       kicker: "Audience & Inbox",
       title: "Subscribers, Launches & Contact",
@@ -100,14 +107,20 @@ export default async function AdminHubPage() {
           </p>
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             <Link
-              href="/admin/manager"
+              href="/admin/kits"
               className="gold-gradient rounded-sm px-3.5 py-2 font-semibold text-navy-deep transition hover:brightness-105"
+            >
+              Execution Kits Prototype (v3) →
+            </Link>
+            <Link
+              href="/admin/manager"
+              className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 font-semibold text-gold transition hover:bg-gold/20"
             >
               Site Manager Insights →
             </Link>
             <a
               href="#process-flow"
-              className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 font-medium text-gold transition hover:bg-gold/20"
+              className="rounded-sm border border-rule px-3.5 py-2 font-medium text-ink-soft transition hover:border-gold hover:text-gold"
             >
               Process Flow, {sourceAudit.totalConfigured} Sources &amp; Roadmap ↓
             </a>
@@ -116,6 +129,40 @@ export default async function AdminHubPage() {
       </header>
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+        <div className="paper-card mb-6 flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-gold bg-surface p-6">
+          <div className="max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold">
+              <span>New Prototype · Ready for Review</span>
+              <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
+                Admin Only · Private
+              </span>
+            </div>
+            <h2 className="mt-1.5 font-serif-display text-2xl font-semibold text-ink sm:text-3xl">
+              Flagship Execution Kit #1 — Pakistan Drama, YouTube Diaspora &amp; OTT Studio Economics
+            </h2>
+            <p className="mt-1.5 text-[13.5px] leading-6 text-ink-soft">
+              4-sheet real-formula <code className="text-xs">.xlsx</code> · 180-day cash-trough
+              simulator · 22 HTTP-verified entities · 7 contract redlines · broadcast SVG charts ·{" "}
+              <code className="text-xs">SKILL.md</code> + 16 <code className="text-xs">.jsonl</code>{" "}
+              evals · Plan Stress-Tester + recorded <code className="text-xs">v3</code> Master Plan.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/admin/kits/pakistan-drama-ott-studio-economics"
+              className="gold-gradient rounded-sm px-4 py-2 text-xs font-semibold text-navy-deep shadow transition hover:brightness-105"
+            >
+              Review Flagship Kit #1 →
+            </Link>
+            <Link
+              href="/admin/kits"
+              className="rounded-sm border border-rule px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-gold hover:text-gold"
+            >
+              Kits Hub &amp; Master Plan
+            </Link>
+          </div>
+        </div>
+
         <Link
           href="/admin/manager"
           className="paper-card paper-card-hover group mb-6 flex flex-wrap items-center justify-between gap-4 border-gold/45 p-6"

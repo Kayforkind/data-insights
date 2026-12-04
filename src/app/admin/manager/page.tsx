@@ -208,6 +208,12 @@ export default async function AdminManagerPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/admin/kits"
+              className="rounded-sm border border-gold/55 bg-gold/15 px-3.5 py-2 text-xs font-semibold text-gold transition hover:bg-gold/25"
+            >
+              Execution Kits Lab (v3)
+            </Link>
+            <Link
               href="/admin"
               className="rounded-sm border border-rule px-3.5 py-2 text-xs font-medium text-ink-soft transition hover:border-gold hover:text-gold"
             >

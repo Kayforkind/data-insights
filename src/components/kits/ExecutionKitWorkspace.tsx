@@ -59,15 +59,18 @@ export function ExecutionKitWorkspace({
   kit,
   liveDeltaStories,
   skillMarkdown,
+  defaultUnlocked = false,
 }: {
   kit: ExecutionKit;
   liveDeltaStories: readonly LiveDeltaStory[];
   skillMarkdown: string;
+  defaultUnlocked?: boolean;
 }) {
   const [lens, setLens] = useState<KitBuyerLens>("founder");
   // Default unlocked=false shows visitors the Free Proof Layer + Email Unlock;
-  // Founder Demo Toggle lets Salar flip between Visitor & Unlocked $19 Buyer View in 1 click.
-  const [unlocked, setUnlocked] = useState(false);
+  // Admin preview passes defaultUnlocked=true so Salar sees the full unlocked $19 kit immediately
+  // while keeping the 1-click toggle to inspect the Visitor Gate experience.
+  const [unlocked, setUnlocked] = useState(defaultUnlocked);
   const [unlockEmail, setUnlockEmail] = useState("");
   const [unlockName, setUnlockName] = useState("");
   const [unlockStatus, setUnlockStatus] = useState<string | null>(null);
@@ -237,7 +240,9 @@ export function ExecutionKitWorkspace({
                   : "border-gold/60 bg-gold/15 text-gold-soft hover:bg-gold/25"
               }`}
             >
-              {unlocked ? "✓ Viewing: Unlocked $19 Buyer View" : "Preview Unlocked $19 View →"}
+              {unlocked
+                ? "✓ Unlocked $19 Buyer View (Click to Preview Visitor Gate)"
+                : "🔒 Visitor Gate View (Click to Unlock $19 Buyer View)"}
             </button>
             {unlocked ? (
               <a

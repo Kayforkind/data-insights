@@ -16,14 +16,13 @@ const PUBLIC_ALLOW = [
   "/api/capabilities",
   "/api/portal",
   "/api/ideas",
-  "/api/kits",
   "/api/trends",
   "/api/search",
   "/llms.txt",
   "/llms-full.txt",
 ];
 
-const PRIVATE_DISALLOW = ["/admin", "/manager", "/agents", "/command-center", "/api/"];
+const PRIVATE_DISALLOW = ["/admin", "/manager", "/agents", "/command-center", "/kits", "/api/"];
 
 export default function robots(): MetadataRoute.Robots {
   return {

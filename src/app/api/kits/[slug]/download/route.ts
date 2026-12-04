@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminRequest } from "@/lib/adminAuth";
 import { getExecutionKit } from "@/lib/kits/registry";
 import { clampSimulatorInput } from "@/lib/kits/simulation";
 import { compileSingleArtifact, type KitArtifactKey } from "@/lib/kits/compileArtifacts";
@@ -22,6 +23,13 @@ const ALLOWED_ARTIFACTS = new Set<KitArtifactKey>([
 type RouteCtx = { params: Promise<{ slug: string }> };
 
 export async function GET(req: Request, { params }: RouteCtx) {
+  if (!isAdminRequest(req)) {
+    return NextResponse.json(
+      { error: "Unauthorized — admin review mode" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   const { slug } = await params;
   const kit = getExecutionKit(slug);
   if (!kit) {
@@ -56,7 +64,7 @@ export async function GET(req: Request, { params }: RouteCtx) {
     headers: {
       "Content-Type": compiled.contentType,
       "Content-Disposition": `attachment; filename="${compiled.filename}"`,
-      "Cache-Control": "public, max-age=60, s-maxage=300",
+      "Cache-Control": "private, no-store",
       "X-Kit-Slug": kit.slug,
       "X-Kit-Artifact": artifact,
     },

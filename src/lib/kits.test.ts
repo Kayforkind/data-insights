@@ -124,35 +124,75 @@ test("compileKitBundleZip packs all 7 folders cleanly with valid JSONL and SVG c
   assert.match(Buffer.from(chart.bytes).toString("utf8"), /<svg /);
 });
 
-test("/api/kits and POST /api/kits/[slug]/stress-test return live structured verdicts", async () => {
-  const listRes = await getKitsApi();
-  assert.equal(listRes.status, 200);
-  const listData = (await listRes.json()) as { kits: { slug: string }[] };
-  assert.ok(listData.kits.some((k) => k.slug === "pakistan-drama-ott-studio-economics"));
+test("/api/kits and POST /api/kits/[slug]/stress-test enforce admin auth and return live structured verdicts", async () => {
+  const prevAdminToken = process.env.ADMIN_TOKEN;
+  process.env.ADMIN_TOKEN = "unit-test-secret";
+  try {
+    const unauthListRes = await getKitsApi(new Request("https://insights.navigatorslab.com/api/kits"));
+    assert.equal(unauthListRes.status, 401);
 
-  const stressReq = new Request("https://insights.navigatorslab.com/api/kits/pakistan-drama-ott-studio-economics/stress-test", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-forwarded-for": "198.51.100.42" },
-    body: JSON.stringify({
-      availableCashUsd: 100_000,
-      episodes: 30,
-      productionTier: "standard-primetime",
-      dealModel: "work-for-hire-tv",
-      receivableDelayDays: 150,
-    }),
-  });
-  const stressRes = await postStressTest(stressReq, {
-    params: Promise.resolve({ slug: "pakistan-drama-ott-studio-economics" }),
-  });
-  assert.equal(stressRes.status, 200);
-  const report = (await stressRes.json()) as {
-    verdict: string;
-    cashGapUsd: number;
-    redFlags: string[];
-    recommendedMoves: string[];
-  };
-  assert.equal(report.verdict, "RESTRUCTURE");
-  assert.ok(report.cashGapUsd > 150_000);
-  assert.ok(report.redFlags.length >= 2);
-  assert.ok(report.recommendedMoves.length >= 2);
+    const listRes = await getKitsApi(
+      new Request("https://insights.navigatorslab.com/api/kits", {
+        headers: { "x-admin-token": "unit-test-secret" },
+      }),
+    );
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.headers.get("cache-control"), "private, no-store");
+    const listData = (await listRes.json()) as { kits: { slug: string; url: string }[] };
+    const flagship = listData.kits.find((k) => k.slug === "pakistan-drama-ott-studio-economics");
+    assert.ok(flagship);
+    assert.match(flagship.url, /\/admin\/kits\/pakistan-drama-ott-studio-economics$/);
+
+    const unauthStressRes = await postStressTest(
+      new Request(
+        "https://insights.navigatorslab.com/api/kits/pakistan-drama-ott-studio-economics/stress-test",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": "198.51.100.41" },
+          body: JSON.stringify({ availableCashUsd: 100_000 }),
+        },
+      ),
+      { params: Promise.resolve({ slug: "pakistan-drama-ott-studio-economics" }) },
+    );
+    assert.equal(unauthStressRes.status, 401);
+
+    const stressReq = new Request(
+      "https://insights.navigatorslab.com/api/kits/pakistan-drama-ott-studio-economics/stress-test",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "198.51.100.42",
+          cookie: "nav_admin=unit-test-secret",
+        },
+        body: JSON.stringify({
+          availableCashUsd: 100_000,
+          episodes: 30,
+          productionTier: "standard-primetime",
+          dealModel: "work-for-hire-tv",
+          receivableDelayDays: 150,
+        }),
+      },
+    );
+    const stressRes = await postStressTest(stressReq, {
+      params: Promise.resolve({ slug: "pakistan-drama-ott-studio-economics" }),
+    });
+    assert.equal(stressRes.status, 200);
+    const report = (await stressRes.json()) as {
+      verdict: string;
+      cashGapUsd: number;
+      redFlags: string[];
+      recommendedMoves: string[];
+    };
+    assert.equal(report.verdict, "RESTRUCTURE");
+    assert.ok(report.cashGapUsd > 150_000);
+    assert.ok(report.redFlags.length >= 2);
+    assert.ok(report.recommendedMoves.length >= 2);
+  } finally {
+    if (prevAdminToken === undefined) {
+      delete process.env.ADMIN_TOKEN;
+    } else {
+      process.env.ADMIN_TOKEN = prevAdminToken;
+    }
+  }
 });

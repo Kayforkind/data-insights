@@ -15,7 +15,6 @@ import { isSafePublicRecord } from "@/lib/contentSafety";
 import { readAllIdeas } from "@/lib/ideaStore";
 import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
-import { listExecutionKits } from "@/lib/kits/registry";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 1800;
@@ -48,7 +47,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: absUrl("/launch"), changeFrequency: "hourly", priority: 0.9 },
       { url: absUrl("/report"), changeFrequency: "daily", priority: 0.9 },
       { url: absUrl("/ideas"), changeFrequency: "daily", priority: 0.85 },
-      { url: absUrl("/kits"), changeFrequency: "daily", priority: 0.9 },
       { url: absUrl("/weekly"), changeFrequency: "weekly", priority: 0.8 },
       { url: absUrl("/history"), changeFrequency: "daily", priority: 0.7 },
       { url: absUrl("/atrium"), changeFrequency: "hourly", priority: 0.6 },
@@ -178,16 +176,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Never 500 the sitemap on a cold/empty KV store.
   }
 
-  const kitEntries: MetadataRoute.Sitemap = listExecutionKits().map((kit) => ({
-    url: absUrl(`/kits/${kit.slug}`),
-    lastModified: new Date(kit.updatedIso),
-    changeFrequency: "weekly" as const,
-    priority: 0.9,
-  }));
-
   return [
     ...staticRooms,
-    ...kitEntries,
     ...inspirationRooms,
     ...topicRooms,
     ...categoryRooms,
