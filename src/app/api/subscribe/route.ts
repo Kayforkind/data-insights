@@ -10,6 +10,11 @@ import {
 } from "@/lib/subscribers";
 import { clientKey, RATE_LIMITS, takeToken, tooManyRequests } from "@/lib/rateLimit";
 import { isAdminRequest } from "@/lib/adminAuth";
+import {
+  buildProfileCookieHeader,
+  profileTokenFromCookieHeader,
+  upsertReaderProfile,
+} from "@/lib/readerProfiles";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +114,23 @@ export async function POST(req: Request) {
       detectedGeo,
       marketingConsent,
     });
+    // Also provision or re-link the cloud-synced Reader Profile so bookmarks &
+    // sharing attribution work seamlessly right after unlocking the gate.
+    let profileToken: string | null = null;
+    let profileHandle: string | undefined;
+    try {
+      const upserted = await upsertReaderProfile({
+        token: profileTokenFromCookieHeader(req.headers.get("cookie")),
+        name: result.subscriber.name || name || email.split("@")[0],
+        email,
+        location: result.subscriber.location || location,
+        tags: result.subscriber.tags,
+      });
+      profileToken = upserted.profile.token;
+      profileHandle = upserted.profile.handle;
+    } catch {
+      // non-fatal — newsletter registration succeeded
+    }
     const isHttps = (() => {
       try {
         return new URL(req.url).protocol === "https:";
@@ -121,6 +143,7 @@ export async function POST(req: Request) {
       created: result.created,
       tags: result.subscriber.tags,
       total: result.total,
+      profileHandle,
       subscriber: {
         name: result.subscriber.name,
         location: result.subscriber.location,
@@ -132,6 +155,9 @@ export async function POST(req: Request) {
       "Set-Cookie",
       `${READER_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax${isHttps ? "; Secure" : ""}`,
     );
+    if (profileToken) {
+      res.headers.append("Set-Cookie", buildProfileCookieHeader(profileToken, isHttps));
+    }
     return res;
   } catch {
     return NextResponse.json(

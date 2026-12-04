@@ -4,7 +4,8 @@ import Link from "next/link";
 import type { ReportEvent } from "@/lib/types";
 import { isRealAssessment } from "@/lib/rights";
 import { SmartImage } from "@/components/SmartImage";
-import { LikeButton } from "@/components/LikeButton";
+import { ViewsBadge } from "@/components/LikeButton";
+import { BookmarkButton, ShareStoryButton } from "@/components/story/StoryActions";
 import { primaryCategory, categoryColor } from "@/lib/categories";
 import { contributorForCategories } from "@/lib/contributors";
 import { ContributorAvatar } from "@/components/ContributorAvatar";
@@ -161,7 +162,7 @@ function HeroCard({
             {real.significance}
           </p>
         ) : null}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/70">
             <ContributorAvatar contributor={contributor} size={22} /> {contributor.name}
           </span>
@@ -169,7 +170,16 @@ function HeroCard({
             Read the full story
             <span className="transition group-hover:translate-x-1">→</span>
           </span>
-          <LikeButton storyId={event.id} initialCount={likeCount} variant="overlay" />
+          <div className="ml-auto flex items-center gap-1.5">
+            <ViewsBadge storyId={event.id} initialCount={likeCount} variant="overlay" />
+            <BookmarkButton storyId={event.id} variant="overlay" />
+            <ShareStoryButton
+              storyId={event.id}
+              title={event.title}
+              summary={blurb}
+              variant="overlay"
+            />
+          </div>
         </div>
       </div>
     </article>
@@ -224,7 +234,16 @@ function FeatureCard({
           <Link href={storyHref(event)} className="text-[12px] font-semibold text-indigo">
             Story details →
           </Link>
-          <LikeButton storyId={event.id} initialCount={likeCount} variant="card" />
+          <div className="flex items-center gap-1.5">
+            <ViewsBadge storyId={event.id} initialCount={likeCount} variant="card" />
+            <BookmarkButton storyId={event.id} variant="card" />
+            <ShareStoryButton
+              storyId={event.id}
+              title={event.title}
+              summary={blurb}
+              variant="card"
+            />
+          </div>
         </div>
       </div>
     </article>
@@ -265,8 +284,15 @@ function CoverCard({
             {event.title}
           </Link>
         </h3>
-        <div className="mt-2">
-          <LikeButton storyId={event.id} initialCount={likeCount} variant="overlay" />
+        <div className="mt-2 flex items-center gap-1.5">
+          <ViewsBadge storyId={event.id} initialCount={likeCount} variant="overlay" />
+          <BookmarkButton storyId={event.id} variant="overlay" />
+          <ShareStoryButton
+            storyId={event.id}
+            title={event.title}
+            summary={event.excerpt}
+            variant="overlay"
+          />
         </div>
       </div>
     </article>
@@ -297,11 +323,29 @@ function RowCard({
             {event.title}
           </Link>
         </h3>
-        {likeCount > 0 ? (
-          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-rose-600 tnum">
-            ♥ {likeCount}
+        <div className="mt-1.5 flex items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1 text-[11px] text-muted tnum"
+            title={`${likeCount.toLocaleString("en-US")} total views (human + bot)`}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M1.25 8s2.5-4.5 6.75-4.5S14.75 8 14.75 8s-2.5 4.5-6.75 4.5S1.25 8 1.25 8Z" />
+              <circle cx="8" cy="8" r="2" />
+            </svg>
+            {likeCount.toLocaleString("en-US")} {likeCount === 1 ? "view" : "views"}
           </span>
-        ) : null}
+          <BookmarkButton storyId={event.id} variant="card" />
+        </div>
       </div>
     </article>
   );
@@ -358,7 +402,16 @@ function TileCard({
           >
             Story details <span className="transition group-hover:translate-x-1">→</span>
           </Link>
-          <LikeButton storyId={event.id} initialCount={likeCount} variant="card" />
+          <div className="flex items-center gap-1.5">
+            <ViewsBadge storyId={event.id} initialCount={likeCount} variant="card" />
+            <BookmarkButton storyId={event.id} variant="card" />
+            <ShareStoryButton
+              storyId={event.id}
+              title={event.title}
+              summary={blurb}
+              variant="card"
+            />
+          </div>
         </div>
       </div>
     </article>

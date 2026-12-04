@@ -247,6 +247,6 @@ export function winningPulseFromCard(card: PortalCardData): SocialPulse | undefi
   if (!card.winning) return undefined;
   const source = card.source;
   const platform: SocialPulse["platform"] =
-    source === "youtube" || source === "instagram" ? source : "reddit";
+    source === "youtube" || source === "instagram" || source === "digg" ? source : "reddit";
   return { platform, reactions: [] };
 }

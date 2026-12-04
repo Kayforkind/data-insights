@@ -5,7 +5,8 @@ import { useState, type ReactNode } from "react";
 import { ContributorAvatar } from "@/components/ContributorAvatar";
 import { ContributorByline } from "@/components/ContributorByline";
 import { PostedDate } from "@/components/PostedDate";
-import { ReactionsBar } from "@/components/ReactionsBar";
+import { ReactionsBar, type InitialStoryViews } from "@/components/ReactionsBar";
+import { BookmarkButton, ShareStoryButton } from "@/components/story/StoryActions";
 import type { Contributor } from "@/lib/contributors";
 import type { ReactionCounts } from "@/lib/reactions";
 import type { DistilledStoryBrief } from "@/lib/storyBrief";
@@ -35,6 +36,7 @@ export interface StoryPostViewProps {
   brief: DistilledStoryBrief;
   contributor: Contributor;
   reactionCounts: ReactionCounts;
+  initialViews?: InitialStoryViews;
   ideasCount: number;
   commentCount: number;
   hasSecondaryPulse: boolean;
@@ -203,6 +205,7 @@ export function StoryPostView({
   brief,
   contributor,
   reactionCounts,
+  initialViews,
   ideasCount,
   commentCount,
   hasSecondaryPulse,
@@ -234,6 +237,7 @@ export function StoryPostView({
       brief={brief}
       contributor={contributor}
       reactionCounts={reactionCounts}
+      initialViews={initialViews}
       ideasCount={ideasCount}
       commentCount={commentCount}
       hasSecondaryPulse={hasSecondaryPulse}
@@ -250,6 +254,7 @@ export function StoryPostView({
       brief={brief}
       contributor={contributor}
       reactionCounts={reactionCounts}
+      initialViews={initialViews}
       ideasCount={ideasCount}
       commentCount={commentCount}
       hasSecondaryPulse={hasSecondaryPulse}
@@ -272,6 +277,7 @@ function CausalFlow6D({
   brief,
   contributor,
   reactionCounts,
+  initialViews,
   ideasCount,
   commentCount,
   hasSecondaryPulse,
@@ -378,8 +384,21 @@ function CausalFlow6D({
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <ReactionsBar storyId={story.id} initialCounts={reactionCounts} onDark />
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <ReactionsBar
+              storyId={story.id}
+              initialCounts={reactionCounts}
+              initialViews={initialViews}
+              onDark
+            />
+            <BookmarkButton storyId={story.id} variant="dark" showLabel />
+            <ShareStoryButton
+              storyId={story.id}
+              title={story.title}
+              summary={brief.storySummary}
+              variant="dark"
+              showLabel
+            />
             <span className="text-[11px] uppercase tracking-[0.14em] text-[#8B98B0]">
               {brief.scanTimeLabel} · {story.contentBasisLabel}
             </span>
@@ -769,6 +788,7 @@ function PaperDossier6F({
   brief,
   contributor,
   reactionCounts,
+  initialViews,
   ideasCount,
   commentCount,
   hasSecondaryPulse,
@@ -845,7 +865,20 @@ function PaperDossier6F({
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <ReactionsBar storyId={story.id} initialCounts={reactionCounts} onDark={false} />
+              <ReactionsBar
+                storyId={story.id}
+                initialCounts={reactionCounts}
+                initialViews={initialViews}
+                onDark={false}
+              />
+              <BookmarkButton storyId={story.id} variant="paper" showLabel />
+              <ShareStoryButton
+                storyId={story.id}
+                title={story.title}
+                summary={brief.storySummary}
+                variant="paper"
+                showLabel
+              />
               {story.topics.slice(0, 4).map((t) => (
                 <Link
                   key={t.slug}

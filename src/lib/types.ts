@@ -111,7 +111,8 @@ export type SourceId =
   | "npr-politics"
   | "thehill"
   | "politico"
-  | "bbc-world";
+  | "bbc-world"
+  | "digg";
 
 export interface SourceMeta {
   id: SourceId;
@@ -157,6 +158,7 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   thehill: { id: "thehill", label: "The Hill", accent: "#1d4ed8" },
   politico: { id: "politico", label: "Politico", accent: "#dc2626" },
   "bbc-world": { id: "bbc-world", label: "BBC World", accent: "#b91c1c" },
+  digg: { id: "digg", label: "Digg", accent: "#1c66eb" },
 };
 
 export type ContentBasis = "title-only" | "rss-excerpt" | "api-metadata";
@@ -246,7 +248,7 @@ export interface ReportEvent {
 
 /** Compact audience signal copied from Reddit / YouTube / Instagram winners. */
 export interface SocialPulse {
-  platform: "reddit" | "youtube" | "instagram" | "hackernews";
+  platform: "reddit" | "youtube" | "instagram" | "hackernews" | "digg";
   score?: number;
   commentCount?: number;
   reactions: { author: string; text: string; score?: number }[];

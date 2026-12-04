@@ -253,6 +253,12 @@ export async function POST(req: Request) {
       });
     }
 
+    // Flush any isolate-buffered story view counters (human + non-human) to KV.
+    await step("flushViews", async () => {
+      const { flushStoryViews } = await import("@/lib/storyViews");
+      return flushStoryViews();
+    });
+
     const alerts = await recordOps(true);
     return NextResponse.json({
       ok: true,

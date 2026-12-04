@@ -15,6 +15,7 @@ import { ideaConvictionScore } from "@/lib/ideaQuality";
 import { computeSourceRoi } from "@/lib/adminProcessAudit";
 import { readTrendBoard } from "@/lib/trendPulseStore";
 import { readReactions } from "@/lib/reactions";
+import { readStoryViewTotals } from "@/lib/storyViews";
 import { readAllComments, visibleComments } from "@/lib/comments";
 import { readAdSenseConfig } from "@/lib/adsense";
 import { readIndexLedger } from "@/lib/instantIndex";
@@ -78,6 +79,7 @@ export default async function AdminManagerPage() {
     ideaArchiveStats,
     globalBoard,
     reactions,
+    storyViewTotals,
     allComments,
     adSense,
     indexLedger,
@@ -93,6 +95,7 @@ export default async function AdminManagerPage() {
     ideaStats(),
     readTrendBoard("global"),
     readReactions(),
+    readStoryViewTotals(),
     readAllComments(),
     readAdSenseConfig(),
     readIndexLedger(),
@@ -105,7 +108,7 @@ export default async function AdminManagerPage() {
     return diff !== 0 ? diff : b.generatedAt - a.generatedAt;
   });
   const ideaPage = { ideas: rankedIdeas.slice(0, 6), total: rankedIdeas.length };
-  const sourceRoi = computeSourceRoi(allStories, allIdeas, reactions)
+  const sourceRoi = computeSourceRoi(allStories, allIdeas, reactions, storyViewTotals)
     .filter((r) => r.archivedStories > 0 || r.corroborations > 0)
     .slice(0, 12);
 
@@ -153,14 +156,16 @@ export default async function AdminManagerPage() {
   const topStories = [...(stories7d.length > 0 ? stories7d : allStories)]
     .map((story) => {
       const reactCount = reactionTotals.get(story.id) ?? 0;
+      const viewCount = storyViewTotals[story.id] ?? 0;
       const commCount = commentCountsByStory.get(story.id) ?? 0;
       const impact = story.enrichment?.impactScore ?? 50;
       return {
         story,
         reactCount,
+        viewCount,
         commCount,
         impact,
-        rankScore: reactCount * 25 + commCount * 40 + impact,
+        rankScore: reactCount * 25 + viewCount * 2 + commCount * 40 + impact,
       };
     })
     .sort((a, b) => b.rankScore - a.rankScore)
@@ -212,7 +217,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs font-medium text-gold transition hover:bg-gold/20"
             >
-              Process Flow &amp; 37 Sources
+              Process Flow &amp; 38 Sources
             </Link>
             <Link
               href="/admin/trends"
@@ -843,7 +848,7 @@ export default async function AdminManagerPage() {
               href="/admin#process-flow"
               className="text-xs text-gold underline decoration-gold/40"
             >
-              Inspect all 37 sources →
+              Inspect all 38 sources →
             </Link>
           </div>
           <div className="mt-4 overflow-x-auto rounded-md border border-rule bg-surface">

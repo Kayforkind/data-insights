@@ -58,6 +58,12 @@ export const RATE_LIMITS = {
   contact: { capacity: 3, refillPerMinute: 0.5 } as RateLimitConfig,
   // First-party privacy-safe pageview & gate funnel beacon.
   telemetry: { capacity: 40, refillPerMinute: 60 } as RateLimitConfig,
+  // Story view counter beacon (human + non-human views).
+  storyView: { capacity: 60, refillPerMinute: 60 } as RateLimitConfig,
+  // Reader profile create/update calls.
+  profileWrite: { capacity: 15, refillPerMinute: 15 } as RateLimitConfig,
+  // Bookmark toggle / note / share attribution calls.
+  bookmarkWrite: { capacity: 40, refillPerMinute: 40 } as RateLimitConfig,
 } as const;
 
 /** Failure-streak backoff for the login route (token-bucket alone is too lenient). */

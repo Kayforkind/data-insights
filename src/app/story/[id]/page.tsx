@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -17,6 +18,11 @@ import {
 } from "@/lib/metaCopy";
 import { readIdeasForStory } from "@/lib/ideaStore";
 import { readReactionsFor } from "@/lib/reactions";
+import {
+  classifySsrViewer,
+  readStoryViewsFor,
+  recordStoryView,
+} from "@/lib/storyViews";
 import { relatedStories } from "@/lib/related";
 import { readPerspective } from "@/lib/perspectives";
 import { reviewedEdgesForStory } from "@/lib/edgeConfirm";
@@ -182,12 +188,21 @@ async function StoryResolvedShell({
   const primaryDesk = primaryCategory(story.categories);
   const deskColor = categoryColor(primaryDesk);
 
+  // Record non-human crawler/AI-agent/CLI views server-side on SSR (prefetches
+  // are ignored, and human browsers record once on client mount via
+  // POST /api/stories/[id]/view so there is zero double-counting).
+  const reqHeaders = await headers();
+  const ssrViewer = classifySsrViewer(reqHeaders);
+
   // Bounded enrichment (0ms when already cached; capped at 10s when unassessed).
-  const [enrichment, ideas, reactionCounts, initialComments, perspective, rawEdges, rawWire, adSense] =
+  const [enrichment, ideas, reactionCounts, initialViews, initialComments, perspective, rawEdges, rawWire, adSense] =
     await Promise.all([
       ensureEnriched(story, 10_000),
       readIdeasForStory(story.id),
       readReactionsFor(story.id),
+      ssrViewer === "nonHuman"
+        ? recordStoryView(story.id, "nonHuman")
+        : readStoryViewsFor(story.id),
       readCommentsForStory(story.id),
       readPerspective(story.id),
       reviewedEdgesForStory(story, all, 5),
@@ -440,6 +455,11 @@ async function StoryResolvedShell({
       brief={brief}
       contributor={contributor}
       reactionCounts={reactionCounts}
+      initialViews={{
+        total: initialViews.total,
+        human: initialViews.human,
+        nonHuman: initialViews.nonHuman,
+      }}
       ideasCount={ideas.length}
       commentCount={initialComments.length}
       hasSecondaryPulse={hasSecondaryPulse}

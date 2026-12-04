@@ -1,6 +1,7 @@
 import {
   capExcerpt,
   contentBasisFor,
+  decodeEntities,
   feedText,
 } from "./rights";
 import { recordSourceFailure, recordSourceSuccess } from "./sourceHealth";
@@ -600,6 +601,168 @@ async function fetchInstagram(): Promise<SourcePayload> {
   return { events };
 }
 
+const DIGG_VERTICALS = [
+  { url: "https://digg.com/ai", desk: "AI", tags: ["ai", "frontier"], limit: 5 },
+  { url: "https://digg.com/tech", desk: "Software & Dev", tags: ["tech", "dev"], limit: 5 },
+  {
+    url: "https://digg.com/world-business",
+    desk: "Business & Finance",
+    tags: ["business", "world"],
+    limit: 4,
+  },
+  { url: "https://digg.com/science", desk: "Research", tags: ["science", "research"], limit: 4 },
+] as const;
+
+function parseDiggRelativeAgeMs(numStr: string, unit: string): number {
+  const n = Number.parseInt(numStr, 10);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  switch (unit.toLowerCase()) {
+    case "s":
+      return n * 1_000;
+    case "m":
+      return n * 60_000;
+    case "h":
+      return n * 3_600_000;
+    case "d":
+      return n * 86_400_000;
+    case "w":
+      return n * 7 * 86_400_000;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Linear O(N) parser for Digg's public SSR vertical HTML (robots.txt Allow: /).
+ * Splits strictly on `data-slot="item-title"` — never runs backtracking regexes
+ * across full multi-hundred-KB documents — and caps publisher teasers at 280 chars.
+ */
+export function parseDiggHtml(
+  html: string,
+  desk: string,
+  extraTags: readonly string[] = [],
+  now = Date.now(),
+): RawEvent[] {
+  const chunks = html.split('data-slot="item-title"').slice(1);
+  const events: RawEvent[] = [];
+  const seen = new Set<string>();
+
+  for (const chunk of chunks) {
+    const head = chunk.slice(0, 3_600);
+    const metaSlice = chunk.slice(0, 16_000);
+
+    const pathMatch = head.match(/href="(\/[a-z0-9-]+\/[a-z0-9]+)"/i);
+    const headlineMatch = head.match(/data-post-headline="true">([\s\S]*?)<\/h3>/i);
+    if (!pathMatch || !headlineMatch) continue;
+
+    const url = `https://digg.com${pathMatch[1]}`;
+    if (seen.has(url)) continue;
+
+    const title = decodeEntities(
+      headlineMatch[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+    );
+    if (!title || title.length < 8) continue;
+    seen.add(url);
+
+    const descMatch = head.match(/data-post-description="true">([\s\S]*?)<\/p>/i);
+    const excerpt = descMatch ? capExcerpt(decodeEntities(descMatch[1])) : undefined;
+
+    const votesMatch = metaSlice.match(
+      /aria-live="polite"[^>]*>\s*<span class="sr-only">([\d,]+)<\/span>/i,
+    );
+    const diggVotes = votesMatch
+      ? Number.parseInt(votesMatch[1].replace(/,/g, ""), 10)
+      : undefined;
+
+    const sourcesMatch = metaSlice.match(/#source-posts">\s*([\d,]+)\s+Sources?<\/a>/i);
+    const sourcesCount = sourcesMatch
+      ? Number.parseInt(sourcesMatch[1].replace(/,/g, ""), 10)
+      : undefined;
+
+    const ageMatch = metaSlice.match(
+      /data-slot="post-source-meta-time-compact"[^>]*>[^0-9]*(\d+)\s*([smhdw])/i,
+    );
+    const ageMs = ageMatch ? parseDiggRelativeAgeMs(ageMatch[1], ageMatch[2]) : 0;
+    const publishedAt = now - ageMs;
+
+    const validVotes = typeof diggVotes === "number" && Number.isFinite(diggVotes) ? diggVotes : 0;
+    const validSources =
+      typeof sourcesCount === "number" && Number.isFinite(sourcesCount) ? sourcesCount : 0;
+    const score = validVotes + validSources * 2;
+
+    events.push({
+      source: "digg",
+      title,
+      url,
+      publishedAt,
+      score: score > 0 ? score : undefined,
+      excerpt,
+      // Omit Digg's /opengraph-image text tile so our editorial photo studio
+      // resolves real photography instead of a weak OG headline card.
+      imageUrl: undefined,
+      contentBasis: contentBasisFor("digg", excerpt, "feed"),
+      tags: [`desk:${desk}`, "digg", ...extraTags],
+      socialPulse:
+        validVotes > 0 || validSources > 1
+          ? {
+              platform: "digg",
+              score: validVotes || validSources,
+              reactions:
+                validSources > 0
+                  ? [
+                      {
+                        author: "Digg Sources",
+                        text: `Corroborated across ${validSources} publisher sources on Digg.`,
+                      },
+                    ]
+                  : [],
+            }
+          : undefined,
+    });
+  }
+
+  return events;
+}
+
+async function fetchDigg(cursors: CursorBatch): Promise<SourcePayload> {
+  const results = await Promise.allSettled(
+    DIGG_VERTICALS.map(async (vertical) => {
+      const body = await fetchFeed(vertical.url, 8_000, true, {
+        Accept: "text/html,application/xhtml+xml,*/*",
+      });
+      if (body.kind === "not-modified") {
+        return { events: [] as RawEvent[], notModified: true };
+      }
+      const parsed = parseDiggHtml(body.text, vertical.desk, vertical.tags).slice(
+        0,
+        vertical.limit,
+      );
+      stageCursor(cursors, vertical.url, body, parsed.length);
+      return { events: parsed, notModified: false };
+    }),
+  );
+
+  const collected: RawEvent[] = [];
+  let okCount = 0;
+  let notModifiedCount = 0;
+  for (const res of results) {
+    if (res.status === "fulfilled") {
+      okCount += 1;
+      if (res.value.notModified) notModifiedCount += 1;
+      collected.push(...res.value.events);
+    }
+  }
+
+  if (okCount === 0) {
+    throw new Error("all Digg verticals failed");
+  }
+  const events = dedupeRawByUrl(collected).slice(0, 16);
+  if (events.length === 0 && notModifiedCount === okCount) {
+    return { events: [], notModified: true };
+  }
+  return { events };
+}
+
 function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<SourcePayload> }[] {
   return [
     { id: "hackernews", fn: () => fetchHackerNews(cursors) },
@@ -642,6 +805,8 @@ function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<
     { id: "thehill", fn: () => fetchRss("https://thehill.com/news/feed/", "thehill", ["politics", "congress", "policy"], 12, cursors) },
     { id: "politico", fn: () => fetchRss("https://rss.politico.com/politics-news.xml", "politico", ["politics", "policy", "government"], 12, cursors) },
     { id: "bbc-world", fn: () => fetchRss("https://feeds.bbci.co.uk/news/world/rss.xml", "bbc-world", ["international", "geopolitics", "world"], 12, cursors) },
+    // P4: Multi-Source Curated Intelligence Aggregator (AI, Tech, World Business, Science)
+    { id: "digg", fn: () => fetchDigg(cursors) },
   ];
 }
 

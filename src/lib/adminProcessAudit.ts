@@ -88,7 +88,7 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     cadence: "Every 30 min (Cloudflare Cron)",
     modules: ["ingest.ts", "feedParse.ts", "sourceCursors.ts", "rights.ts"],
     summary:
-      "Polls 37 configured Story Archive sources (primary AI labs, CISA KEV, FTC regulatory, NPR/Politico/The Hill/BBC World politics & geopolitics, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
+      "Polls 38 configured Story Archive sources (Digg multi-source clusters, primary AI labs, CISA KEV, FTC regulatory, NPR/Politico/The Hill/BBC World politics & geopolitics, security, engineering blogs, RSS 2.0, Atom, Algolia HN, GitHub Leaders + Day-1 Breakouts, keyless YouTube Atom) using batched ETag / Last-Modified HTTP 304 cursors.",
     rulesAndGates: [
       "Zero stored article bodies — only headline, canonical URL, timestamp, engagement score, and a publisher feed teaser capped at 280 chars.",
       "All per-URL conditional cursors flush in one single atomic KV write per run (eliminating KV PUT 429 races).",
@@ -378,6 +378,7 @@ export function computeSourceRoi(
   stories: readonly ReportEvent[],
   ideas: readonly GeneratedIdea[],
   reactions: Record<string, ReactionCounts>,
+  storyViews: Record<string, number> = {},
 ): SourceRoiRow[] {
   const storySource = new Map<string, SourceId>();
   const stats = new Map<
@@ -417,8 +418,13 @@ export function computeSourceRoi(
       cur.highImpactStories += 1;
     }
     const r = reactions[s.id];
+    const views = storyViews[s.id] ?? 0;
     if (r) {
       cur.readerReactions += (r.like ?? 0) + (r.insight ?? 0) + (r.spark ?? 0);
+    }
+    if (views > 0) {
+      // Weight views gently alongside explicit insight/spark reactions.
+      cur.readerReactions += Math.min(25, Math.floor(views / 5));
     }
     for (const alt of s.alsoOn ?? []) {
       if (SOURCES[alt]) ensure(alt).corroborations += 1;

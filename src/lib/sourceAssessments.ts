@@ -804,6 +804,32 @@ export const SOURCE_ASSESSMENTS: SourceAssessment[] = [
       failureMode: "Feed unavailable — gracefully skipped.",
     },
   },
+  {
+    id: "digg",
+    coverage: [
+      "Artificial Intelligence",
+      "Developer Tools",
+      "Startups & Funding",
+      "Research",
+      "Consumer Tech",
+    ],
+    description:
+      "Digg — relaunched multi-source intelligence aggregator clustering 15–110+ primary outlets per story across AI, Tech, World Business, and Science.",
+    reliability: {
+      type: "community-curated",
+      bias: "Blends editorial/AI multi-publisher clustering with community Digg upvotes; highlights high-velocity cross-outlet consensus stories.",
+      quality: "high",
+      notes:
+        "Each cluster surfaces a synthesized teaser plus exact corroborated source counts (#source-posts) and community upvotes, giving high early-signal density without paywalls.",
+    },
+    cadence: "hourly",
+    access: {
+      method: "Public SSR HTML verticals (digg.com/ai, /tech, /world-business, /science; robots.txt Allow: /)",
+      auth: "None (public)",
+      rateLimit: "Polite hourly polling with ETag / HTTP 304 cursors",
+      failureMode: "Vertical unavailable or markup changed — gracefully skipped.",
+    },
+  },
 ];
 
 // ---- Extended topic taxonomy with sub-themes ----

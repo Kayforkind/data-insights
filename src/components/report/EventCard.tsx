@@ -4,6 +4,7 @@ import { SOURCES } from "@/lib/types";
 import { TopicBadge } from "./TopicBadge";
 import { formatPostedAt } from "@/lib/dates";
 import { distillStoryBrief } from "@/lib/storyBrief";
+import { BookmarkButton, ShareStoryButton } from "@/components/story/StoryActions";
 
 const DIM_COLOR: Record<ImpactDimension, string> = {
   "Information Security": "#b3122d",
@@ -127,21 +128,30 @@ export function EventCard({ event }: { event: ReportEvent }) {
       ) : null}
 
       <div className="mt-auto pt-4">
-        <div className="flex items-center justify-between border-t border-rule pt-3 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-[11px]">
           <Link
             href={`/story/${event.id}`}
             className="font-semibold text-gold underline decoration-gold/50 underline-offset-4 hover:text-ink"
           >
             Full brief &amp; insights →
           </Link>
-          <a
-            href={event.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-indigo underline decoration-gold decoration-2 underline-offset-2 hover:text-gold"
-          >
-            Open source ↗
-          </a>
+          <div className="flex items-center gap-1.5">
+            <BookmarkButton storyId={event.id} variant="card" />
+            <ShareStoryButton
+              storyId={event.id}
+              title={event.title}
+              summary={brief.storySummary}
+              variant="card"
+            />
+            <a
+              href={event.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-1 font-medium text-indigo underline decoration-gold decoration-2 underline-offset-2 hover:text-gold"
+            >
+              Open source ↗
+            </a>
+          </div>
         </div>
       </div>
     </article>

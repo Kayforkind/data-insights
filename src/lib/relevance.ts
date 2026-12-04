@@ -55,6 +55,7 @@ const SOURCE_TIER: Record<SourceId, SourceTier> = {
   thehill: 0,
   politico: 0,
   "bbc-world": 0,
+  digg: 0,
   // General technology press
   verge: 1,
   defiant: 1,

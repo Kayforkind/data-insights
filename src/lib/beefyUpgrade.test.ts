@@ -49,9 +49,9 @@ function makeStory(overrides: Partial<ReportEvent> = {}): ReportEvent {
   };
 }
 
-test("37 configured sources include 4 verified politics & world affairs feeds with accurate desk mapping", () => {
-  assert.equal(Object.keys(SOURCES).length, 37);
-  for (const id of ["npr-politics", "thehill", "politico", "bbc-world"] as const) {
+test("38 configured sources include Digg and 4 verified politics & world affairs feeds with accurate desk mapping", () => {
+  assert.equal(Object.keys(SOURCES).length, 38);
+  for (const id of ["npr-politics", "thehill", "politico", "bbc-world", "digg"] as const) {
     assert.ok(SOURCES[id], `Missing source ${id}`);
   }
   assert.equal(classifyCategories("Weekly briefing from Washington", "", "politico")[0], "Politics");

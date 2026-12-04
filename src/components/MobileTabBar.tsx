@@ -25,6 +25,7 @@ const TABS = [
 const GATED: Record<string, boolean> = { "/inspiration": true };
 
 const MORE = [
+  { href: "/profile", label: "Saved & profile", icon: "🔖" },
   { href: "/weekly", label: "Weekly review", icon: "🗓️" },
   { href: "/search", label: "Search the archive", icon: "🔍" },
   { href: "/inspiration", label: "Inspiration", icon: "✨" },

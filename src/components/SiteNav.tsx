@@ -5,6 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminNavBadge } from "@/components/admin/AdminNavBadge";
+import {
+  BOOKMARKS_EVENT,
+  ensureClientBookmarksHydrated,
+  readLocalBookmarks,
+} from "@/components/story/StoryActions";
 
 /**
  * The building directory (visual plan Phase 1 — the shell).
@@ -44,6 +49,7 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           <NavLink href="/history" label="History" room="The Archive" />
           <NavLink href="/atrium#desks" label="Desks" room="The Atrium" neverActive />
           <AdminNavBadge />
+          <ProfileNavPill />
           <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
@@ -58,18 +64,73 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
           ) : null}
           <NavLink href="/search" label="Search" room="The Catalog" />
           <AdminNavBadge />
+          <ProfileNavPill />
           <JoinFreeButton />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:hidden">
           <AdminNavBadge />
+          <ProfileNavPill compact />
           <JoinFreeButton compactMobile />
           <ThemeToggle />
           <ReloadRoomButton />
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Live Saved Bookmarks & Reader Profile pill linking to /profile. */
+function ProfileNavPill({ compact = false }: { compact?: boolean }) {
+  const pathname = usePathname();
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    ensureClientBookmarksHydrated();
+    const sync = () => setCount(readLocalBookmarks().length);
+    sync();
+    window.addEventListener(BOOKMARKS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(BOOKMARKS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const active = pathname === "/profile" || pathname.startsWith("/profile/");
+  return (
+    <Link
+      href="/profile"
+      title="Your Reader Profile & Saved Bookmarks"
+      aria-label={`Reader Profile and ${count} saved bookmarks`}
+      aria-current={active ? "page" : undefined}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-semibold transition ${
+        active
+          ? "border-gold bg-gold/20 text-gold"
+          : "border-white/20 bg-white/5 text-white/85 hover:border-gold/70 hover:text-gold"
+      }`}
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 16 16"
+        fill={count > 0 ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M3.5 2.25h9a.75.75 0 0 1 .75.75v10.75L8 10.5l-5.25 3.25V3a.75.75 0 0 1 .75-.75Z" />
+      </svg>
+      {compact ? null : <span>Profile</span>}
+      {count > 0 ? (
+        <span className="tnum rounded-full bg-gold/25 px-1.5 py-0.5 text-[10px] leading-none text-gold-soft">
+          {count}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

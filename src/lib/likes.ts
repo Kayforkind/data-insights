@@ -1,26 +1,22 @@
-import { readReactions, reactToStory, type ReactionCounts } from "./reactions";
+import { reactToStory } from "./reactions";
+import { readStoryViewsFor, readStoryViewTotals } from "./storyViews";
 
 /**
- * Legacy like facade — now a thin delegate over the multi-reaction store
- * (lib/reactions.ts). Kept so the /api/likes and /api/stories/[id]/like
- * contracts stay unchanged while reactions.json is the single source of truth.
+ * Engagement count facade — cards and legacy `/api/likes` now expose total
+ * story views (human browsers + non-human crawlers/AI agents, seeded from
+ * legacy `reactions.like` so historical counts are preserved).
+ * `likeStory` stays intact for backward compatibility with `/api/stories/[id]/like`.
  */
 
 export async function readLikes(): Promise<Record<string, number>> {
-  const all: Record<string, ReactionCounts> = await readReactions();
-  return Object.fromEntries(
-    Object.entries(all)
-      .map(([id, c]) => [id, c.like] as const)
-      .filter(([, n]) => n > 0),
-  );
+  return readStoryViewTotals();
 }
 
 export async function readLike(id: string): Promise<number> {
-  const counts = await readReactions();
-  return counts[id]?.like ?? 0;
+  return (await readStoryViewsFor(id)).total;
 }
 
-/** Adjust a story's like count (floored at 0). Returns the new count. */
+/** Adjust a story's legacy like count (floored at 0). Returns the new count. */
 export async function likeStory(id: string, liked: boolean): Promise<number> {
   const counts = await reactToStory(id, "like", liked);
   return counts.like;

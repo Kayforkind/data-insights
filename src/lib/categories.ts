@@ -285,6 +285,8 @@ function defaultCategoryForSource(source: SourceId): NewsCategory {
       return "Web3 & Crypto";
     case "spacenews":
       return "Space";
+    case "digg":
+      return "Software & Dev";
     case "reddit":
       return "Other";
     default: {
