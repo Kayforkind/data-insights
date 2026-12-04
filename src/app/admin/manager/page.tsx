@@ -188,6 +188,12 @@ export default async function AdminManagerPage() {
               Operator Hub (/admin)
             </Link>
             <Link
+              href="/admin#process-flow"
+              className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs font-medium text-gold transition hover:bg-gold/20"
+            >
+              Process Flow &amp; 20 Sources
+            </Link>
+            <Link
               href="/admin/trends"
               className="rounded-sm border border-rule px-3.5 py-2 text-xs font-medium text-ink-soft transition hover:border-gold hover:text-gold"
             >
@@ -836,6 +842,9 @@ export default async function AdminManagerPage() {
           <div className="mt-5 flex flex-wrap gap-2 text-xs">
             <Link href="/admin" className="rounded-sm border border-rule bg-surface-2 px-3 py-1.5 text-ink-soft hover:border-gold hover:text-gold">
               AdSense &amp; IndexNow Controls (/admin)
+            </Link>
+            <Link href="/admin#process-flow" className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-1.5 text-gold hover:bg-gold/20">
+              Process Flow &amp; Source Audit
             </Link>
             <Link href="/admin/subscribers" className="rounded-sm border border-rule bg-surface-2 px-3 py-1.5 text-ink-soft hover:border-gold hover:text-gold">
               Subscribers &amp; Inbox

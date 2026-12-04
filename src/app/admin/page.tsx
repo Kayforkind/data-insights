@@ -9,8 +9,11 @@ import { readContactMessages } from "@/lib/contactMessages";
 import { archiveCount } from "@/lib/storyArchive";
 import { readIndexLedger } from "@/lib/instantIndex";
 import { formatAdsTxt, readAdSenseConfig } from "@/lib/adsense";
+import { readIngestionRuns } from "@/lib/rawLog";
+import { summarizeSourceAudit } from "@/lib/adminProcessAudit";
 import { InstantIndexPanel } from "@/components/admin/InstantIndexPanel";
 import { AdSensePanel } from "@/components/admin/AdSensePanel";
+import { AdminProcessFlow } from "@/components/admin/AdminProcessFlow";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -24,7 +27,7 @@ export const metadata: Metadata = {
 export default async function AdminHubPage() {
   if (!(await isAdminSession())) return <AdminGate nextPath="/admin" />;
 
-  const [subscribers, launches, contacts, storiesTotal, indexLedger, adSenseConfig] =
+  const [subscribers, launches, contacts, storiesTotal, indexLedger, adSenseConfig, ingestionRuns] =
     await Promise.all([
       readSubscribers(),
       readAllLaunchesAdmin(),
@@ -32,7 +35,9 @@ export default async function AdminHubPage() {
       archiveCount(),
       readIndexLedger(),
       readAdSenseConfig(),
+      readIngestionRuns(),
     ]);
+  const sourceAudit = summarizeSourceAudit(ingestionRuns);
 
   const rooms = [
     {
@@ -93,6 +98,20 @@ export default async function AdminHubPage() {
           <p className="mt-2 max-w-2xl text-sm text-muted">
             One hub for audience growth, product launches, contact inbox, Wire trend operations, and archive curation.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2 text-xs">
+            <Link
+              href="/admin/manager"
+              className="gold-gradient rounded-sm px-3.5 py-2 font-semibold text-navy-deep transition hover:brightness-105"
+            >
+              Site Manager Insights →
+            </Link>
+            <a
+              href="#process-flow"
+              className="rounded-sm border border-gold/45 bg-gold/10 px-3.5 py-2 font-medium text-gold transition hover:bg-gold/20"
+            >
+              Process Flow, {sourceAudit.totalConfigured} Sources &amp; Roadmap ↓
+            </a>
+          </div>
         </div>
       </header>
 
@@ -144,6 +163,7 @@ export default async function AdminHubPage() {
         </div>
         <InstantIndexPanel initial={indexLedger} />
         <AdSensePanel initial={adSenseConfig} initialAdsTxt={formatAdsTxt(adSenseConfig)} />
+        <AdminProcessFlow audit={sourceAudit} />
         <div className="mt-8 flex flex-wrap gap-3 text-xs text-muted">
           <Link href="/agents" className="underline decoration-gold/50 underline-offset-4 hover:text-gold">
             The Engine Room (/agents) →
