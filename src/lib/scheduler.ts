@@ -9,6 +9,13 @@
  * this loop produces, so open pages refresh without any user action.
  */
 
+export function isWorkersRuntime(): boolean {
+  return (
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined"
+  );
+}
+
 const SCHEDULE_MS = 5 * 60_000; // 5 minutes
 
 let started = false;
@@ -187,10 +194,7 @@ async function tick(): Promise<void> {
     }
 
     // Daily store backup (local Node filesystem only — Workers persist in STORE_KV).
-    const runningOnWorkers =
-      Symbol.for("__cloudflare-context__") in globalThis ||
-      typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
-    if (!runningOnWorkers) {
+    if (!isWorkersRuntime()) {
       try {
         const { backupStoresDaily } = await import(/* turbopackIgnore: true */ "./backup");
         const backup = await backupStoresDaily();
@@ -251,6 +255,10 @@ async function tick(): Promise<void> {
 }
 
 export function startScheduler(): void {
+  // On Cloudflare Workers, scheduled ingestion runs strictly via the Cron Trigger
+  // (POST /api/scheduler/tick). Never arm isolate timers under nodejs_compat, which
+  // otherwise causes every warm edge isolate to over-poll feeds and trigger 429s.
+  if (isWorkersRuntime()) return;
   const g = globalThis as { __diSchedulerStarted?: boolean };
   if (started || g.__diSchedulerStarted) return;
   started = true;

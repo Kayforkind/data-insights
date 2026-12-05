@@ -8,6 +8,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 6_500;
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const WIKIMEDIA_UA =
+  "NavigatorsInsights/1.0 (https://insights.navigatorslab.com; contact@navigatorslab.com)";
 
 interface EdgeCacheLike {
   match(request: Request | string): Promise<Response | undefined>;
@@ -142,6 +144,11 @@ export async function GET(req: Request) {
   }
 
   // 3. Upstream publisher fetch (strict timeout, zero 502s on dead third-party images).
+  const isWikimedia =
+    parsed.hostname.endsWith(".wikimedia.org") ||
+    parsed.hostname.endsWith(".wikipedia.org") ||
+    parsed.hostname === "wikimedia.org" ||
+    parsed.hostname === "wikipedia.org";
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -150,11 +157,14 @@ export async function GET(req: Request) {
       redirect: "follow",
       headers: {
         Accept: "image/avif,image/webp,image/*,*/*;q=0.8",
-        "User-Agent": BROWSER_UA,
-        Referer: refererFor(parsed),
+        "User-Agent": isWikimedia ? WIKIMEDIA_UA : BROWSER_UA,
+        ...(isWikimedia ? {} : { Referer: refererFor(parsed) }),
       },
     });
     if (!res.ok) {
+      if (res.status === 429) {
+        return unavailableImageResponse("upstream-rate-limited");
+      }
       await storeNegativeEdgeCache(cache, cacheKeyReq);
       return unavailableImageResponse("upstream-unavailable");
     }

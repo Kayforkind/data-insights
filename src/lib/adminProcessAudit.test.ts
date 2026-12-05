@@ -43,8 +43,9 @@ test("summarizeSourceAudit classifies healthy, degraded, and failing sources acc
     },
   ];
 
-  const summary = summarizeSourceAudit(runs);
+  const summary = summarizeSourceAudit(runs, { hackernews: 42, "arxiv-ai": 36 });
   assert.equal(summary.runsAnalyzed, 2);
+  assert.equal(summary.windowSpanHours, 0);
   assert.equal(summary.healthyCount, 1);
   assert.equal(summary.degradedCount, 1);
   assert.equal(summary.failingCount, 1);
@@ -55,16 +56,19 @@ test("summarizeSourceAudit classifies healthy, degraded, and failing sources acc
   assert.equal(summary.rows[0]?.status, "failing");
   assert.equal(summary.rows[0]?.successPct, 0);
   assert.equal(summary.rows[0]?.lastError, "403 Forbidden");
+  assert.equal(summary.rows[0]?.archivedCount, 0);
 
   assert.equal(summary.rows[1]?.id, "arxiv-ai");
   assert.equal(summary.rows[1]?.status, "degraded");
   assert.equal(summary.rows[1]?.successPct, 50);
   assert.equal(summary.rows[1]?.itemsFetched, 12);
+  assert.equal(summary.rows[1]?.archivedCount, 36);
 
   assert.equal(summary.rows[2]?.id, "hackernews");
   assert.equal(summary.rows[2]?.status, "healthy");
   assert.equal(summary.rows[2]?.successPct, 100);
   assert.equal(summary.rows[2]?.itemsFetched, 30);
+  assert.equal(summary.rows[2]?.archivedCount, 42);
 });
 
 test("computeSourceRoi attributes high-impact stories, high-conviction ideas, and reactions", () => {

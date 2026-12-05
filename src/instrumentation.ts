@@ -16,6 +16,13 @@ export async function register() {
     );
   }
 
+  // Cloudflare Workers (`nodejs_compat`) sets NEXT_RUNTIME="nodejs", yet scheduled
+  // work must run exclusively through the Cron Trigger (`/api/scheduler/tick`).
+  const isWorkers =
+    Symbol.for("__cloudflare-context__") in globalThis ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+  if (isWorkers) return;
+
   const { startScheduler } = await import("./lib/scheduler");
   startScheduler();
 }

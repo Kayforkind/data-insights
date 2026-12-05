@@ -725,3 +725,20 @@ export async function storyFingerprints(): Promise<Map<string, StoryFingerprint>
   }
   return fingerprints;
 }
+
+/** Count stored stories per source across hot archive + searchable cold vault directories. */
+export async function archivedCountsBySource(): Promise<Partial<Record<SourceId, number>>> {
+  const stories = await readAllSearchableStories();
+  const counts: Partial<Record<SourceId, number>> = {};
+  for (const story of stories) {
+    counts[story.source] = (counts[story.source] ?? 0) + 1;
+    if (Array.isArray(story.alsoOn)) {
+      for (const alt of story.alsoOn) {
+        if (alt && alt !== story.source) {
+          counts[alt] = (counts[alt] ?? 0) + 1;
+        }
+      }
+    }
+  }
+  return counts;
+}

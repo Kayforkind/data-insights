@@ -1,15 +1,17 @@
 import { ingestAll } from "./ingest";
+import { setSourceCursorsBatch } from "./sourceCursors";
 import { assembleDailyReport, synthesizeIncoming } from "./synthesize";
 import { clearCachedReport, getCachedReport, setCachedReport } from "./cache";
 import { selectIncoming, uniqueSourceIds } from "./incremental";
 import {
   archiveCount,
+  archivedCountsBySource,
   archiveUpdatedAt,
   mergeStoriesIntoArchive,
   readArchiveStories,
   storyFingerprints,
 } from "./storyArchive";
-import type { DailyReport } from "./types";
+import { SOURCES, type DailyReport, type SourceId } from "./types";
 
 let ingestInFlight: Promise<DailyReport> | null = null;
 
@@ -28,7 +30,18 @@ async function assembleFromArchive(): Promise<DailyReport> {
 }
 
 async function ingestAndAssemble(): Promise<DailyReport> {
-  const { events, sourcesUsed, sourcesFailed, sourcesNotModified } = await ingestAll();
+  // Any source currently holding 0 archived stories bypasses stored ETag/Last-Modified
+  // cursors so a previously dropped/raced batch immediately re-hydrates instead of
+  // remaining stuck on HTTP 304 Not Modified.
+  const countsBySource = await archivedCountsBySource();
+  const bypassCursorSources = new Set<SourceId>();
+  for (const id of Object.keys(SOURCES) as SourceId[]) {
+    if (id === "instagram" || id === "reddit") continue;
+    if ((countsBySource[id] ?? 0) === 0) bypassCursorSources.add(id);
+  }
+
+  const { events, sourcesUsed, sourcesFailed, sourcesNotModified, pendingCursors } =
+    await ingestAll({ bypassCursorSources });
   const incoming = selectIncoming(events, await storyFingerprints());
   if (incoming.length > 0) {
     const added = await mergeStoriesIntoArchive(await synthesizeIncoming(incoming));
@@ -37,6 +50,13 @@ async function ingestAndAssemble(): Promise<DailyReport> {
     );
   } else {
     console.log(`[ingest] no new stories; ${sourcesNotModified.length} feeds unchanged`);
+  }
+
+  // Commit HTTP 304 validators ONLY after stories have persisted to the archive.
+  try {
+    await setSourceCursorsBatch(pendingCursors);
+  } catch {
+    // cursor persistence is an optimization, never fatal
   }
   const stories = await readArchiveStories();
   const report = assembleDailyReport(

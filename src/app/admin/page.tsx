@@ -6,7 +6,7 @@ import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { readSubscribers } from "@/lib/subscribers";
 import { readAllLaunchesAdmin } from "@/lib/productLaunches";
 import { readContactMessages } from "@/lib/contactMessages";
-import { archiveCount } from "@/lib/storyArchive";
+import { archiveCount, archivedCountsBySource } from "@/lib/storyArchive";
 import { readIndexLedger } from "@/lib/instantIndex";
 import { formatAdsTxt, readAdSenseConfig } from "@/lib/adsense";
 import { readIngestionRuns } from "@/lib/rawLog";
@@ -27,17 +27,26 @@ export const metadata: Metadata = {
 export default async function AdminHubPage() {
   if (!(await isAdminSession())) return <AdminGate nextPath="/admin" />;
 
-  const [subscribers, launches, contacts, storiesTotal, indexLedger, adSenseConfig, ingestionRuns] =
-    await Promise.all([
-      readSubscribers(),
-      readAllLaunchesAdmin(),
-      readContactMessages(),
-      archiveCount(),
-      readIndexLedger(),
-      readAdSenseConfig(),
-      readIngestionRuns(),
-    ]);
-  const sourceAudit = summarizeSourceAudit(ingestionRuns);
+  const [
+    subscribers,
+    launches,
+    contacts,
+    storiesTotal,
+    indexLedger,
+    adSenseConfig,
+    ingestionRuns,
+    archivedBySource,
+  ] = await Promise.all([
+    readSubscribers(),
+    readAllLaunchesAdmin(),
+    readContactMessages(),
+    archiveCount(),
+    readIndexLedger(),
+    readAdSenseConfig(),
+    readIngestionRuns(),
+    archivedCountsBySource(),
+  ]);
+  const sourceAudit = summarizeSourceAudit(ingestionRuns, archivedBySource);
 
   const rooms = [
     {

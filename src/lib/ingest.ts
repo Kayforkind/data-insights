@@ -17,7 +17,6 @@ import {
   conditionalRequestHeaders,
   cursorFromHttpHeaders,
   getSourceCursor,
-  setSourceCursorsBatch,
   type SourceCursor,
 } from "./sourceCursors";
 import {
@@ -142,8 +141,9 @@ async function fetchRss(
   tags: string[],
   limit: number,
   cursors: CursorBatch,
+  useCursor = true,
 ): Promise<SourcePayload> {
-  const body = await fetchFeed(url);
+  const body = await fetchFeed(url, 8000, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   const events = rssChannelItems(body.text)
     .slice(0, limit)
@@ -153,14 +153,58 @@ async function fetchRss(
   return { events };
 }
 
+async function fetchRssWithFallback(
+  primaryUrl: string,
+  fallbackUrls: readonly string[],
+  source: SourceId,
+  tags: string[],
+  limit: number,
+  cursors: CursorBatch,
+  useCursor = true,
+  stripSuffixRe?: RegExp,
+): Promise<SourcePayload> {
+  let primaryErr: unknown;
+  try {
+    const res = await fetchRss(primaryUrl, source, tags, limit, cursors, useCursor);
+    if (res.notModified || res.events.length > 0) return res;
+  } catch (err) {
+    primaryErr = err;
+  }
+
+  for (const fbUrl of fallbackUrls) {
+    try {
+      const body = await fetchFeed(fbUrl, 8000, false);
+      if (body.kind === "not-modified") continue;
+      const events = rssChannelItems(body.text)
+        .slice(0, limit)
+        .map((item) => {
+          const ev = mapRssItem(source, item, tags);
+          if (stripSuffixRe && ev.title) {
+            ev.title = ev.title.replace(stripSuffixRe, "").trim();
+          }
+          return ev;
+        })
+        .filter((event) => event.title && event.url);
+      if (events.length > 0) return { events };
+    } catch {
+      // try next fallback
+    }
+  }
+
+  throw primaryErr instanceof Error
+    ? primaryErr
+    : new Error(`all RSS feeds failed for ${source}`);
+}
+
 async function fetchAtom(
   url: string,
   source: SourceId,
   tags: string[],
   limit: number,
   cursors: CursorBatch,
+  useCursor = true,
 ): Promise<SourcePayload> {
-  const body = await fetchFeed(url);
+  const body = await fetchFeed(url, 8000, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   const events = atomEntries(body.text)
     .slice(0, limit)
@@ -254,11 +298,12 @@ async function fetchArxiv(
   tags: string[],
   staggerMs: number,
   cursors: CursorBatch,
+  useCursor = true,
 ): Promise<SourcePayload> {
   if (staggerMs > 0) await sleep(staggerMs);
   const rssUrl = `https://rss.arxiv.org/rss/${category}`;
   try {
-    const body = await fetchFeed(rssUrl, 10000);
+    const body = await fetchFeed(rssUrl, 10000, useCursor);
     if (body.kind === "not-modified") return { events: [], notModified: true };
     const events = rssChannelItems(body.text)
       .slice(0, 12)
@@ -418,10 +463,10 @@ export function parseCisaKevBody(text: string, limit = 10): RawEvent[] {
   return out;
 }
 
-async function fetchCisaKev(cursors: CursorBatch): Promise<SourcePayload> {
+async function fetchCisaKev(cursors: CursorBatch, useCursor = true): Promise<SourcePayload> {
   const url =
     "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
-  const body = await fetchFeed(url, 12000);
+  const body = await fetchFeed(url, 12000, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   const events = parseCisaKevBody(body.text, 10);
   stageCursor(cursors, url, body, events.length);
@@ -799,8 +844,9 @@ async function fetchFederalRegister(
   tags: string[],
   limit: number,
   cursors: CursorBatch,
+  useCursor = true,
 ): Promise<SourcePayload> {
-  const body = await fetchFeed(url, 7_500);
+  const body = await fetchFeed(url, 7_500, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   type FrDoc = {
     title?: string;
@@ -852,10 +898,10 @@ function cdataText(value: unknown): string {
   return "";
 }
 
-async function fetchWorldBankNews(cursors: CursorBatch): Promise<SourcePayload> {
+async function fetchWorldBankNews(cursors: CursorBatch, useCursor = true): Promise<SourcePayload> {
   const url =
     "https://search.worldbank.org/api/v2/news?format=json&rows=12&lang_exact=English";
-  const body = await fetchFeed(url, 7_500);
+  const body = await fetchFeed(url, 7_500, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   const parsed = JSON.parse(body.text) as { documents?: Record<string, Record<string, unknown>> };
   const docs = parsed.documents ?? {};
@@ -884,9 +930,9 @@ async function fetchWorldBankNews(cursors: CursorBatch): Promise<SourcePayload> 
   return { events };
 }
 
-async function fetchHnJobs(cursors: CursorBatch): Promise<SourcePayload> {
+async function fetchHnJobs(cursors: CursorBatch, useCursor = true): Promise<SourcePayload> {
   const url = "https://hn.algolia.com/api/v1/search_by_date?tags=job&hitsPerPage=12";
-  const body = await fetchFeed(url, 7_500);
+  const body = await fetchFeed(url, 7_500, useCursor);
   if (body.kind === "not-modified") return { events: [], notModified: true };
   type AlgoliaHit = {
     objectID?: string;
@@ -927,141 +973,229 @@ async function fetchHnJobs(cursors: CursorBatch): Promise<SourcePayload> {
   return { events };
 }
 
-function buildFetchers(cursors: CursorBatch): { id: SourceId; fn: () => Promise<SourcePayload> }[] {
+function buildFetchers(
+  cursors: CursorBatch,
+  bypassCursorSources?: ReadonlySet<SourceId>,
+): { id: SourceId; fn: () => Promise<SourcePayload> }[] {
+  const uc = (id: SourceId) => !bypassCursorSources?.has(id);
+  const rss = (url: string, id: SourceId, tags: string[], limit: number) => () =>
+    fetchRss(url, id, tags, limit, cursors, uc(id));
+  const atom = (url: string, id: SourceId, tags: string[], limit: number) => () =>
+    fetchAtom(url, id, tags, limit, cursors, uc(id));
+  const rssFb = (
+    primaryUrl: string,
+    fallbacks: readonly string[],
+    id: SourceId,
+    tags: string[],
+    limit: number,
+    stripSuffixRe?: RegExp,
+  ) => () => fetchRssWithFallback(primaryUrl, fallbacks, id, tags, limit, cursors, uc(id), stripSuffixRe);
+
   return [
     { id: "hackernews", fn: () => fetchHackerNews(cursors) },
-    { id: "producthunt", fn: () => fetchAtom("https://www.producthunt.com/feed", "producthunt", ["product", "launch"], 15, cursors) },
-    { id: "techcrunch", fn: () => fetchRss("https://techcrunch.com/feed/", "techcrunch", ["news"], 15, cursors) },
-    { id: "thehackernews", fn: () => fetchRss("https://feeds.feedburner.com/TheHackersNews", "thehackernews", ["security"], 15, cursors) },
+    { id: "producthunt", fn: atom("https://www.producthunt.com/feed", "producthunt", ["product", "launch"], 15) },
+    { id: "techcrunch", fn: rss("https://techcrunch.com/feed/", "techcrunch", ["news"], 15) },
+    { id: "thehackernews", fn: rss("https://feeds.feedburner.com/TheHackersNews", "thehackernews", ["security"], 15) },
     { id: "reddit", fn: () => fetchReddit(cursors) },
     { id: "youtube", fn: () => fetchYoutube(cursors) },
     { id: "instagram", fn: fetchInstagram },
     { id: "github", fn: () => fetchGitHub(cursors) },
-    { id: "arxiv-ai", fn: () => fetchArxiv("cs.AI", "arxiv-ai", ["ai", "research"], 0, cursors) },
-    { id: "arxiv-robotics", fn: () => fetchArxiv("cs.RO", "arxiv-robotics", ["robotics", "research"], 350, cursors) },
-    { id: "ieee-spectrum", fn: () => fetchRss("https://spectrum.ieee.org/feeds/feed.rss", "ieee-spectrum", ["engineering", "robotics"], 12, cursors) },
-    { id: "verge", fn: () => fetchAtom("https://www.theverge.com/rss/index.xml", "verge", ["consumer", "tech"], 12, cursors) },
-    { id: "engadget", fn: () => fetchRss("https://www.engadget.com/rss.xml", "engadget", ["consumer", "gadget"], 12, cursors) },
-    { id: "canary-media", fn: () => fetchRss("https://www.canarymedia.com/feed", "canary-media", ["climate", "energy"], 10, cursors) },
-    { id: "carbon-brief", fn: () => fetchRss("https://www.carbonbrief.org/feed", "carbon-brief", ["climate", "carbon"], 10, cursors) },
-    { id: "stat-news", fn: () => fetchRss("https://www.statnews.com/feed/", "stat-news", ["biotech", "health"], 10, cursors) },
-    { id: "gen-biotech", fn: () => fetchRss("https://www.genengnews.com/feed/", "gen-biotech", ["biotech", "pharma"], 10, cursors) },
-    { id: "endpoints", fn: () => fetchRss("https://endpoints.news/feed/", "endpoints", ["biotech", "health"], 10, cursors) },
-    { id: "defiant", fn: () => fetchRss("https://www.thedefiant.io/feed", "defiant", ["web3", "crypto", "defi"], 10, cursors) },
-    { id: "spacenews", fn: () => fetchRss("https://spacenews.com/feed/", "spacenews", ["space", "aerospace"], 10, cursors) },
+    { id: "arxiv-ai", fn: () => fetchArxiv("cs.AI", "arxiv-ai", ["ai", "research"], 0, cursors, uc("arxiv-ai")) },
+    { id: "arxiv-robotics", fn: () => fetchArxiv("cs.RO", "arxiv-robotics", ["robotics", "research"], 350, cursors, uc("arxiv-robotics")) },
+    { id: "ieee-spectrum", fn: rss("https://spectrum.ieee.org/feeds/feed.rss", "ieee-spectrum", ["engineering", "robotics"], 12) },
+    { id: "verge", fn: atom("https://www.theverge.com/rss/index.xml", "verge", ["consumer", "tech"], 12) },
+    { id: "engadget", fn: rss("https://www.engadget.com/rss.xml", "engadget", ["consumer", "gadget"], 12) },
+    { id: "canary-media", fn: rss("https://www.canarymedia.com/feed", "canary-media", ["climate", "energy"], 10) },
+    { id: "carbon-brief", fn: rss("https://www.carbonbrief.org/feed", "carbon-brief", ["climate", "carbon"], 10) },
+    { id: "stat-news", fn: rss("https://www.statnews.com/feed/", "stat-news", ["biotech", "health"], 10) },
+    { id: "gen-biotech", fn: rss("https://www.genengnews.com/feed/", "gen-biotech", ["biotech", "pharma"], 10) },
+    { id: "endpoints", fn: rss("https://endpoints.news/feed/", "endpoints", ["biotech", "health"], 10) },
+    { id: "defiant", fn: rss("https://www.thedefiant.io/feed", "defiant", ["web3", "crypto", "defi"], 10) },
+    { id: "spacenews", fn: rss("https://spacenews.com/feed/", "spacenews", ["space", "aerospace"], 10) },
     // P1: Primary Frontier AI Labs & Cloud/Developer Engineering
-    { id: "openai-news", fn: () => fetchRss("https://openai.com/news/rss.xml", "openai-news", ["ai", "frontier-lab"], 10, cursors) },
-    { id: "deepmind-blog", fn: () => fetchRss("https://deepmind.google/blog/rss.xml", "deepmind-blog", ["ai", "research"], 10, cursors) },
-    { id: "huggingface-blog", fn: () => fetchRss("https://huggingface.co/blog/feed.xml", "huggingface-blog", ["ai", "opensource"], 10, cursors) },
-    { id: "simon-willison", fn: () => fetchAtom("https://simonwillison.net/atom/everything/", "simon-willison", ["ai", "dev"], 10, cursors) },
-    { id: "cloudflare-blog", fn: () => fetchRss("https://blog.cloudflare.com/rss/", "cloudflare-blog", ["infra", "security", "dev"], 10, cursors) },
-    { id: "github-blog", fn: () => fetchRss("https://github.blog/feed/", "github-blog", ["opensource", "dev"], 10, cursors) },
-    { id: "lobsters", fn: () => fetchRss("https://lobste.rs/rss", "lobsters", ["dev", "systems", "community"], 12, cursors) },
+    { id: "openai-news", fn: rss("https://openai.com/news/rss.xml", "openai-news", ["ai", "frontier-lab"], 10) },
+    { id: "deepmind-blog", fn: rss("https://deepmind.google/blog/rss.xml", "deepmind-blog", ["ai", "research"], 10) },
+    {
+      id: "huggingface-blog",
+      fn: rssFb(
+        "https://huggingface.co/blog/feed.xml",
+        ["https://news.google.com/rss/search?q=site:huggingface.co/blog+when:14d&hl=en-US&gl=US&ceid=US:en"],
+        "huggingface-blog",
+        ["ai", "opensource"],
+        10,
+      ),
+    },
+    { id: "simon-willison", fn: atom("https://simonwillison.net/atom/everything/", "simon-willison", ["ai", "dev"], 10) },
+    { id: "cloudflare-blog", fn: rss("https://blog.cloudflare.com/rss/", "cloudflare-blog", ["infra", "security", "dev"], 10) },
+    { id: "github-blog", fn: rss("https://github.blog/feed/", "github-blog", ["opensource", "dev"], 10) },
+    { id: "lobsters", fn: rss("https://lobste.rs/rss", "lobsters", ["dev", "systems", "community"], 12) },
     // P2: Primary Security Advisories, Deep Tech & Regulatory Catalysts
-    { id: "cisa-kev", fn: () => fetchCisaKev(cursors) },
-    { id: "krebs-security", fn: () => fetchRss("https://krebsonsecurity.com/feed/", "krebs-security", ["security", "breach"], 10, cursors) },
-    { id: "bleepingcomputer", fn: () => fetchRss("https://www.bleepingcomputer.com/feed/", "bleepingcomputer", ["security", "cve"], 12, cursors) },
-    { id: "arstechnica", fn: () => fetchRss("https://feeds.arstechnica.com/arstechnica/index", "arstechnica", ["tech", "policy"], 12, cursors) },
-    { id: "mit-tech-review", fn: () => fetchRss("https://www.technologyreview.com/feed/", "mit-tech-review", ["research", "ai"], 10, cursors) },
-    { id: "ftc-press", fn: () => fetchRss("https://www.ftc.gov/feeds/press-release.xml", "ftc-press", ["regulation", "policy"], 10, cursors) },
+    { id: "cisa-kev", fn: () => fetchCisaKev(cursors, uc("cisa-kev")) },
+    { id: "krebs-security", fn: rss("https://krebsonsecurity.com/feed/", "krebs-security", ["security", "breach"], 10) },
+    {
+      id: "bleepingcomputer",
+      fn: rssFb(
+        "https://www.bleepingcomputer.com/feed/",
+        ["https://news.google.com/rss/search?q=site:bleepingcomputer.com+when:3d&hl=en-US&gl=US&ceid=US:en"],
+        "bleepingcomputer",
+        ["security", "cve"],
+        12,
+        /\s+-\s+BleepingComputer$/i,
+      ),
+    },
+    { id: "arstechnica", fn: rss("https://feeds.arstechnica.com/arstechnica/index", "arstechnica", ["tech", "policy"], 12) },
+    { id: "mit-tech-review", fn: rss("https://www.technologyreview.com/feed/", "mit-tech-review", ["research", "ai"], 10) },
+    { id: "ftc-press", fn: rss("https://www.ftc.gov/feeds/press-release.xml", "ftc-press", ["regulation", "policy"], 10) },
     // P3: Politics, Legislation & World Affairs (broadens human & crawler reach)
-    { id: "npr-politics", fn: () => fetchRss("https://feeds.npr.org/1014/rss.xml", "npr-politics", ["politics", "policy", "us"], 12, cursors) },
-    { id: "thehill", fn: () => fetchRss("https://thehill.com/news/feed/", "thehill", ["politics", "congress", "policy"], 12, cursors) },
-    { id: "politico", fn: () => fetchRss("https://rss.politico.com/politics-news.xml", "politico", ["politics", "policy", "government"], 12, cursors) },
-    { id: "bbc-world", fn: () => fetchRss("https://feeds.bbci.co.uk/news/world/rss.xml", "bbc-world", ["international", "geopolitics", "world"], 12, cursors) },
+    { id: "npr-politics", fn: rss("https://feeds.npr.org/1014/rss.xml", "npr-politics", ["politics", "policy", "us"], 12) },
+    { id: "thehill", fn: rss("https://thehill.com/news/feed/", "thehill", ["politics", "congress", "policy"], 12) },
+    {
+      id: "politico",
+      fn: rssFb(
+        "https://rss.politico.com/politics-news.xml",
+        ["https://news.google.com/rss/search?q=site:politico.com+when:2d&hl=en-US&gl=US&ceid=US:en"],
+        "politico",
+        ["politics", "policy", "government"],
+        12,
+        /\s+-\s+POLITICO$/i,
+      ),
+    },
+    { id: "bbc-world", fn: rss("https://feeds.bbci.co.uk/news/world/rss.xml", "bbc-world", ["international", "geopolitics", "world"], 12) },
     // P4: Multi-Source Curated Intelligence Aggregator (AI, Tech, World Business, Science)
     { id: "digg", fn: () => fetchDigg(cursors) },
     // P5: Global Regional News, Non-US Tech/Startups & Deep Science/Innovation
-    { id: "rest-of-world", fn: () => fetchRss("https://restofworld.org/feed/latest/", "rest-of-world", ["international", "global-tech", "innovation"], 10, cursors) },
-    { id: "sifted", fn: () => fetchRss("https://sifted.eu/feed", "sifted", ["europe", "startups", "innovation"], 10, cursors) },
-    { id: "nikkei-asia", fn: () => fetchRss("https://asia.nikkei.com/rss/feed/nar", "nikkei-asia", ["asia", "business", "supply-chain"], 10, cursors) },
-    { id: "dw-world", fn: () => fetchRss("https://rss.dw.com/xml/rss-en-all", "dw-world", ["europe", "international", "policy"], 10, cursors) },
-    { id: "france24", fn: () => fetchRss("https://www.france24.com/en/rss", "france24", ["europe", "africa", "international"], 10, cursors) },
-    { id: "aljazeera", fn: () => fetchRss("https://www.aljazeera.com/xml/rss/all.xml", "aljazeera", ["mena", "global-south", "international"], 10, cursors) },
-    { id: "scmp", fn: () => fetchRss("https://www.scmp.com/rss/91/feed", "scmp", ["asia", "china", "international"], 10, cursors) },
-    { id: "cna-asia", fn: () => fetchRss("https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml", "cna-asia", ["asean", "apac", "international"], 10, cursors) },
-    { id: "nature-news", fn: () => fetchRss("https://www.nature.com/nature.rss", "nature-news", ["science", "research", "innovation"], 10, cursors) },
-    { id: "quanta", fn: () => fetchRss("https://www.quantamagazine.org/feed/", "quanta", ["science", "math", "quantum", "research"], 10, cursors) },
-    { id: "phys-org", fn: () => fetchRss("https://phys.org/rss-feed/", "phys-org", ["science", "engineering", "innovation"], 10, cursors) },
-    { id: "fast-company", fn: () => fetchRss("https://www.fastcompany.com/latest/rss", "fast-company", ["innovation", "design", "startups"], 10, cursors) },
+    { id: "rest-of-world", fn: rss("https://restofworld.org/feed/latest/", "rest-of-world", ["international", "global-tech", "innovation"], 10) },
+    { id: "sifted", fn: rss("https://sifted.eu/feed", "sifted", ["europe", "startups", "innovation"], 10) },
+    { id: "nikkei-asia", fn: rss("https://asia.nikkei.com/rss/feed/nar", "nikkei-asia", ["asia", "business", "supply-chain"], 10) },
+    { id: "dw-world", fn: rss("https://rss.dw.com/xml/rss-en-all", "dw-world", ["europe", "international", "policy"], 10) },
+    { id: "france24", fn: rss("https://www.france24.com/en/rss", "france24", ["europe", "africa", "international"], 10) },
+    { id: "aljazeera", fn: rss("https://www.aljazeera.com/xml/rss/all.xml", "aljazeera", ["mena", "global-south", "international"], 10) },
+    { id: "scmp", fn: rss("https://www.scmp.com/rss/91/feed", "scmp", ["asia", "china", "international"], 10) },
+    { id: "cna-asia", fn: rss("https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml", "cna-asia", ["asean", "apac", "international"], 10) },
+    { id: "nature-news", fn: rss("https://www.nature.com/nature.rss", "nature-news", ["science", "research", "innovation"], 10) },
+    { id: "quanta", fn: rss("https://www.quantamagazine.org/feed/", "quanta", ["science", "math", "quantum", "research"], 10) },
+    { id: "phys-org", fn: rss("https://phys.org/rss-feed/", "phys-org", ["science", "engineering", "innovation"], 10) },
+    { id: "fast-company", fn: rss("https://www.fastcompany.com/latest/rss", "fast-company", ["innovation", "design", "startups"], 10) },
     // P6: US & International Government, Central Banks & Multilateral Agencies
-    { id: "federal-register", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=12&order=newest&conditions[significant]=1", "federal-register", ["government", "regulation", "policy"], 12, cursors) },
-    { id: "sec-press", fn: () => fetchRss("https://www.sec.gov/news/pressreleases.rss", "sec-press", ["government", "markets", "sec"], 10, cursors) },
-    { id: "fed-press", fn: () => fetchRss("https://www.federalreserve.gov/feeds/press_all.xml", "fed-press", ["central-bank", "rates", "markets"], 10, cursors) },
-    { id: "fda-press", fn: () => fetchRss("https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml", "fda-press", ["government", "biotech", "fda"], 10, cursors) },
-    { id: "nist-news", fn: () => fetchRss("https://www.nist.gov/news-events/news/rss.xml", "nist-news", ["government", "standards", "ai", "cyber"], 10, cursors) },
-    { id: "nsf-news", fn: () => fetchRss("https://new.nsf.gov/rss/rss_www_news.xml", "nsf-news", ["government", "science", "grants"], 10, cursors) },
-    { id: "energy-gov", fn: () => fetchRss("https://www.energy.gov/rss.xml", "energy-gov", ["government", "energy", "grid"], 10, cursors) },
-    { id: "gao-reports", fn: () => fetchRss("https://www.gao.gov/rss/reports.xml", "gao-reports", ["government", "audit", "data"], 10, cursors) },
-    { id: "uk-gov", fn: () => fetchAtom("https://www.gov.uk/search/news-and-communications.atom", "uk-gov", ["government", "uk", "policy"], 10, cursors) },
-    { id: "ecb-press", fn: () => fetchRss("https://www.ecb.europa.eu/rss/press.html", "ecb-press", ["central-bank", "europe", "rates"], 10, cursors) },
-    { id: "eu-parliament", fn: () => fetchRss("https://www.europarl.europa.eu/rss/doc/top-stories/en.xml", "eu-parliament", ["government", "eu", "policy"], 10, cursors) },
-    { id: "un-news", fn: () => fetchRss("https://news.un.org/feed/subscribe/en/news/all/rss.xml", "un-news", ["international", "migration", "un"], 10, cursors) },
-    { id: "worldbank-news", fn: () => fetchWorldBankNews(cursors) },
+    { id: "federal-register", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=12&order=newest&conditions[significant]=1", "federal-register", ["government", "regulation", "policy"], 12, cursors, uc("federal-register")) },
+    { id: "sec-press", fn: rss("https://www.sec.gov/news/pressreleases.rss", "sec-press", ["government", "markets", "sec"], 10) },
+    { id: "fed-press", fn: rss("https://www.federalreserve.gov/feeds/press_all.xml", "fed-press", ["central-bank", "rates", "markets"], 10) },
+    {
+      id: "fda-press",
+      fn: rssFb(
+        "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml",
+        ["https://news.google.com/rss/search?q=site:fda.gov/news-events/press-announcements+when:14d&hl=en-US&gl=US&ceid=US:en"],
+        "fda-press",
+        ["government", "biotech", "fda"],
+        10,
+      ),
+    },
+    { id: "nist-news", fn: rss("https://www.nist.gov/news-events/news/rss.xml", "nist-news", ["government", "standards", "ai", "cyber"], 10) },
+    { id: "nsf-news", fn: rss("https://new.nsf.gov/rss/rss_www_news.xml", "nsf-news", ["government", "science", "grants"], 10) },
+    { id: "energy-gov", fn: rss("https://www.energy.gov/rss.xml", "energy-gov", ["government", "energy", "grid"], 10) },
+    { id: "gao-reports", fn: rss("https://www.gao.gov/rss/reports.xml", "gao-reports", ["government", "audit", "data"], 10) },
+    { id: "uk-gov", fn: atom("https://www.gov.uk/search/news-and-communications.atom", "uk-gov", ["government", "uk", "policy"], 10) },
+    { id: "ecb-press", fn: rss("https://www.ecb.europa.eu/rss/press.html", "ecb-press", ["central-bank", "europe", "rates"], 10) },
+    { id: "eu-parliament", fn: rss("https://www.europarl.europa.eu/rss/doc/top-stories/en.xml", "eu-parliament", ["government", "eu", "policy"], 10) },
+    { id: "un-news", fn: rss("https://news.un.org/feed/subscribe/en/news/all/rss.xml", "un-news", ["international", "migration", "un"], 10) },
+    { id: "worldbank-news", fn: () => fetchWorldBankNews(cursors, uc("worldbank-news")) },
     // P7: Stocks, Financial Hub, Crypto & Commodities (Money Flows)
-    { id: "cnbc-finance", fn: () => fetchRss("https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "cnbc-finance", ["stocks", "markets", "money-flows"], 12, cursors) },
-    { id: "marketwatch", fn: () => fetchRss("https://feeds.content.dowjones.io/public/rss/mw_topstories", "marketwatch", ["stocks", "markets", "bonds"], 12, cursors) },
-    { id: "seeking-alpha", fn: () => fetchRss("https://seekingalpha.com/market_currents.xml", "seeking-alpha", ["stocks", "earnings", "markets"], 12, cursors) },
-    { id: "coindesk", fn: () => fetchRss("https://www.coindesk.com/arc/outboundfeeds/rss/", "coindesk", ["crypto", "etf", "money-flows"], 12, cursors) },
-    { id: "cointelegraph", fn: () => fetchRss("https://cointelegraph.com/rss", "cointelegraph", ["crypto", "web3", "defi"], 12, cursors) },
-    { id: "decrypt", fn: () => fetchRss("https://decrypt.co/feed", "decrypt", ["crypto", "web3", "ai"], 10, cursors) },
-    { id: "investing-comm", fn: () => fetchRss("https://www.investing.com/rss/news_11.rss", "investing-comm", ["commodities", "gold", "oil"], 10, cursors) },
-    { id: "oilprice", fn: () => fetchRss("https://oilprice.com/rss/main", "oilprice", ["commodities", "oil", "energy"], 10, cursors) },
-    { id: "eia-energy", fn: () => fetchRss("https://www.eia.gov/rss/todayinenergy.xml", "eia-energy", ["commodities", "energy", "data"], 10, cursors) },
+    { id: "cnbc-finance", fn: rss("https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "cnbc-finance", ["stocks", "markets", "money-flows"], 12) },
+    { id: "marketwatch", fn: rss("https://feeds.content.dowjones.io/public/rss/mw_topstories", "marketwatch", ["stocks", "markets", "bonds"], 12) },
+    { id: "seeking-alpha", fn: rss("https://seekingalpha.com/market_currents.xml", "seeking-alpha", ["stocks", "earnings", "markets"], 12) },
+    {
+      id: "coindesk",
+      fn: rssFb(
+        "https://www.coindesk.com/arc/outboundfeeds/rss/",
+        ["https://news.google.com/rss/search?q=site:coindesk.com+when:2d&hl=en-US&gl=US&ceid=US:en"],
+        "coindesk",
+        ["crypto", "etf", "money-flows"],
+        12,
+        /\s+-\s+CoinDesk$/i,
+      ),
+    },
+    { id: "cointelegraph", fn: rss("https://cointelegraph.com/rss", "cointelegraph", ["crypto", "web3", "defi"], 12) },
+    { id: "decrypt", fn: rss("https://decrypt.co/feed", "decrypt", ["crypto", "web3", "ai"], 10) },
+    { id: "investing-comm", fn: rss("https://www.investing.com/rss/news_11.rss", "investing-comm", ["commodities", "gold", "oil"], 10) },
+    {
+      id: "oilprice",
+      fn: rssFb(
+        "https://oilprice.com/rss/main",
+        ["https://news.google.com/rss/search?q=site:oilprice.com+when:3d&hl=en-US&gl=US&ceid=US:en"],
+        "oilprice",
+        ["commodities", "oil", "energy"],
+        10,
+        /\s+-\s+OilPrice\.com$/i,
+      ),
+    },
+    { id: "eia-energy", fn: rss("https://www.eia.gov/rss/todayinenergy.xml", "eia-energy", ["commodities", "energy", "data"], 10) },
     // P8: Data Analytics, Demographics, Immigration, Jobs, Business Opportunities & Motivation
-    { id: "pew-research", fn: () => fetchRss("https://www.pewresearch.org/feed/", "pew-research", ["data", "demographics", "surveys"], 10, cursors) },
-    { id: "ourworldindata", fn: () => fetchAtom("https://ourworldindata.org/atom.xml", "ourworldindata", ["data", "population", "analytics"], 10, cursors) },
-    { id: "census-gov", fn: () => fetchRss("https://www.census.gov/economic-indicators/indicator.xml", "census-gov", ["government", "data", "census"], 10, cursors) },
-    { id: "bls-latest", fn: () => fetchRss("https://www.bls.gov/feed/bls_latest.rss", "bls-latest", ["government", "jobs", "labor", "data"], 10, cursors) },
-    { id: "fred-blog", fn: () => fetchRss("https://fredblog.stlouisfed.org/feed/", "fred-blog", ["data", "macro", "analytics"], 10, cursors) },
-    { id: "canada-ircc", fn: () => fetchAtom("https://api.io.canada.ca/io-server/gc/news/en/v2?dept=departmentofcitizenshipandimmigration&sort=publishedDate&orderBy=desc&pick=12&format=atom", "canada-ircc", ["government", "immigration", "visas"], 10, cursors) },
-    { id: "prb-pop", fn: () => fetchRss("https://www.prb.org/feed/", "prb-pop", ["demographics", "population", "human-dynamics"], 10, cursors) },
-    { id: "hn-jobs", fn: () => fetchHnJobs(cursors) },
-    { id: "sba-fedreg", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=10&order=newest&conditions[agencies][]=small-business-administration", "sba-fedreg", ["government", "business-opportunities", "sba"], 10, cursors) },
-    { id: "entrepreneur", fn: () => fetchRss("https://www.entrepreneur.com/latest.rss", "entrepreneur", ["business-opportunities", "startups"], 10, cursors) },
-    { id: "psyche-aeon", fn: () => fetchRss("https://psyche.co/feed.rss", "psyche-aeon", ["motivation", "mindset", "human-dynamics"], 10, cursors) },
+    { id: "pew-research", fn: rss("https://www.pewresearch.org/feed/", "pew-research", ["data", "demographics", "surveys"], 10) },
+    { id: "ourworldindata", fn: atom("https://ourworldindata.org/atom.xml", "ourworldindata", ["data", "population", "analytics"], 10) },
+    { id: "census-gov", fn: rss("https://www.census.gov/economic-indicators/indicator.xml", "census-gov", ["government", "data", "census"], 10) },
+    { id: "bls-latest", fn: rss("https://www.bls.gov/feed/bls_latest.rss", "bls-latest", ["government", "jobs", "labor", "data"], 10) },
+    { id: "fred-blog", fn: rss("https://fredblog.stlouisfed.org/feed/", "fred-blog", ["data", "macro", "analytics"], 10) },
+    { id: "canada-ircc", fn: atom("https://api.io.canada.ca/io-server/gc/news/en/v2?dept=departmentofcitizenshipandimmigration&sort=publishedDate&orderBy=desc&pick=12&format=atom", "canada-ircc", ["government", "immigration", "visas"], 10) },
+    { id: "prb-pop", fn: rss("https://www.prb.org/feed/", "prb-pop", ["demographics", "population", "human-dynamics"], 10) },
+    { id: "hn-jobs", fn: () => fetchHnJobs(cursors, uc("hn-jobs")) },
+    { id: "sba-fedreg", fn: () => fetchFederalRegister("https://www.federalregister.gov/api/v1/documents.json?per_page=10&order=newest&conditions[agencies][]=small-business-administration", "sba-fedreg", ["government", "business-opportunities", "sba"], 10, cursors, uc("sba-fedreg")) },
+    { id: "entrepreneur", fn: rss("https://www.entrepreneur.com/latest.rss", "entrepreneur", ["business-opportunities", "startups"], 10) },
+    { id: "psyche-aeon", fn: rss("https://psyche.co/feed.rss", "psyche-aeon", ["motivation", "mindset", "human-dynamics"], 10) },
     // P9: World Religions & Cultural Events
-    { id: "religion-news", fn: () => fetchRss("https://religionnews.com/feed/", "religion-news", ["religion", "interfaith", "events"], 10, cursors) },
-    { id: "pew-religion", fn: () => fetchRss("https://www.pewresearch.org/topic/religion/feed/", "pew-religion", ["religion", "data", "demographics"], 10, cursors) },
-    { id: "vatican-news", fn: () => fetchRss("https://www.vaticannews.va/en.rss.xml", "vatican-news", ["religion", "global", "interfaith"], 10, cursors) },
-    { id: "conv-religion", fn: () => fetchAtom("https://theconversation.com/global/topics/religion-412/articles.atom", "conv-religion", ["religion", "culture", "research"], 10, cursors) },
+    { id: "religion-news", fn: rss("https://religionnews.com/feed/", "religion-news", ["religion", "interfaith", "events"], 10) },
+    { id: "pew-religion", fn: rss("https://www.pewresearch.org/topic/religion/feed/", "pew-religion", ["religion", "data", "demographics"], 10) },
+    { id: "vatican-news", fn: rss("https://www.vaticannews.va/en.rss.xml", "vatican-news", ["religion", "global", "interfaith"], 10) },
+    { id: "conv-religion", fn: atom("https://theconversation.com/global/topics/religion-412/articles.atom", "conv-religion", ["religion", "culture", "research"], 10) },
     // P10: Stars, Galaxies, Cosmos & Scientific Discoveries
-    { id: "nasa-universe", fn: () => fetchRss("https://www.nasa.gov/universe/feed/", "nasa-universe", ["cosmos", "stars", "galaxies", "nasa"], 10, cursors) },
-    { id: "nasa-breaking", fn: () => fetchRss("https://www.nasa.gov/news-release/feed/", "nasa-breaking", ["cosmos", "space", "discoveries"], 10, cursors) },
-    { id: "universe-today", fn: () => fetchRss("https://www.universetoday.com/feed/", "universe-today", ["stars", "galaxies", "astrophysics"], 10, cursors) },
-    { id: "earthsky", fn: () => fetchRss("https://earthsky.org/feed/", "earthsky", ["stars", "sky-events", "cosmos"], 10, cursors) },
-    { id: "sciencedaily-sp", fn: () => fetchRss("https://www.sciencedaily.com/rss/space_time.xml", "sciencedaily-sp", ["cosmos", "galaxies", "physics"], 10, cursors) },
-    { id: "sciencedaily-top", fn: () => fetchRss("https://www.sciencedaily.com/rss/top/science.xml", "sciencedaily-top", ["discoveries", "science"], 10, cursors) },
-    { id: "smithsonian-sci", fn: () => fetchRss("https://www.smithsonianmag.com/rss/science-nature/", "smithsonian-sci", ["discoveries", "nature", "history"], 10, cursors) },
+    { id: "nasa-universe", fn: rss("https://www.nasa.gov/universe/feed/", "nasa-universe", ["cosmos", "stars", "galaxies", "nasa"], 10) },
+    { id: "nasa-breaking", fn: rss("https://www.nasa.gov/news-release/feed/", "nasa-breaking", ["cosmos", "space", "discoveries"], 10) },
+    { id: "universe-today", fn: rss("https://www.universetoday.com/feed/", "universe-today", ["stars", "galaxies", "astrophysics"], 10) },
+    { id: "earthsky", fn: rss("https://earthsky.org/feed/", "earthsky", ["stars", "sky-events", "cosmos"], 10) },
+    { id: "sciencedaily-sp", fn: rss("https://www.sciencedaily.com/rss/space_time.xml", "sciencedaily-sp", ["cosmos", "galaxies", "physics"], 10) },
+    { id: "sciencedaily-top", fn: rss("https://www.sciencedaily.com/rss/top/science.xml", "sciencedaily-top", ["discoveries", "science"], 10) },
+    { id: "smithsonian-sci", fn: rss("https://www.smithsonianmag.com/rss/science-nature/", "smithsonian-sci", ["discoveries", "nature", "history"], 10) },
     // P11: Cybercrime, Frauds, Scams & User/Consumer Safety
-    { id: "ftc-scams", fn: () => fetchRss("https://consumer.ftc.gov/blog/gd-rss.xml", "ftc-scams", ["fraud", "scams", "user-safety"], 10, cursors) },
-    { id: "doj-press", fn: () => fetchRss("https://www.justice.gov/news/rss?type[0]=press_release", "doj-press", ["cybercrime", "fraud", "government"], 10, cursors) },
-    { id: "dark-reading", fn: () => fetchRss("https://www.darkreading.com/rss.xml", "dark-reading", ["cybercrime", "security"], 10, cursors) },
-    { id: "malwarebytes", fn: () => fetchRss("https://www.malwarebytes.com/blog/feed/index.xml", "malwarebytes", ["scams", "user-safety", "cybercrime"], 10, cursors) },
-    { id: "cpsc-recalls", fn: () => fetchRss("https://www.cpsc.gov/Newsroom/CPSC-RSS-Feed/Recalls-RSS", "cpsc-recalls", ["user-safety", "recalls", "government"], 10, cursors) },
+    { id: "ftc-scams", fn: rss("https://consumer.ftc.gov/blog/gd-rss.xml", "ftc-scams", ["fraud", "scams", "user-safety"], 10) },
+    { id: "doj-press", fn: rss("https://www.justice.gov/news/rss?type[0]=press_release", "doj-press", ["cybercrime", "fraud", "government"], 10) },
+    { id: "dark-reading", fn: rss("https://www.darkreading.com/rss.xml", "dark-reading", ["cybercrime", "security"], 10) },
+    { id: "malwarebytes", fn: rss("https://www.malwarebytes.com/blog/feed/index.xml", "malwarebytes", ["scams", "user-safety", "cybercrime"], 10) },
+    { id: "cpsc-recalls", fn: rss("https://www.cpsc.gov/Newsroom/CPSC-RSS-Feed/Recalls-RSS", "cpsc-recalls", ["user-safety", "recalls", "government"], 10) },
     // P12: Insurance, Risk & Real-World Industries
-    { id: "insurance-jrnl", fn: () => fetchRss("https://www.insurancejournal.com/rss/news/", "insurance-jrnl", ["insurance", "risk", "underwriting"], 10, cursors) },
-    { id: "artemis-ins", fn: () => fetchRss("https://www.artemis.bm/feed/", "artemis-ins", ["insurance", "reinsurance", "catastrophe"], 10, cursors) },
-    { id: "supplychain-dive", fn: () => fetchRss("https://www.supplychaindive.com/feeds/news/", "supplychain-dive", ["supply-chain", "logistics", "industries"], 10, cursors) },
-    { id: "mfg-dive", fn: () => fetchRss("https://www.manufacturingdive.com/feeds/news/", "mfg-dive", ["manufacturing", "factories", "industries"], 10, cursors) },
-    { id: "retail-dive", fn: () => fetchRss("https://www.retaildive.com/feeds/news/", "retail-dive", ["retail", "commerce", "industries"], 10, cursors) },
-    { id: "healthcare-dive", fn: () => fetchRss("https://www.healthcaredive.com/feeds/news/", "healthcare-dive", ["healthcare", "insurance", "industries"], 10, cursors) },
-    { id: "housingwire", fn: () => fetchRss("https://www.housingwire.com/feed/", "housingwire", ["housing", "real-estate", "insurance"], 10, cursors) },
+    { id: "insurance-jrnl", fn: rss("https://www.insurancejournal.com/rss/news/", "insurance-jrnl", ["insurance", "risk", "underwriting"], 10) },
+    { id: "artemis-ins", fn: rss("https://www.artemis.bm/feed/", "artemis-ins", ["insurance", "reinsurance", "catastrophe"], 10) },
+    { id: "supplychain-dive", fn: rss("https://www.supplychaindive.com/feeds/news/", "supplychain-dive", ["supply-chain", "logistics", "industries"], 10) },
+    { id: "mfg-dive", fn: rss("https://www.manufacturingdive.com/feeds/news/", "mfg-dive", ["manufacturing", "factories", "industries"], 10) },
+    { id: "retail-dive", fn: rss("https://www.retaildive.com/feeds/news/", "retail-dive", ["retail", "commerce", "industries"], 10) },
+    { id: "healthcare-dive", fn: rss("https://www.healthcaredive.com/feeds/news/", "healthcare-dive", ["healthcare", "insurance", "industries"], 10) },
+    { id: "housingwire", fn: rss("https://www.housingwire.com/feed/", "housingwire", ["housing", "real-estate", "insurance"], 10) },
     // P13: Regional Global (Oceania, Africa, LatAm, India), EU Deep R&D & US State/Municipal
-    { id: "abc-au", fn: () => fetchRss("https://www.abc.net.au/news/feed/51120/rss.xml", "abc-au", ["australia", "oceania", "international"], 10, cursors) },
-    { id: "rba-au", fn: () => fetchRss("https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "rba-au", ["australia", "central-bank", "rates"], 10, cursors) },
-    { id: "disrupt-africa", fn: () => fetchRss("https://disruptafrica.com/feed/", "disrupt-africa", ["africa", "startups", "fintech"], 10, cursors) },
-    { id: "african-biz", fn: () => fetchRss("https://african.business/feed", "african-biz", ["africa", "business", "trade"], 10, cursors) },
-    { id: "latamlist", fn: () => fetchRss("https://latamlist.com/feed/", "latamlist", ["latam", "startups", "venture"], 10, cursors) },
-    { id: "mercopress", fn: () => fetchRss("https://en.mercopress.com/rss/", "mercopress", ["latam", "trade", "commodities"], 10, cursors) },
-    { id: "thehindu-tech", fn: () => fetchRss("https://www.thehindu.com/sci-tech/technology/feeder/default.rss", "thehindu-tech", ["india", "tech", "policy"], 10, cursors) },
-    { id: "inc42", fn: () => fetchRss("https://inc42.com/feed/", "inc42", ["india", "startups", "saas"], 10, cursors) },
-    { id: "rbi-press", fn: () => fetchRss("https://rbi.org.in/pressreleases_rss.xml", "rbi-press", ["india", "central-bank", "fintech"], 10, cursors) },
-    { id: "cern-courier", fn: () => fetchRss("https://cerncourier.com/feed/", "cern-courier", ["physics", "research", "eu-rd"], 10, cursors) },
-    { id: "eso-space", fn: () => fetchRss("https://www.eso.org/public/news/feed/", "eso-space", ["cosmos", "galaxies", "astronomy"], 10, cursors) },
-    { id: "ec-press", fn: () => fetchRss("https://ec.europa.eu/commission/presscorner/api/rss?language=en", "ec-press", ["eu", "government", "grants"], 10, cursors) },
-    { id: "statescoop", fn: () => fetchRss("https://statescoop.com/feed/", "statescoop", ["us-states", "govtech", "procurement"], 10, cursors) },
-    { id: "routefifty", fn: () => fetchRss("https://www.routefifty.com/rss/all/", "routefifty", ["municipal", "state-policy", "infrastructure"], 10, cursors) },
+    { id: "abc-au", fn: rss("https://www.abc.net.au/news/feed/51120/rss.xml", "abc-au", ["australia", "oceania", "international"], 10) },
+    { id: "rba-au", fn: rss("https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "rba-au", ["australia", "central-bank", "rates"], 10) },
+    {
+      id: "disrupt-africa",
+      fn: rssFb(
+        "https://disruptafrica.com/feed/",
+        [
+          "https://news.google.com/rss/search?q=site:disruptafrica.com+when:7d&hl=en-US&gl=US&ceid=US:en",
+          "https://techcabal.com/feed/",
+        ],
+        "disrupt-africa",
+        ["africa", "startups", "fintech"],
+        10,
+        /\s+-\s+Disrupt Africa$/i,
+      ),
+    },
+    { id: "african-biz", fn: rss("https://african.business/feed", "african-biz", ["africa", "business", "trade"], 10) },
+    { id: "latamlist", fn: rss("https://latamlist.com/feed/", "latamlist", ["latam", "startups", "venture"], 10) },
+    { id: "mercopress", fn: rss("https://en.mercopress.com/rss/", "mercopress", ["latam", "trade", "commodities"], 10) },
+    { id: "thehindu-tech", fn: rss("https://www.thehindu.com/sci-tech/technology/feeder/default.rss", "thehindu-tech", ["india", "tech", "policy"], 10) },
+    { id: "inc42", fn: rss("https://inc42.com/feed/", "inc42", ["india", "startups", "saas"], 10) },
+    { id: "rbi-press", fn: rss("https://rbi.org.in/pressreleases_rss.xml", "rbi-press", ["india", "central-bank", "fintech"], 10) },
+    { id: "cern-courier", fn: rss("https://cerncourier.com/feed/", "cern-courier", ["physics", "research", "eu-rd"], 10) },
+    { id: "eso-space", fn: rss("https://www.eso.org/public/news/feed/", "eso-space", ["cosmos", "galaxies", "astronomy"], 10) },
+    { id: "ec-press", fn: rss("https://ec.europa.eu/commission/presscorner/api/rss?language=en", "ec-press", ["eu", "government", "grants"], 10) },
+    { id: "statescoop", fn: rss("https://statescoop.com/feed/", "statescoop", ["us-states", "govtech", "procurement"], 10) },
+    { id: "routefifty", fn: rss("https://www.routefifty.com/rss/all/", "routefifty", ["municipal", "state-policy", "infrastructure"], 10) },
   ];
 }
 
@@ -1090,11 +1224,14 @@ export interface IngestionResult {
   sourcesUsed: SourceId[];
   sourcesFailed: SourceId[];
   sourcesNotModified: SourceId[];
+  pendingCursors: Record<string, Pick<SourceCursor, "etag" | "lastModified">>;
 }
 
-export async function ingestAll(): Promise<IngestionResult> {
+export async function ingestAll(options?: {
+  bypassCursorSources?: ReadonlySet<SourceId>;
+}): Promise<IngestionResult> {
   const pendingCursors: CursorBatch = {};
-  const rawFetchers = buildFetchers(pendingCursors);
+  const rawFetchers = buildFetchers(pendingCursors, options?.bypassCursorSources);
   // Rotate starting offset every 30-min cron cycle so even under strict worker
   // subrequest ceilings, every single source rotates to the front cleanly.
   const rotation =
@@ -1112,13 +1249,6 @@ export async function ingestAll(): Promise<IngestionResult> {
     const r = await fetchSource(f.id, f.fn);
     return { id: f.id, r };
   });
-
-  // Flush all ETag / Last-Modified updates in ONE single KV write (eliminates KV 429s).
-  try {
-    await setSourceCursorsBatch(pendingCursors);
-  } catch {
-    // cursor persistence is an optimization, never fatal
-  }
 
   const events: RawEvent[] = [];
   const sourcesUsed: SourceId[] = [];
@@ -1170,5 +1300,5 @@ export async function ingestAll(): Promise<IngestionResult> {
   } catch {
     // raw retention is observability, not correctness
   }
-  return { events, sourcesUsed, sourcesFailed, sourcesNotModified };
+  return { events, sourcesUsed, sourcesFailed, sourcesNotModified, pendingCursors };
 }

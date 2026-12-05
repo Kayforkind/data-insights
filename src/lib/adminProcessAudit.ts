@@ -26,6 +26,7 @@ export interface SourceAuditRow {
   failedRuns: number;
   notModifiedRuns: number;
   itemsFetched: number;
+  archivedCount: number;
   successPct: number | null;
   status: SourceAuditStatus;
   lastError: string | null;
@@ -34,6 +35,7 @@ export interface SourceAuditRow {
 export interface SourceAuditSummary {
   totalConfigured: number;
   runsAnalyzed: number;
+  windowSpanHours: number | null;
   healthyCount: number;
   degradedCount: number;
   failingCount: number;
@@ -292,14 +294,23 @@ const STATUS_SORT_ORDER: Record<SourceAuditStatus, number> = {
  * Aggregate live `raw/ingestion-runs.json` telemetry with static source
  * assessments across all configured Story Archive sources.
  */
-export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): SourceAuditSummary {
+export function summarizeSourceAudit(
+  runs: readonly IngestionRunRecord[],
+  archivedBySource?: Partial<Record<SourceId, number>>,
+): SourceAuditSummary {
   const assessmentById = new Map(SOURCE_ASSESSMENTS.map((a) => [a.id, a]));
   const stats = new Map<
     SourceId,
     { ok: number; fail: number; notMod: number; items: number; lastError: string | null }
   >();
 
+  let minAt = Number.POSITIVE_INFINITY;
+  let maxAt = Number.NEGATIVE_INFINITY;
   for (const run of runs) {
+    if (typeof run.at === "number" && Number.isFinite(run.at)) {
+      if (run.at < minAt) minAt = run.at;
+      if (run.at > maxAt) maxAt = run.at;
+    }
     for (const s of run.sources ?? []) {
       const cur = stats.get(s.id) ?? { ok: 0, fail: 0, notMod: 0, items: 0, lastError: null };
       if (s.ok) {
@@ -313,6 +324,11 @@ export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): Sourc
       stats.set(s.id, cur);
     }
   }
+
+  const windowSpanHours =
+    runs.length >= 2 && Number.isFinite(minAt) && Number.isFinite(maxAt) && maxAt >= minAt
+      ? Math.round(((maxAt - minAt) / 3_600_000) * 10) / 10
+      : null;
 
   const allIds = Object.keys(SOURCES) as SourceId[];
   const rows: SourceAuditRow[] = allIds.map((id) => {
@@ -346,6 +362,7 @@ export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): Sourc
       failedRuns,
       notModifiedRuns: st?.notMod ?? 0,
       itemsFetched: st?.items ?? 0,
+      archivedCount: archivedBySource?.[id] ?? 0,
       successPct,
       status,
       lastError: st?.lastError ?? null,
@@ -355,6 +372,7 @@ export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): Sourc
   rows.sort((a, b) => {
     const statusDiff = STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status];
     if (statusDiff !== 0) return statusDiff;
+    if (b.archivedCount !== a.archivedCount) return b.archivedCount - a.archivedCount;
     if (b.itemsFetched !== a.itemsFetched) return b.itemsFetched - a.itemsFetched;
     return a.label.localeCompare(b.label);
   });
@@ -362,6 +380,7 @@ export function summarizeSourceAudit(runs: readonly IngestionRunRecord[]): Sourc
   return {
     totalConfigured: allIds.length,
     runsAnalyzed: runs.length,
+    windowSpanHours,
     healthyCount: rows.filter((r) => r.status === "healthy").length,
     degradedCount: rows.filter((r) => r.status === "degraded").length,
     failingCount: rows.filter((r) => r.status === "failing").length,

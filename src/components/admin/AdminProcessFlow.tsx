@@ -158,8 +158,19 @@ export function AdminProcessFlow({ audit }: { audit: SourceAuditSummary }) {
             <p className="mt-1 text-xs text-muted">
               Measured directly from the last{" "}
               <strong className="text-ink-soft">{audit.runsAnalyzed}</strong> retained ingestion runs
-              (<code className="text-[11px]">raw/ingestion-runs.json</code>) — failing &amp;
-              throttled sources are surfaced first.
+              {audit.windowSpanHours !== null ? (
+                <>
+                  {" "}
+                  (<strong className="text-ink-soft">{audit.windowSpanHours.toFixed(1)}h</strong> window ·{" "}
+                  <code className="text-[11px]">raw/ingestion-runs.json</code>)
+                </>
+              ) : (
+                <>
+                  {" "}
+                  (<code className="text-[11px]">raw/ingestion-runs.json</code>)
+                </>
+              )}{" "}
+              — failing &amp; throttled sources are surfaced first.
             </p>
           </div>
           <div className="tnum flex flex-wrap gap-2 text-xs">
@@ -188,7 +199,7 @@ export function AdminProcessFlow({ audit }: { audit: SourceAuditSummary }) {
                 <th className="px-4 py-3 font-medium">Access &amp; Type</th>
                 <th className="px-4 py-3 font-medium">Cadence</th>
                 <th className="px-4 py-3 font-medium">Live Uptime</th>
-                <th className="px-4 py-3 font-medium">Items</th>
+                <th className="px-4 py-3 font-medium">Stored / Window Fetch</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Latest Error / Notes</th>
               </tr>
@@ -238,8 +249,26 @@ export function AdminProcessFlow({ audit }: { audit: SourceAuditSummary }) {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="tnum px-4 py-3 font-semibold text-ink">
-                      {row.itemsFetched.toLocaleString()}
+                    <td className="tnum px-4 py-3">
+                      <div className="font-semibold text-ink">
+                        {row.archivedCount.toLocaleString()}{" "}
+                        <span className="font-normal text-muted">stored</span>
+                      </div>
+                      <div className="text-[10.5px] text-muted">
+                        {row.itemsFetched > 0 ? (
+                          <span className="text-emerald-400/90">
+                            +{row.itemsFetched.toLocaleString()} fetched
+                          </span>
+                        ) : (row.id === "instagram" || row.id === "reddit") &&
+                          row.notModifiedRuns > 0 &&
+                          row.archivedCount === 0 ? (
+                          <span>Edge skip (keyless)</span>
+                        ) : row.notModifiedRuns > 0 ? (
+                          <span>Up to date (HTTP 304)</span>
+                        ) : (
+                          <span>0 fetched</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <span
