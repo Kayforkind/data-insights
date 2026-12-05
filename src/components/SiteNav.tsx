@@ -43,6 +43,12 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
             activePrefixes={["/categories", "/category/", "/story/"]}
           />
           <NavLink href="/trends" label="Trends" room="Live Story-Driven Trends" />
+          <NavLink
+            href="/health"
+            label="Health & Mind"
+            room="Health, Symptoms & Performance Atlas"
+            activePrefixes={["/health"]}
+          />
           <NavLink href="/analytics" label="Analytics" room="Data Analytics & Money Flows" />
           <NavLink href="/ideas" label="Ideas" room="Business & Startup Ideas" />
           <NavLink href="/creators" label="Creators" room="Content Creator Studio" />
@@ -72,6 +78,12 @@ export function SiteNav({ showInspiration = false }: { showInspiration?: boolean
             activePrefixes={["/categories", "/category/", "/story/"]}
           />
           <NavLink href="/trends" label="Trends" room="Live Trends" />
+          <NavLink
+            href="/health"
+            label="Health"
+            room="Health, Symptoms & Performance Atlas"
+            activePrefixes={["/health"]}
+          />
           <NavLink href="/analytics" label="Analytics" room="Data & Money Flows" />
           <NavLink href="/ideas" label="Ideas" room="Idea Engine" />
           <NavLink href="/creators" label="Creators" room="Creator Studio" />
@@ -117,6 +129,7 @@ function MoreNavDropdown({ showInspiration }: { showInspiration: boolean }) {
   }, []);
 
   const items = [
+    { href: "/health", label: "Health & Mind Atlas", desc: "Symptom decoder, viral Shorts audit & leadership" },
     { href: "/search", label: "Search Stories", desc: "Search across every desk & topic" },
     { href: "/weekly", label: "Weekly Digest", desc: "7-day executive synthesis" },
     { href: "/history", label: "Full Archive", desc: "Zero-roll-off historical vault" },

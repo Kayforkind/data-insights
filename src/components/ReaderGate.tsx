@@ -9,8 +9,8 @@ const FIRST_SEEN_KEY = "ni_first_seen_v1";
 const VISIT_DAY_KEY = "ni_visit_day_v1";
 const DEFAULT_GATE_AFTER_MS = 60_000;
 
-/** Essential legal, contact, profile, and admin routes stay exempt so readers can manage bookmarks/sign-in freely. */
-const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin", "/manager", "/profile"];
+/** Essential legal, contact, profile, free health atlas, and admin routes stay exempt so readers can access urgent guides and manage bookmarks freely. */
+const EXEMPT_PREFIXES = ["/privacy", "/terms", "/contact", "/admin", "/manager", "/profile", "/health"];
 
 /** Known search engine, AI search, ad-compliance, and social link-preview crawlers are never gated (preserves 100% SEO/GEO & AdSense review). */
 const CRAWLER_UA_RE =

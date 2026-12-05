@@ -31,6 +31,7 @@ export async function GET() {
 - [Searchable Opportunity Blueprints JSON (/api/ideas)](${absUrl("/api/ideas")})
 - [Live Momentum & Trends JSON (/api/trends)](${absUrl("/api/trends")})
 - [Full-Text Story Search JSON (/api/search)](${absUrl("/api/search")})
+- [Health, Symptom & Human Performance Atlas JSON (/api/health-atlas)](${absUrl("/api/health-atlas")})
 - [RSS 2.0 Media Feed (/feed.xml)](${absUrl("/feed.xml")})
 - [Google News Sitemap (/news-sitemap.xml)](${absUrl("/news-sitemap.xml")})
 - [XML Sitemap (/sitemap.xml)](${absUrl("/sitemap.xml")})
@@ -38,6 +39,7 @@ export async function GET() {
 ## Primary Rooms
 - [Front Page & Live Briefing](${absUrl("/")})
 - [All Categories & Story Directory](${absUrl("/categories")})
+- [Health, Symptom & Human Performance Atlas (Free)](${absUrl("/health")})
 - [Live Story-Driven Trends](${absUrl("/trends")})
 - [Data Analytics & Money Flows Hub](${absUrl("/analytics")})
 - [Content Creators Studio](${absUrl("/creators")})

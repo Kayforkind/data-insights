@@ -13,6 +13,20 @@ test("resolveEdgeCacheTtl caches anonymous public rooms, stories, ideas, and fee
     { sMaxAge: 300, swr: 900 },
   );
   assert.deepEqual(
+    resolveEdgeCacheTtl(new Request("https://insights.navigatorslab.com/health")),
+    { sMaxAge: 300, swr: 900 },
+  );
+  assert.deepEqual(
+    resolveEdgeCacheTtl(
+      new Request("https://insights.navigatorslab.com/health/lone-star-tick-alpha-gal-heartland-guide"),
+    ),
+    { sMaxAge: 300, swr: 900 },
+  );
+  assert.deepEqual(
+    resolveEdgeCacheTtl(new Request("https://insights.navigatorslab.com/api/health-atlas")),
+    { sMaxAge: 900, swr: 3600 },
+  );
+  assert.deepEqual(
     resolveEdgeCacheTtl(new Request("https://insights.navigatorslab.com/story/openai-chip-deal")),
     { sMaxAge: 900, swr: 3600 },
   );
@@ -63,6 +77,10 @@ test("resolveEdgeCacheTtl strictly bypasses admin sessions, RSC payloads, kits, 
   );
   assert.equal(
     resolveEdgeCacheTtl(new Request("https://insights.navigatorslab.com/api/kits")),
+    null,
+  );
+  assert.equal(
+    resolveEdgeCacheTtl(new Request("https://insights.navigatorslab.com/api/health")),
     null,
   );
   assert.equal(

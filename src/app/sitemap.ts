@@ -15,6 +15,8 @@ import { isSafePublicRecord } from "@/lib/contentSafety";
 import { readAllIdeas } from "@/lib/ideaStore";
 import { ideaPath } from "@/lib/ideaSlug";
 import { storyPath } from "@/lib/storySlug";
+import { mergeHealthAtlasEntries } from "@/lib/health/catalog/registry";
+import { readDynamicHealthEntries } from "@/lib/health/dailyPipeline";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 1800;
@@ -41,6 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     [
       { url: absUrl("/"), changeFrequency: "hourly", priority: 1.0 },
       { url: absUrl("/categories"), changeFrequency: "hourly", priority: 0.95 },
+      { url: absUrl("/health"), changeFrequency: "daily", priority: 0.95 },
       { url: absUrl("/trends"), changeFrequency: "hourly", priority: 0.95 },
       { url: absUrl("/analytics"), changeFrequency: "hourly", priority: 0.95 },
       { url: absUrl("/creators"), changeFrequency: "hourly", priority: 0.9 },
@@ -97,16 +100,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let storyEntries: MetadataRoute.Sitemap = [];
   let ideaEntries: MetadataRoute.Sitemap = [];
   let leaderEntries: MetadataRoute.Sitemap = [];
+  let healthEntries: MetadataRoute.Sitemap = [];
 
   try {
-    const [stories, people, launches, dailyFiles, globalBoard, ideas] = await Promise.all([
-      readArchiveStories(),
-      readPeople(),
-      listPublicLaunches(),
-      listDailyReports(),
-      readTrendBoard("global"),
-      readAllIdeas(),
-    ]);
+    const [stories, people, launches, dailyFiles, globalBoard, ideas, dynamicHealth] =
+      await Promise.all([
+        readArchiveStories(),
+        readPeople(),
+        listPublicLaunches(),
+        listDailyReports(),
+        readTrendBoard("global"),
+        readAllIdeas(),
+        readDynamicHealthEntries(),
+      ]);
+
+    healthEntries = mergeHealthAtlasEntries(dynamicHealth).map((entry) => ({
+      url: absUrl(`/health/${entry.slug}`),
+      lastModified: new Date(`${entry.updatedAt}T12:00:00Z`),
+      changeFrequency: "weekly" as const,
+      priority: 0.88,
+    }));
 
     launchEntries = launches.map((item) => ({
       url: absUrl(`/launch/${item.id}`),
@@ -178,6 +191,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticRooms,
+    ...healthEntries,
     ...inspirationRooms,
     ...topicRooms,
     ...categoryRooms,

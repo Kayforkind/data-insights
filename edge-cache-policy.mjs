@@ -18,7 +18,7 @@ const PRIVATE_PREFIXES = [
   "/_next/",
 ];
 
-const PUBLIC_API_LONG = new Set(["/api/feed", "/api/capabilities"]);
+const PUBLIC_API_LONG = new Set(["/api/feed", "/api/capabilities", "/api/health-atlas"]);
 
 const LONG_EXACT = new Set([
   "/sitemap.xml",
@@ -38,6 +38,7 @@ const LONG_EXACT = new Set([
 const LIVE_ROOM_EXACT = new Set([
   "/",
   "/categories",
+  "/health",
   "/trends",
   "/analytics",
   "/creators",
@@ -52,6 +53,7 @@ const LIVE_ROOM_EXACT = new Set([
 
 const LIVE_ROOM_PREFIXES = [
   "/category/",
+  "/health/",
   "/topics/",
   "/trends/",
   "/weekly/",

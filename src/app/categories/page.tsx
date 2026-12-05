@@ -196,6 +196,29 @@ export default async function CategoriesDirectoryPage({ searchParams }: Props) {
 
       {/* Complete 18-Category Directory Grid */}
       <section aria-label="Category directory" className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+        {/* Featured Free Encyclopedia Callout */}
+        <div className="mb-8 flex flex-col justify-between gap-4 rounded-lg border border-gold/40 bg-gradient-to-r from-[#111e37] via-[#0e1a30] to-[#0b1324] p-5 text-white sm:flex-row sm:items-center sm:p-6">
+          <div className="max-w-2xl">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold">
+              New Free Public Encyclopedia · Body &amp; Mind
+            </div>
+            <h2 className="mt-1 font-serif-display text-xl font-semibold text-white sm:text-2xl">
+              Health, Symptom &amp; Human Performance Atlas
+            </h2>
+            <p className="mt-1.5 text-xs leading-5 text-white/75">
+              Enter symptoms, tick bites (Lone Star / Alpha-gal), viral YouTube Shorts claims, or
+              confidence &amp; leadership challenges to see likelihood bands, critical audits, and
+              CDC/NIH-backed protocols.
+            </p>
+          </div>
+          <Link
+            href="/health"
+            className="gold-gradient shrink-0 rounded-sm px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-navy-deep transition hover:brightness-105"
+          >
+            Open Health &amp; Mind Atlas →
+          </Link>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">
             <span className="h-px w-8 bg-gold" />

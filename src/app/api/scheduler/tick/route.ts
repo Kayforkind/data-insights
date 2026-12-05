@@ -240,6 +240,16 @@ export async function POST(req: Request) {
       });
     }
 
+    // Daily Health & Mind Atlas 100-YouTube-Vlog/Shorts synthesis (self-guarded to ~24h cadence).
+    if (phaseRemaining() > 55_000) {
+      await step("healthAtlas", async () => {
+        const { runDailyHealthVlogSynthesis } = await import("@/lib/health/dailyPipeline");
+        const scan = await runDailyHealthVlogSynthesis({ force: false, synthesizeNextTopic: true });
+        if (!scan.ran) return undefined;
+        return `${scan.videosScanned} vids${scan.synthesizedSlug ? ` + ${scan.synthesizedSlug}` : ""}`;
+      });
+    }
+
     // Instant Search Indexing (IndexNow + Google WebSub): push newly ingested
     // canonical URLs and notify Google's feed hub whenever content updated.
     if (phaseRemaining() > 8_000) {
