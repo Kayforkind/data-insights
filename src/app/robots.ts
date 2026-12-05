@@ -24,6 +24,20 @@ const PUBLIC_ALLOW = [
 
 const PRIVATE_DISALLOW = ["/admin", "/manager", "/agents", "/command-center", "/kits", "/api/"];
 
+/** Zero-value bulk & commercial scrapers blocked at both robots.txt and Cloudflare WAF. */
+const BLOCKED_SCRAPERS = [
+  "AwarioBot",
+  "GaelxeBot",
+  "Epochal-Search",
+  "Bytespider",
+  "PetalBot",
+  "MJ12bot",
+  "DotBot",
+  "BLEXBot",
+  "MegaIndex",
+  "DataForSeoBot",
+];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -45,6 +59,10 @@ export default function robots(): MetadataRoute.Robots {
         ],
         allow: PUBLIC_ALLOW,
         disallow: PRIVATE_DISALLOW,
+      },
+      {
+        userAgent: BLOCKED_SCRAPERS,
+        disallow: "/",
       },
     ],
     sitemap: [absUrl("/sitemap.xml"), absUrl("/news-sitemap.xml")],
