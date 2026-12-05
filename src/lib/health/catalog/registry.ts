@@ -3,6 +3,7 @@ import { BODY_ENTRIES_B } from "./bodyEntriesB";
 import { MIND_ENTRIES } from "./mindEntries";
 import batch01Raw from "../batches/batch-01.json";
 import batch02Raw from "../batches/batch-02.json";
+import batch03Raw from "../batches/batch-03.json";
 import { inferSubTopicForEntry } from "../taxonomy";
 import {
   MASTER_HEALTH_TOPIC_BLUEPRINTS,
@@ -18,6 +19,7 @@ import type {
 
 const BATCH_01_ENTRIES = batch01Raw as unknown as readonly HealthAtlasEntry[];
 const BATCH_02_ENTRIES = batch02Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_03_ENTRIES = batch03Raw as unknown as readonly HealthAtlasEntry[];
 
 export const FLAGSHIP_HEALTH_ENTRIES: readonly HealthAtlasEntry[] = [
   ...BODY_ENTRIES_A,
@@ -25,6 +27,7 @@ export const FLAGSHIP_HEALTH_ENTRIES: readonly HealthAtlasEntry[] = [
   ...MIND_ENTRIES,
   ...BATCH_01_ENTRIES,
   ...BATCH_02_ENTRIES,
+  ...BATCH_03_ENTRIES,
 ];
 
 const FLAGSHIP_SLUG_SET = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.slug));

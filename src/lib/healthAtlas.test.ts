@@ -40,11 +40,11 @@ function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
   assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
 }
 
-test("Health & Mind Atlas ships 69 complete flagship dossiers (9 original + 30 Batch #1 + 30 Batch #2) across all 8 sections and 16 sub-topics", () => {
+test("Health & Mind Atlas ships 99 complete flagship dossiers (9 original + 30 Batch #1 + 30 Batch #2 + 30 Batch #3) across all 8 sections and 16 sub-topics", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
   assert.equal(HEALTH_SUBTOPICS.length, 16);
-  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 69);
+  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 99);
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
   assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
   assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
@@ -115,8 +115,8 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
     `Expected >= 800 unique blueprint topics, got ${MASTER_HEALTH_TOPIC_BLUEPRINTS.length}`,
   );
   assert.ok(
-    UPCOMING_HEALTH_TOPICS.length >= 760,
-    `Expected >= 760 remaining queued topics after Batch #2, got ${UPCOMING_HEALTH_TOPICS.length}`,
+    UPCOMING_HEALTH_TOPICS.length >= 730,
+    `Expected >= 730 remaining queued topics after Batch #3, got ${UPCOMING_HEALTH_TOPICS.length}`,
   );
 
   // Verify round-robin interleaving across all 16 sub-topics for balanced future batches
@@ -139,7 +139,7 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
   }
 });
 
-test("searchHealthDictionary ranks original, Batch #1, and Batch #2 entries and filters by subTopic cleanly", () => {
+test("searchHealthDictionary ranks original, Batch #1, Batch #2, and Batch #3 entries and filters by subTopic cleanly", () => {
   const tickHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "tick with white star on back hives after beef");
   assert.equal(tickHits[0]?.entry.slug, "lone-star-tick-alpha-gal-heartland-guide");
 
@@ -161,14 +161,23 @@ test("searchHealthDictionary ranks original, Batch #1, and Batch #2 entries and 
   const salaryHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "salary negotiation anchoring counteroffer");
   assert.equal(salaryHits[0]?.entry.slug, "salary-negotiation-anchoring-evidence-guide");
 
+  const finasterideHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "topical finasteride vs oral dht side effects");
+  assert.equal(finasterideHits[0]?.entry.slug, "finasteride-topical-vs-oral-side-effects-evidence");
+
+  const kiwiHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "2 green kiwis constipation psyllium senna tea");
+  assert.equal(kiwiHits[0]?.entry.slug, "ibs-constipation-kiwi-psyllium-vs-senna-laxatives");
+
+  const habitHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "21 days habit myth 66 days lally ucl study");
+  assert.equal(habitHits[0]?.entry.slug, "habit-formation-66-days-not-21-lally-study");
+
   const hairSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "hair-scalp" });
-  assert.equal(hairSubOnly.length, 5);
+  assert.equal(hairSubOnly.length, 7);
 
   const teethSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "teeth-oral" });
-  assert.equal(teethSubOnly.length, 6);
+  assert.equal(teethSubOnly.length, 8);
 
   const mindOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { wing: "mind" });
-  assert.equal(mindOnly.length, 17);
+  assert.equal(mindOnly.length, 25);
   assert.ok(mindOnly.every((h) => h.entry.wing === "mind"));
 });
 
