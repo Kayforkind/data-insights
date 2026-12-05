@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     { source: "/privacy-policy", destination: "/privacy", permanent: true },
     { source: "/contact-us", destination: "/contact", permanent: true },
     { source: "/about-us", destination: "/about", permanent: true },
+    { source: "/methodology", destination: "/about#how-we-work", permanent: true },
+    { source: "/how-we-work", destination: "/about#how-we-work", permanent: true },
     { source: "/company", destination: "/about", permanent: true },
     { source: "/team", destination: "/about", permanent: true },
     { source: "/leadership", destination: "/about", permanent: true },
