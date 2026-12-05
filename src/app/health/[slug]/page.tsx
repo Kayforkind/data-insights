@@ -138,7 +138,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
   const heroAlt = entry.heroImageAlt ?? heroPhoto?.alt ?? entry.title;
   const usesBespokeStudioHero = Boolean(entry.heroImageUrl);
   const displayHeadline = entry.consumerHeadline || entry.title.toUpperCase();
-  const heroBadge = entry.heroScaleBadge || `${entry.viralAudit.vlogsAndShortsReviewed} Shorts Audited`;
+  const heroBadge = entry.heroScaleBadge || `${entry.references.length} Clinical Sources`;
   const stripHeading = entry.actionStripTitle || "4 EVIDENCE-BACKED STEPS";
 
   // Pick 4 distinct spotlight dossiers spanning both Body & Mind for Concept 5's vibrant bottom strip.
@@ -197,8 +197,8 @@ export default async function HealthEntryDetailPage({ params }: Props) {
       isAccessibleForFree: true,
       author: {
         "@type": "Organization",
-        name: "Navigators Insights Data & Evidence Synthesis Engine",
-        url: absUrl("/methodology"),
+        name: "Navigators Insights",
+        url: absUrl("/about#how-we-work"),
       },
       citation: entry.references.map((r) => r.url),
       image: [
@@ -275,7 +275,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             <div>
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#52525B]">
                 <span className="rounded-xs bg-[#121212] px-2 py-0.5 text-white">
-                  {entry.viralAudit.vlogsAndShortsReviewed} YOUTUBE VLOGS &amp; SHORTS AUDITED
+                  {sec.label}
                 </span>
                 <span>·</span>
                 <span>UPDATED {entry.updatedAt}</span>
@@ -292,10 +292,10 @@ export default async function HealthEntryDetailPage({ params }: Props) {
               </p>
             </div>
 
-            {/* Stamped Perforated Truth Scorecard */}
+            {/* Stamped Perforated Evidence Scorecard */}
             <div className="mt-7">
               <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#121212]">
-                TRUTH SCORECARD · VIRAL CLAIMS AUDITED AGAINST CLINICAL DATA
+                EVIDENCE SCORECARD · CLAIMS VS. CLINICAL SCIENCE
               </div>
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <a
@@ -357,9 +357,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52525B]">
               {usesBespokeStudioHero ? (
                 <>
-                  <span className="line-clamp-1 font-medium">
-                    Editorial Studio Artwork · Navigators Health &amp; Mind Visual Desk
-                  </span>
+                  <span className="line-clamp-1 font-medium">Studio Visual</span>
                   <a
                     href="#visual-plates"
                     className="shrink-0 font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-2 hover:text-[#E11D48]"
@@ -425,45 +423,6 @@ export default async function HealthEntryDetailPage({ params }: Props) {
           </div>
         </section>
 
-        {/* High-Contrast Daylight Informational Synthesis & Non-Responsibility Banner */}
-        <aside
-          role="note"
-          aria-label="Informational synthesis and non-responsibility disclaimer"
-          className="rounded-xl border-2 border-[#18181B] bg-[#FEF9C3] p-4 text-xs leading-5 text-[#18181B] sm:p-5"
-        >
-          <div className="flex flex-wrap items-start gap-3">
-            <span
-              aria-hidden
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] border-[#18181B] bg-[#F59E0B] text-xs font-black text-[#121212]"
-            >
-              !
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-[11px] font-black uppercase tracking-[0.16em] text-[#121212]">
-                Informational Internet &amp; Data Synthesis Only · Not Medical Advice · Zero Liability
-              </div>
-              <p className="text-[#27272A]">
-                Navigators Insights synthesizes public health data (CDC, NIH/PubMed, peer-reviewed
-                studies) and critically audits viral YouTube Shorts &amp; vlogs for informational
-                literacy.{" "}
-                <strong>
-                  This page is NOT a clinical diagnosis, treatment plan, or substitute for a
-                  licensed physician.
-                </strong>{" "}
-                Likelihood tiers show population-level patterns only; NavigatorsLab assumes zero
-                responsibility for personal health decisions.
-              </p>
-              {entry.wing === "body" ? (
-                <p className="font-bold text-[#BE123C]">
-                  Emergency Red-Flag Rule: Throat/tongue swelling, wheezing, chest pain, fainting,
-                  or high fever after an insect/tick bite require immediate emergency care (call 911
-                  or local emergency services).
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </aside>
-
         {/* 1. Symptom & Likelihood Differential Matrix (3-Column Stamped Magazine Cards) */}
         <section id="likelihood-decoder" className="space-y-4">
           <div>
@@ -519,22 +478,21 @@ export default async function HealthEntryDetailPage({ params }: Props) {
           <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#18181B] pb-4">
             <div>
               <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#E11D48]">
-                02 · CRITICAL AUDIT OF {entry.viralAudit.vlogsAndShortsReviewed} YOUTUBE VLOGS &amp;
-                SHORTS
+                02 · POPULAR CLAIMS VS. CLINICAL SCIENCE
               </div>
               <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212] sm:text-3xl">
-                What Creators Claim vs. What Clinical Science Shows
+                What People Hear Online vs. What Clinical Science Shows
               </h2>
             </div>
             <span className="rounded-full border-[1.5px] border-[#18181B] bg-[#F3F2EC] px-3 py-1 text-xs font-bold text-[#121212]">
-              {entry.viralAudit.claims.length} Claims Graded
+              {entry.viralAudit.claims.length} Claims Checked
             </span>
           </div>
 
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <div className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FFF1F2] p-4 text-xs leading-6">
               <div className="text-[10.5px] font-black uppercase tracking-[0.16em] text-[#BE123C]">
-                Dominant Viral YouTube Hook Pattern
+                Common Online Claim
               </div>
               <p className="mt-1.5 font-medium italic text-[#18181B]">
                 {entry.viralAudit.viralHookPattern}
@@ -542,7 +500,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             </div>
             <div className="rounded-lg border-[1.5px] border-[#18181B] bg-[#ECFDF5] p-4 text-xs leading-6">
               <div className="text-[10.5px] font-black uppercase tracking-[0.16em] text-[#047857]">
-                Navigators Critical Editorial Verdict
+                Clinical Bottom Line
               </div>
               <p className="mt-1.5 font-semibold text-[#18181B]">
                 {entry.viralAudit.criticalVerdictSummary}
@@ -582,7 +540,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
           {entry.viralAudit.sampledVideos.length > 0 ? (
             <div className="mt-7 border-t-2 border-[#E4E4E7] pt-5">
               <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#52525B]">
-                Sampled YouTube Shorts &amp; Vlogs Referenced in This Audit
+                Related Videos on This Topic
               </div>
               <div className="mt-3 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 {entry.viralAudit.sampledVideos.map((vid) => (
@@ -624,10 +582,10 @@ export default async function HealthEntryDetailPage({ params }: Props) {
         {/* 3. Our Synthesis + Step-by-Step Protocol + Harmful Viral Hacks to Avoid */}
         <section id="full-protocol" className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
           <div className="space-y-6">
-            {/* Our Synthesis */}
+            {/* Clinical & Biological Overview */}
             <div className="rounded-xl border-2 border-[#18181B] bg-white p-6 shadow-[3px_3px_0px_#18181B]">
               <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#2563EB]">
-                03 · OUR SYNTHESIS &amp; UNDERSTANDING
+                03 · CLINICAL &amp; BIOLOGICAL OVERVIEW
               </div>
               <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212]">
                 {entry.title}
@@ -810,7 +768,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
                       {shortCardTitle(rel)}
                     </span>
                     <span className="mt-1.5 inline-block text-[10.5px] font-extrabold uppercase tracking-[0.12em] opacity-90">
-                      Read Audit →
+                      Read Guide →
                     </span>
                   </div>
                   <ConceptFiveDeskBannerIcon sectionId={rel.sectionId} />
@@ -833,9 +791,15 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             ))}
           </div>
 
-          <p className="pt-2 text-center text-[11px] font-medium text-[#52525B]">
-            Educational evidence synthesis only · Not medical advice · Always consult a licensed
-            physician.
+          <p className="border-t border-[#D4D4D8] pt-4 text-center text-[11.5px] font-medium text-[#52525B]">
+            For educational reference only — not medical advice; consult a licensed physician (call
+            911 for emergencies).{" "}
+            <Link
+              href="/about#how-we-work"
+              className="font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-4 hover:text-[#E11D48]"
+            >
+              How we work →
+            </Link>
           </p>
         </section>
       </article>

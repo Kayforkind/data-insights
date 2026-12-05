@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { DailyReport } from "@/lib/types";
 import { buildScoutReport } from "@/lib/scoutReport";
 import { distillStoryBrief } from "@/lib/storyBrief";
-import { basisLabel } from "@/lib/metaCopy";
 
 /**
  * The Scout Brief — the report answering its own questions.
@@ -14,7 +13,6 @@ import { basisLabel } from "@/lib/metaCopy";
  */
 export function ScoutBrief({ report }: { report: DailyReport }) {
   const brief = buildScoutReport(report.events, report.generatedAt);
-  const { coverage } = brief;
   const eventById = new Map(report.events.map((e) => [e.id, e]));
 
   return (
@@ -27,11 +25,6 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
               Three questions, answered
             </h2>
           </div>
-          <p className="max-w-md text-[12.5px] leading-5 text-muted">
-            {coverage.considered} stories were considered, {coverage.suppressed} of them consumer
-            product content, {coverage.clustered} folded into a cluster.{" "}
-            {coverage.onTheBoard} earned a seat.
-          </p>
         </div>
 
         {/* The three answers */}
@@ -100,11 +93,6 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
                     {signal.category}
                   </span>
                   <span>{signal.sourceLabel}</span>
-                  <span className="rounded-full border border-rule px-2 py-0.5">
-                    {basisLabel(signal.basis)}
-                  </span>
-                  {/* Confidence is the evidence, said out loud: a reader can
-                      check the reason, which is the point of printing it. */}
                   <span
                     className="rounded-full border border-rule px-2 py-0.5"
                     title={signal.confidenceReason}
@@ -165,12 +153,8 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
               No consumer noise required suppression and no duplicate cross-source clusters appeared in this cycle.
             </span>
             <span className="shrink-0">
-              <Link href="/methodology" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                Methodology
-              </Link>{" "}
-              ·{" "}
-              <Link href="/sources" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                Source registry
+              <Link href="/about#how-we-work" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
+                How we work →
               </Link>
             </span>
           </div>
@@ -209,13 +193,8 @@ export function ScoutBrief({ report }: { report: DailyReport }) {
                   ))}
                 </ul>
                 <p className="mt-4 border-t border-rule pt-3 text-[11.5px] leading-5 text-muted">
-                  How the ranking, the basis labels and the model disclosure work:{" "}
-                  <Link href="/methodology" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                    methodology
-                  </Link>{" "}
-                  ·{" "}
-                  <Link href="/sources" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
-                    the source registry
+                  <Link href="/about#how-we-work" className="underline decoration-gold/60 underline-offset-4 hover:text-gold">
+                    How we work →
                   </Link>
                 </p>
               </div>

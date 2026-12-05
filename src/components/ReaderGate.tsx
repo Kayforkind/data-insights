@@ -399,10 +399,10 @@ export function ReaderGate() {
         </h2>
         <p className="mt-2 text-[13.5px] leading-6 text-white/75">
           {isRequired
-            ? "Your 1-minute preview has ended. Enter your name, email, and location once to unlock full, permanent access to all live briefings, trend boards, and startup ideas."
-            : "Register once (free) to keep reading every live trend board, story analysis, and weekly briefing—and receive occasional NavigatorsLab product launches and founder digests."}
+            ? "Your preview has ended — enter your name, email, and location once for free unlimited access."
+            : "Enter your name, email, and location once for free unlimited access — no password required."}
           {subscriberTotal != null && subscriberTotal > 0
-            ? ` Join ${subscriberTotal.toLocaleString()} registered readers.`
+            ? ` Join ${subscriberTotal.toLocaleString()} readers.`
             : ""}
         </p>
 
@@ -530,6 +530,13 @@ export function ReaderGate() {
 
           <p className="text-center text-[11px] leading-5 text-white/45">
             Free forever · No passwords · Never sold to third parties.{" "}
+            <Link
+              href="/about"
+              className="underline decoration-gold/50 underline-offset-4 hover:text-gold"
+            >
+              About
+            </Link>{" "}
+            ·{" "}
             <Link
               href="/privacy"
               className="underline decoration-gold/50 underline-offset-4 hover:text-gold"

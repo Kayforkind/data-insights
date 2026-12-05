@@ -177,18 +177,14 @@ function compactDossierTitle(entry: HealthAtlasEntry): string {
 export function HealthHubConceptBClient({
   entries,
   auditClips,
-  totalVlogsAudited,
   totalRefs,
-  queuedCount,
   initialSection = "all",
   initialWing = "all",
   initialQuery = "",
 }: {
   entries: HealthAtlasEntry[];
   auditClips: HubAuditClip[];
-  totalVlogsAudited: number;
   totalRefs: number;
-  queuedCount: number;
   initialSection?: HealthSectionId | "all";
   initialWing?: HealthWing | "all";
   initialQuery?: string;
@@ -396,10 +392,10 @@ export function HealthHubConceptBClient({
                 <span className="rounded-full bg-[#040D1B]/80 px-2.5 py-0.5 backdrop-blur-xs">
                   {activePin
                     ? `Active Zone: ${activePin.label}`
-                    : "Click any pin to triage Body or Mind"}
+                    : "Click any pin to explore Body or Mind"}
                 </span>
                 <span className="hidden rounded-full bg-[#040D1B]/80 px-2.5 py-0.5 backdrop-blur-xs md:inline">
-                  {entries.length} Live Dossiers · +{queuedCount} Queued
+                  {entries.length} Visual Guides
                 </span>
               </div>
             </div>
@@ -560,7 +556,7 @@ export function HealthHubConceptBClient({
                           <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#52525B]">
                             <span>{sec.shortLabel}</span>
                             <span>·</span>
-                            <span>{entry.viralAudit.vlogsAndShortsReviewed} Shorts</span>
+                            <span>{entry.readMinutes} min read</span>
                           </div>
                           <h2 className="mt-0.5 line-clamp-2 font-serif-display text-lg font-black leading-[1.14] text-[#121212] group-hover:text-[#E11D48] sm:text-[19px]">
                             {compactDossierTitle(entry)}
@@ -603,22 +599,22 @@ export function HealthHubConceptBClient({
         </div>
       </section>
 
-      {/* Hub Concept B Signature Middle Strip: LIVE DAILY AUDIT: 100 YOUTUBE SHORTS SCANNED */}
+      {/* Hub Concept B Signature Middle Strip: Popular Online Claims vs. Clinical Evidence */}
       <section
-        aria-label="Live Daily Audit of 100 YouTube Shorts Scanned"
+        aria-label="Popular online claims compared against clinical evidence"
         className="mt-7 border-y-2 border-[#18181B] bg-white"
       >
         <div className="mx-auto grid max-w-7xl items-center gap-5 px-4 py-5 sm:px-8 lg:grid-cols-[0.95fr_2.05fr]">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#18181B] bg-[#FFF1F2] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[#BE123C]">
               <span className="inline-block h-2 w-2 rounded-full bg-[#E11D48]" />
-              {totalVlogsAudited.toLocaleString()}+ Vlogs &amp; Shorts Audited
+              Popular Topics
             </div>
             <h2 className="mt-2 font-serif-display text-xl font-black uppercase leading-[1.08] tracking-tight text-[#121212] sm:text-2xl">
-              LIVE DAILY AUDIT: 100 YOUTUBE SHORTS SCANNED
+              POPULAR CLAIMS VS. CLINICAL EVIDENCE
             </h2>
             <p className="mt-1.5 text-xs font-medium leading-5 text-[#52525B]">
-              Informational synthesis only · Consult a licensed physician.
+              Tap a topic to compare common online advice with peer-reviewed research.
             </p>
           </div>
 
@@ -658,54 +654,21 @@ export function HealthHubConceptBClient({
         </div>
       </section>
 
-      {/* Below-the-Fold Editorial Dictionary: Disclaimer + Quick Symptom Chips + Full 9-Dossier Visual Grid */}
+      {/* Below-the-Fold Editorial Dictionary: Quick Symptom Chips + Full 9-Dossier Visual Grid */}
       <div className="mx-auto max-w-7xl space-y-10 px-4 pt-8 sm:px-8">
-        {/* Daylight High-Contrast Informational Synthesis & Zero-Liability Banner */}
-        <aside
-          role="note"
-          aria-label="Informational synthesis and medical non-responsibility disclaimer"
-          className="rounded-xl border-2 border-[#18181B] bg-[#FEF9C3] p-4 text-xs leading-5 text-[#18181B] shadow-[3px_3px_0px_#18181B] sm:p-5"
-        >
-          <div className="flex flex-wrap items-start gap-3">
-            <span
-              aria-hidden
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] border-[#18181B] bg-[#F59E0B] text-xs font-black text-[#121212]"
-            >
-              !
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-[11px] font-black uppercase tracking-[0.16em] text-[#121212]">
-                Informational Internet &amp; Data Synthesis Only · Not Medical Advice · Zero Liability
-              </div>
-              <p className="text-[#27272A]">
-                Navigators Insights synthesizes public health data (CDC, NIH/PubMed, peer-reviewed
-                trials) and critically audits viral YouTube Shorts &amp; vlogs for informational
-                literacy.{" "}
-                <strong>
-                  Every dossier is strictly informational — NOT a medical diagnosis, prescription,
-                  or substitute for a licensed physician.
-                </strong>{" "}
-                Likelihood bands reflect population patterns only; NavigatorsLab assumes zero
-                liability for personal health decisions. Call 911 immediately for throat/tongue
-                swelling, breathing difficulty, chest pain, or acute emergencies.
-              </p>
-            </div>
-          </div>
-        </aside>
-
         {/* Quick Symptom & Goal Chips + Complete 9-Dossier Nano Banana Magazine Grid */}
         <section id="all-evidence-dossiers" className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#18181B] pb-4">
             <div>
               <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#2563EB]">
-                COMPLETE VISUAL EVIDENCE DICTIONARY · CONCEPT 5 DOSSIERS
+                BODY &amp; MIND EVIDENCE GUIDES
               </div>
               <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212] sm:text-3xl">
                 {activePin
-                  ? `${activePin.label} — Evidence Audits`
+                  ? `${activePin.label} — Evidence Guides`
                   : query.trim()
                     ? `Results for "${query.trim()}"`
-                    : "All Body, Symptom, Confidence & Leadership Dossiers"}
+                    : "All Body, Symptom, Confidence & Leadership Guides"}
               </h2>
             </div>
 
@@ -810,7 +773,7 @@ export function HealthHubConceptBClient({
                         </span>
                       </div>
                       <span className="absolute bottom-2.5 right-2.5 rounded-full border-[1.5px] border-[#18181B] bg-[#121212]/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
-                        {entry.viralAudit.vlogsAndShortsReviewed} Shorts Audited
+                        {entry.heroScaleBadge || `${entry.readMinutes} min read`}
                       </span>
                     </Link>
 

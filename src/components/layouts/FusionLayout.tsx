@@ -74,8 +74,7 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-5 pb-4 pt-5 sm:px-8">
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
             <p className="text-[10px] uppercase tracking-[0.28em] text-muted">
-              {briefing.date} · Multiple global, financial, government &amp; research sources ·{" "}
-              {totals.stories.toLocaleString("en-US")} archived stories
+              {briefing.date} · Global News, Markets, Health &amp; Builder Briefings
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -103,10 +102,10 @@ export function FusionLayout({ data }: { data: LayoutExampleData }) {
                 All Categories
               </Link>
               <Link
-                href="/sources"
+                href="/health"
                 className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-gold hover:text-gold-ink"
               >
-                Sources
+                Health &amp; Mind
               </Link>
             </div>
           </div>

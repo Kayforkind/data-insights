@@ -244,9 +244,8 @@ export default async function TrendsPage({ searchParams }: Props) {
                 What the world is moving on
               </h1>
               <p className="mt-2 max-w-3xl text-[13.5px] leading-6 text-ink-soft">
-                Not just the news: launches, developer attention, social platforms and research, side
-                by side. Every chart below is drawn from {storyCount.toLocaleString()} archived
-                stories and the stored trend boards — nothing is estimated.
+                Real-time topic velocity across launches, markets, policy, research, and developer
+                attention.
               </p>
             </div>
             <div className="text-right">

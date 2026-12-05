@@ -80,7 +80,7 @@ export default async function ReportPage() {
       <BriefingHero report={report} />
       <div className="no-print border-b border-rule bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
-          <span className="text-xs text-muted">A live decision brief assembled from public signals.</span>
+          <span className="text-xs font-medium text-muted">Today&apos;s Edition · {report.date}</span>
           <div className="flex gap-2">
             <a href="/weekly/print" target="_blank" className="border border-rule px-3 py-2 text-xs font-medium text-indigo hover:border-gold">Print / PDF ↗</a>
             <a href="/weekly" className="bg-navy px-3 py-2 text-xs font-medium text-white hover:bg-indigo">Weekly review →</a>

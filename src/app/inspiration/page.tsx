@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { InspirationHero } from "@/components/inspiration/InspirationHero";
-import { readPeople, readTodayPerson, readLatestReady, readSettings } from "@/lib/inspiration/store";
+import { readPeople, readTodayPerson, readLatestReady } from "@/lib/inspiration/store";
 import { ensureTodayFeature } from "@/lib/inspiration/pipeline";
 import type { InspirationPerson } from "@/lib/inspiration/types";
 
@@ -26,7 +26,7 @@ export default async function InspirationPage() {
   }
   if (!today) today = await readTodayPerson();
   const latest = today ?? (await readLatestReady());
-  const [people, settings] = await Promise.all([readPeople(), readSettings()]);
+  const people = await readPeople();
 
   const past = people
     .filter((p) => p.status === "ready" && p.id !== latest?.id)
@@ -59,28 +59,15 @@ export default async function InspirationPage() {
             Inspiration of the Day
           </h1>
           <p className="mt-3 max-w-2xl text-sm text-white/75 sm:text-base">
-            Navigators Inspiration — one person every day, and the strongest of the week,
-            researched across the open web (Wikipedia, news, forums, talks, code) and
-            distilled into a dossier of achievements, quotes, predictions, and lessons.
+            One builder, thinker, or leader featured daily — achievements, turning points,
+            predictions, and practical lessons.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-white/55">
-            <span className="rounded-sm border border-white/20 px-2.5 py-1">
-              {people.length} people in the pipeline
-            </span>
-            <span className="rounded-sm border border-white/20 px-2.5 py-1">
-              mode: {settings.mode === "auto" ? "auto-popularity" : "editor-picked"}
-            </span>
             <Link
               href="/inspiration/ideas"
               className="rounded-sm border border-white/20 px-2.5 py-1 text-white/70 transition hover:border-gold hover:text-gold"
             >
               Ideas from learnings →
-            </Link>
-            <Link
-              href="/admin/inspiration"
-              className="rounded-sm border border-gold/50 px-2.5 py-1 text-gold transition hover:bg-gold hover:text-navy-deep"
-            >
-              Admin panel →
             </Link>
           </div>
         </div>

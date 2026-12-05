@@ -67,11 +67,9 @@ export default async function HistoryPage() {
             <h1 className="font-serif-display text-5xl font-medium tracking-tight md:text-6xl">The signal archive.</h1>
             <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/65">A persistent record of generated daily reports — the longitudinal view of what changed, which themes accumulated, and when the evidence shifted.</p>
           </div>
-          <div className="mt-8 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-            <ArchiveStat label="Reports saved" value={reports.length} />
-            <ArchiveStat label="Total stories" value={stats.totalCount.toLocaleString("en-US")} />
-            <ArchiveStat label="Vault shards" value={stats.vaultShardCount} />
-            <ArchiveStat label="Cadence" value="Daily + 0 Roll-Off" />
+          <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
+            <ArchiveStat label="Daily editions" value={reports.length} />
+            <ArchiveStat label="Archived stories" value={stats.totalCount.toLocaleString("en-US")} />
           </div>
         </div>
       </header>

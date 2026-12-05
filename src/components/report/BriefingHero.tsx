@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { DailyReport } from "@/lib/types";
 
 function fmtDate(ts: number) {
@@ -57,15 +56,8 @@ export function BriefingHero({ report }: { report: DailyReport }) {
             <Stat label="Top themes" value={report.topThemes.length} />
           </dl>
         </div>
-        <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[11px] text-white/50">
-          <span className="uppercase tracking-[0.18em] text-gold-soft">Provenance</span>
-          <span>
-            Synthesized across multiple global, financial, government, demographic, and research feeds.
-          </span>
-          <Link href="/sources" className="text-gold-soft underline underline-offset-4 hover:text-white">
-            Explore source directory →
-          </Link>
-          <span className="ml-auto tnum">Generated {fmtDate(report.generatedAt)}</span>
+        <div className="mt-9 flex flex-wrap items-center justify-end gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[11px] text-white/50">
+          <span className="tnum">Updated {fmtDate(report.generatedAt)}</span>
         </div>
       </div>
     </header>

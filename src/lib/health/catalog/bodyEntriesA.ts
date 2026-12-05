@@ -5,14 +5,14 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     slug: "lone-star-tick-alpha-gal-heartland-guide",
     title: "Lone Star Tick (White Star on Back): Visual ID, Alpha-Gal Red-Meat Allergy & Heartland Virus Guide",
     subtitle:
-      "Auditing 100+ viral tick-bite Shorts & vlogs against CDC surveillance: how to recognize Amblyomma americanum, spot delayed 2–6h red-meat anaphylaxis, remove ticks safely, and prevent bites.",
+      "How to recognize Amblyomma americanum, spot delayed 2–6h red-meat allergy symptoms, remove ticks safely, and prevent bites.",
     sectionId: "infectious-vectors",
     wing: "body",
     updatedAt: "2026-12-04",
     readMinutes: 9,
-    trendingBadge: "Rising US Vector Alert · 108 Shorts Audited",
+    trendingBadge: "Rising US Vector Alert",
     origin: "curated-flagship",
-    consumerHeadline: "IS WHAT YOUTUBE SAYS ABOUT THIS WHITE-STAR TICK TRUE?",
+    consumerHeadline: "WHITE-STAR TICK BITES: RED-MEAT ALLERGY FACTS VS. MYTHS",
     heroScaleBadge: "Actual Size: 3mm · Adult ♀",
     heroImageUrl: "/health-atlas/heroes/hero-lone-star-tick.jpg",
     heroImageAlt:
@@ -60,8 +60,8 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     ],
     ourUnderstanding: [
       "The Lone Star tick (Amblyomma americanum) — instantly recognizable by the single silvery-white 'star' dot on the center of the adult female's reddish-brown back — is expanding aggressively beyond the U.S. Southeast and South-Central states into the Midwest and Northeast. Unlike Lyme-carrying blacklegged deer ticks that wait passively on grass tips, Lone Star ticks actively hunt hosts by sensing carbon dioxide and vibration.",
-      "Across 108+ audited YouTube Shorts and outdoor vlogs, viewers are rightly alerted to Alpha-gal Syndrome (AGS) — an acquired IgE allergy to the mammalian sugar molecule galactose-α-1,3-galactose found in beef, pork, lamb, venison, gelatin, and some dairy or mammal-derived medical products. What viral videos routinely miss or distort are three critical facts: (1) reactions are uniquely DELAYED 2 to 6 hours after eating (often striking at 2 AM with hives, GI cramps, or anaphylaxis, so patients never connect dinner to the reaction), (2) a significant share of AGS cases present with GI-only pain/diarrhea without skin hives, and (3) Lone Star ticks do NOT transmit Lyme disease, though they DO carry ehrlichiosis, tularemia, STARI, and rare but serious Heartland and Bourbon viruses.",
-      "Our most urgent audit warning concerns viral 'home removal hacks': Shorts suggesting burning an attached tick with a hot match, suffocating it in petroleum jelly, nail polish, or peppermint oil are actively dangerous — stressing an attached tick triggers salivary regurgitation straight into the bite site. Clean fine-tipped tweezers pulling straight upward with steady pressure, paired with EPA-registered permethrin clothing treatment and DEET/picaridin skin repellents, remains the CDC gold standard.",
+      "Popular outdoor videos widely alert viewers to Alpha-gal Syndrome (AGS) — an acquired IgE allergy to the mammalian sugar molecule galactose-α-1,3-galactose found in beef, pork, lamb, venison, gelatin, and some dairy or mammal-derived medical products. What short clips routinely miss or distort are three critical facts: (1) reactions are uniquely DELAYED 2 to 6 hours after eating (often striking at 2 AM with hives, GI cramps, or anaphylaxis, so patients never connect dinner to the reaction), (2) a significant share of AGS cases present with GI-only pain/diarrhea without skin hives, and (3) Lone Star ticks do NOT transmit Lyme disease, though they DO carry ehrlichiosis, tularemia, STARI, and rare but serious Heartland and Bourbon viruses.",
+      "The most urgent safety warning concerns viral 'home removal hacks': clips suggesting burning an attached tick with a hot match, suffocating it in petroleum jelly, nail polish, or peppermint oil are actively dangerous — stressing an attached tick triggers salivary regurgitation straight into the bite site. Clean fine-tipped tweezers pulling straight upward with steady pressure, paired with EPA-registered permethrin clothing treatment and DEET/picaridin skin repellents, remains the CDC gold standard.",
     ],
     svgDiagramKind: "lone-star-tick-id",
     visualGallery: [
@@ -313,7 +313,7 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     wing: "body",
     updatedAt: "2026-12-04",
     readMinutes: 7,
-    trendingBadge: "110 Viral Shorts Audited · Symptom Decoder",
+    trendingBadge: "Symptom Decoder",
     origin: "curated-flagship",
     consumerHeadline: "IS MORNING FACIAL PUFFINESS REALLY 'TOXIC CORTISOL FACE'?",
     heroScaleBadge: "Normal Peak: 30–45m Post-Wake",
@@ -356,7 +356,7 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
       "facial water retention",
     ],
     ourUnderstanding: [
-      "Over 110 audited YouTube Shorts and wellness vlogs diagnose ordinary facial fullness or morning under-eye puffiness as 'cortisol face' — promising rapid cheek slimming through $50 adaptogen blends, orange-juice 'cortisol cocktails,' or ice-roller lymphatic tools. Endocrinologists and dermatologists point out a fundamental physiological mismatch: cortisol naturally peaks every single morning 30–45 minutes after waking (the healthy Cortisol Awakening Response) to mobilize alertness, and normal daily emotional stress does NOT rapidly redistribute facial fat.",
+      "Wellness clips across social media routinely label ordinary facial fullness or morning under-eye puffiness as 'cortisol face' — promising rapid cheek slimming through $50 adaptogen blends, orange-juice 'cortisol cocktails,' or ice-roller lymphatic tools. Endocrinologists and dermatologists point out a fundamental physiological mismatch: cortisol naturally peaks every single morning 30–45 minutes after waking (the healthy Cortisol Awakening Response) to mobilize alertness, and normal daily emotional stress does NOT rapidly redistribute facial fat.",
       "True cortisol-driven facial rounding ('moon facies') does exist in medicine, yet it occurs specifically in Cushing's syndrome — driven by prolonged, severe hypercortisolism from long-term prescription corticosteroids (e.g., prednisone) or rare pituitary/adrenal tumors, accompanied by distinctive systemic signs (purple abdominal striae, proximal muscle weakness, easy bruising, hypertension).",
       "When everyday adults wake up with a noticeably puffy face, high-probability mundane factors explain the overwhelming majority of cases: high-sodium restaurant dinners, evening alcohol (vasodilation + fluid shift), sleeping flat after short sleep (gravitational lymphatic pooling), seasonal allergic rhinitis, or normal age/weight variation — all of which respond far better to sleep, hydration, lower evening sodium, and allergy management than expensive 'cortisol detox' supplements.",
     ],

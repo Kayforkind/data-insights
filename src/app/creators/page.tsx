@@ -94,9 +94,7 @@ export default async function CreatorsStudioPage() {
                 What to film, write &amp; publish today
               </h1>
               <p className="mt-3 text-sm leading-6 text-white/80 sm:text-base">
-                Built directly from our assessed stories, live trend velocity, and empirical data
-                across multiple global, financial, government, career, and science sources. Every
-                angle is scored on{" "}
+                Ready-to-film video hooks, Shorts scripts, and newsletter angles scored on{" "}
                 <strong className="text-white">Trend Velocity</strong>,{" "}
                 <strong className="text-white">Hook Strength</strong>,{" "}
                 <strong className="text-white">Audience Value-Add</strong>, and{" "}

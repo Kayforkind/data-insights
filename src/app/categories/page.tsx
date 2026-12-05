@@ -206,9 +206,8 @@ export default async function CategoriesDirectoryPage({ searchParams }: Props) {
               Health, Symptom &amp; Human Performance Atlas
             </h2>
             <p className="mt-1.5 text-xs leading-5 text-white/75">
-              Enter symptoms, tick bites (Lone Star / Alpha-gal), viral YouTube Shorts claims, or
-              confidence &amp; leadership challenges to see likelihood bands, critical audits, and
-              CDC/NIH-backed protocols.
+              Explore symptoms, tick bites, nutrition trials, sleep science, executive confidence,
+              and burnout recovery — completely free.
             </p>
           </div>
           <Link

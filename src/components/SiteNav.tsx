@@ -129,17 +129,15 @@ function MoreNavDropdown({ showInspiration }: { showInspiration: boolean }) {
   }, []);
 
   const items = [
-    { href: "/health", label: "Health & Mind Atlas", desc: "Symptom decoder, viral Shorts audit & leadership" },
+    { href: "/health", label: "Health & Mind Atlas", desc: "Symptoms, clinical evidence & performance" },
     { href: "/search", label: "Search Stories", desc: "Search across every desk & topic" },
-    { href: "/weekly", label: "Weekly Digest", desc: "7-day executive synthesis" },
-    { href: "/history", label: "Full Archive", desc: "Zero-roll-off historical vault" },
-    { href: "/sources", label: "Sources", desc: "Multiple global, gov, financial & R&D feeds" },
+    { href: "/weekly", label: "Weekly Digest", desc: "7-day executive summary" },
+    { href: "/history", label: "Full Archive", desc: "Past daily editions & stories" },
+    { href: "/sources", label: "Sources", desc: "Global, market & scientific feeds" },
     ...(showInspiration
       ? [{ href: "/inspiration", label: "Hall of Fame", desc: "Founder & builder dossiers" }]
       : []),
-    { href: "/command-center", label: "System Telemetry", desc: "Pipeline & ingest status" },
-    { href: "/methodology", label: "Methodology", desc: "How signals are ranked" },
-    { href: "/about", label: "About", desc: "NavigatorsLab mission" },
+    { href: "/about", label: "About & How We Work", desc: "Who we are & editorial standards" },
   ];
 
   const anyActive = items.some((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));

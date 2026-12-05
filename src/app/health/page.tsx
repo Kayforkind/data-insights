@@ -7,8 +7,8 @@ import {
   type HubAuditClip,
 } from "@/components/health/HealthHubConceptBClient";
 import { HEALTH_SECTIONS, HEALTH_WINGS, sectionMetaFor } from "@/lib/health/taxonomy";
-import { mergeHealthAtlasEntries, UPCOMING_HEALTH_TOPICS } from "@/lib/health/catalog/registry";
-import { readDynamicHealthEntries, readHealthVlogLedger } from "@/lib/health/dailyPipeline";
+import { mergeHealthAtlasEntries } from "@/lib/health/catalog/registry";
+import { readDynamicHealthEntries } from "@/lib/health/dailyPipeline";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { storyPath } from "@/lib/storySlug";
 import { absUrl } from "@/lib/siteUrl";
@@ -21,7 +21,7 @@ export const revalidate = 0;
 export const metadata: Metadata = buildPageMetadata({
   title: "Health, Symptom & Human Performance Atlas — Navigators Insights",
   description:
-    "Interactive Body & Brain Zone Triage Hub auditing 100 YouTube Shorts & vlogs daily against CDC, NIH/PubMed, and peer-reviewed trials across bites, symptoms, nutrition, sleep, confidence, leadership & burnout.",
+    "Interactive Body & Brain zone guide comparing popular health, symptom, nutrition, sleep, confidence, leadership, and burnout claims against CDC, NIH/PubMed, and peer-reviewed trials.",
   path: "/health",
   ogImage: "/health-atlas/hub-body-mind-map.jpg",
 });
@@ -79,17 +79,12 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
   const validWing: HealthWing | "all" =
     rawWing === "body" || rawWing === "mind" ? rawWing : "all";
 
-  const [dynamicEntries, ledger, allStories] = await Promise.all([
+  const [dynamicEntries, allStories] = await Promise.all([
     readDynamicHealthEntries(),
-    readHealthVlogLedger(),
     readArchiveStories(),
   ]);
 
   const entries = mergeHealthAtlasEntries(dynamicEntries);
-  const totalVlogsAudited = Math.max(
-    ledger.cumulativeVideosAudited,
-    entries.reduce((sum, e) => sum + e.viralAudit.vlogsAndShortsReviewed, 0),
-  );
   const totalRefs = entries.reduce((sum, e) => sum + e.references.length, 0);
   const auditClips = buildHubAuditClips(entries);
 
@@ -108,7 +103,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
     url: absUrl("/health"),
     image: absUrl("/health-atlas/hub-body-mind-map.jpg"),
     description:
-      "Interactive Body & Brain Map symptom & viral YouTube health claim audit dictionary spanning bites/vectors, biomarkers, nutrition, sleep, confidence, leadership, motivation, and burnout recovery.",
+      "Interactive Body & Brain guide spanning bites/vectors, biomarkers, nutrition, sleep, confidence, leadership, motivation, and burnout recovery.",
     isAccessibleForFree: true,
     hasPart: entries.map((e) => ({
       "@type": e.wing === "body" ? "MedicalWebPage" : "Article",
@@ -123,13 +118,11 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
       <JsonLd data={collectionJsonLd} />
       <SiteNav />
 
-      {/* Hub Concept B Interactive Body & Brain Map Hero + Live Daily Audit Strip + Full Illustrated Dictionary */}
+      {/* Hub Concept B Interactive Body & Brain Map Hero + Popular Claims Strip + Full Visual Directory */}
       <HealthHubConceptBClient
         entries={entries}
         auditClips={auditClips}
-        totalVlogsAudited={totalVlogsAudited}
         totalRefs={totalRefs}
-        queuedCount={UPCOMING_HEALTH_TOPICS.length}
         initialSection={validSection}
         initialWing={validWing}
         initialQuery={rawQuery.trim()}
@@ -140,7 +133,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
         <section aria-labelledby="sections-heading" className="space-y-6">
           <div className="border-b-2 border-[#18181B] pb-4">
             <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#2563EB]">
-              HOLISTIC TAXONOMY · 2 INTERCONNECTED WINGS
+              BODY &amp; MIND DIRECTORY · 8 SECTIONS
             </div>
             <h2
               id="sections-heading"
@@ -169,9 +162,6 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {wingSections.map((sec) => {
                       const secEntries = entries.filter((e) => e.sectionId === sec.id);
-                      const queued = UPCOMING_HEALTH_TOPICS.filter(
-                        (q) => q.sectionId === sec.id,
-                      ).length;
                       return (
                         <div
                           key={sec.id}
@@ -186,7 +176,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
                               {sec.shortLabel}
                             </span>
                             <span className="tnum rounded-full border border-[#18181B] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#121212]">
-                              {secEntries.length} live · +{queued}
+                              {secEntries.length} {secEntries.length === 1 ? "guide" : "guides"}
                             </span>
                           </div>
                           <p className="mt-1.5 text-[11.5px] leading-5 text-[#52525B]">
@@ -213,55 +203,16 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
           </div>
         </section>
 
-        {/* Expanding Daily Queue Preview (Next 40 Topics) */}
-        <section className="rounded-xl border-2 border-[#18181B] bg-white p-5 shadow-[4px_4px_0px_#18181B] sm:p-7">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#18181B] pb-4">
-            <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#047857]">
-                AUTONOMOUS DAILY DICTIONARY PIPELINE
-              </div>
-              <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212]">
-                Next {UPCOMING_HEALTH_TOPICS.length} Topics Queued for Daily 100-Vlog &amp; PubMed
-                Audits
-              </h2>
-            </div>
-            <span className="rounded-full border-[1.5px] border-[#18181B] bg-[#F3F2EC] px-3 py-1 text-xs font-bold text-[#121212]">
-              Added daily · YouTube Shorts + PubMed + Studio Art
-            </span>
-          </div>
-
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {UPCOMING_HEALTH_TOPICS.slice(0, 18).map((q) => (
-              <div
-                key={q.slug}
-                className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] px-3.5 py-2.5 text-xs"
-              >
-                <div className="font-extrabold text-[#121212]">{q.title}</div>
-                <div className="mt-1.5 flex flex-wrap gap-1 text-[10.5px] font-semibold text-[#52525B]">
-                  {q.symptomHooks.slice(0, 3).map((hook) => (
-                    <span
-                      key={hook}
-                      className="rounded-full border border-[#D4D4D8] bg-white px-2 py-0.5"
-                    >
-                      {hook}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Live Health & Mindset Wire Stories From Existing Ingestion Engine */}
+        {/* Latest Health & Psychology Stories */}
         {liveWireStories.length > 0 ? (
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#18181B] pb-3">
               <div>
                 <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#2563EB]">
-                  LIVE INTELLIGENCE WIRE · BIOTECH, HEALTH &amp; MINDSET
+                  RECENT COVERAGE · BIOTECH, HEALTH &amp; MINDSET
                 </div>
                 <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212]">
-                  Latest Dissected Health &amp; Psychology Stories
+                  Latest Health &amp; Psychology Stories
                 </h2>
               </div>
               <div className="flex gap-3 text-xs font-extrabold">
@@ -299,13 +250,25 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
                     </p>
                   ) : null}
                   <span className="mt-auto pt-3 text-[11px] font-black text-[#E11D48]">
-                    Read Dossier →
+                    Read Story →
                   </span>
                 </Link>
               ))}
             </div>
           </section>
         ) : null}
+
+        {/* Single Discreet Bottom Line: Medical Note + Dedicated About Link */}
+        <p className="border-t border-[#D4D4D8] pt-5 text-xs text-[#52525B]">
+          For educational reference only — not medical advice; consult a licensed physician (call
+          911 for emergencies).{" "}
+          <Link
+            href="/about#how-we-work"
+            className="font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-4 hover:text-[#E11D48]"
+          >
+            How we work →
+          </Link>
+        </p>
       </div>
     </main>
   );

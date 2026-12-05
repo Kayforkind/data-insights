@@ -59,7 +59,7 @@ ${deskLines}
 - [NavigatorsLab Product Library](https://navigatorslab.com/)
 - [NavigatorsLab 24 Local-First Browser Tools + MCP](https://navigatorslab.com/tools/)
 - [NavigatorsLab PDF Studio](https://navigatorslab.com/pdf-studio/)
-- [About & Methodology](${absUrl("/methodology")})
+- [About Us & How We Work](${absUrl("/about")})
 - [Sources Registry](${absUrl("/sources")})
 - [Contact](${absUrl("/contact")})
 `;

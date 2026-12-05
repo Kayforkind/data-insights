@@ -107,8 +107,7 @@ export function SubscribeForm({ source = "footer" }: { source?: string }) {
         Join Navigators Insights
       </div>
       <p className="mt-1.5 text-[12.5px] leading-5 text-white/70">
-        Unlock unlimited reading and receive founder briefings, new NavigatorsLab tool launches, and
-        occasional updates.
+        Free reader pass for briefings, saved bookmarks, and product updates.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <input

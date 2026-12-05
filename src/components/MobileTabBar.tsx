@@ -36,8 +36,7 @@ const MORE = [
   { href: "/inspiration", label: "Inspiration", icon: "✨" },
   { href: "/history", label: "The archive", icon: "🗂️" },
   { href: "/sources", label: "Sources", icon: "📡" },
-  { href: "/methodology", label: "Methodology", icon: "📐" },
-  { href: "/about", label: "About", icon: "ℹ️" },
+  { href: "/about", label: "About & how we work", icon: "ℹ️" },
 ];
 
 /** Shared with the tab bar's own active-state rule, for the gated rooms. */

@@ -25,24 +25,6 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/ideas",
 });
 
-const STEPS = [
-  {
-    n: "01",
-    title: "Signal in",
-    body: "The autonomous loop pulls signals across multiple live government, financial, crypto, commodity, demographic, job, and science sources into a permanent zero-roll-off vault.",
-  },
-  {
-    n: "02",
-    title: "Evidence & Assessment",
-    body: "The engine evaluates concrete figures, corroboration, impact, and 90-day risk/opportunity wedges without storing publisher bodies.",
-  },
-  {
-    n: "03",
-    title: "Venture Dossier Out",
-    body: "Commercializable stories are distilled into problem-first blueprints with What We Looked At, Why It Can Succeed, Incumbent Gaps, and 1-click build specs.",
-  },
-];
-
 /**
  * How many ideas the first HTML response carries. The page used to render the
  * whole archive — ~13.5 MB on the live data — so the reader paid for every idea
@@ -132,8 +114,8 @@ export default async function IdeasPage() {
                 Where problems meet possibility
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-white/80 sm:text-base">
-                Every idea below is sparked by a real story, led by the problem it solves, and
-                grounded in the publisher text the engine actually held — never generic trends.
+                Problem-first startup and product blueprints sparked by real-world friction — with
+                buyer ICPs, incumbent gaps, and 7-day validation tests.
               </p>
             </div>
           </div>
@@ -143,7 +125,7 @@ export default async function IdeasPage() {
             <StatCard
               label="Ideas sparked"
               value={ideas.length.toLocaleString("en-US")}
-              sub={`${byEngine.toLocaleString("en-US")} by LLM engine · uncapped vault`}
+              sub={`${byEngine.toLocaleString("en-US")} ranked by conviction`}
             />
             <StatCard
               label="Stories mined"
@@ -159,23 +141,6 @@ export default async function IdeasPage() {
           </div>
         </div>
       </header>
-
-      {/* How ideas are made */}
-      <section className="mx-auto max-w-7xl px-5 pt-10 sm:px-8">
-        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-gold">
-          <span className="h-px w-8 bg-gold" />
-          How ideas are made
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {STEPS.map((s) => (
-            <div key={s.n} className="paper-card p-4">
-              <div className="font-serif-display text-2xl text-gold tnum">{s.n}</div>
-              <h2 className="mt-1 font-serif-display text-lg font-semibold text-ink">{s.title}</h2>
-              <p className="mt-1 text-[12.5px] leading-5 text-muted">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* Explorer */}
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
@@ -204,6 +169,14 @@ export default async function IdeasPage() {
           total={ideas.length}
           categoryCounts={categoryCounts}
         />
+        <p className="mt-10 border-t border-rule pt-4 text-xs text-muted">
+          <Link
+            href="/about#how-we-work"
+            className="underline decoration-gold/60 underline-offset-4 hover:text-gold"
+          >
+            How blueprints are evaluated →
+          </Link>
+        </p>
       </section>
     </main>
   );

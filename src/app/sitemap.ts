@@ -53,10 +53,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: absUrl("/weekly"), changeFrequency: "weekly", priority: 0.8 },
       { url: absUrl("/history"), changeFrequency: "daily", priority: 0.7 },
       { url: absUrl("/atrium"), changeFrequency: "hourly", priority: 0.6 },
-      { url: absUrl("/about"), changeFrequency: "monthly", priority: 0.5 },
+      { url: absUrl("/about"), changeFrequency: "monthly", priority: 0.7 },
       { url: absUrl("/contact"), changeFrequency: "monthly", priority: 0.5 },
       { url: absUrl("/sources"), changeFrequency: "daily", priority: 0.5 },
-      { url: absUrl("/methodology"), changeFrequency: "monthly", priority: 0.5 },
       { url: absUrl("/privacy"), changeFrequency: "yearly", priority: 0.3 },
       { url: absUrl("/terms"), changeFrequency: "yearly", priority: 0.3 },
     ] as const

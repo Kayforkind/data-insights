@@ -82,10 +82,8 @@ export default async function AnalyticsPage() {
                 Data Analytics, Money Flows &amp; Signal Velocity
               </h1>
               <p className="mt-3 text-sm leading-6 text-white/80 sm:text-base">
-                See where capital, policy, talent, and breakthroughs are moving at a glance. Every
-                chart below is grounded directly in our archived stories and live official
-                benchmarks across equities, crypto, commodities, government agencies, demographics,
-                and global research.
+                Live benchmarks and signal velocity across equities, Treasury yields, FX, crypto
+                liquidity, commodities, and hiring.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">

@@ -13,7 +13,10 @@ import { HEALTH_SECTIONS, HEALTH_WINGS } from "./health/taxonomy";
 import { isWorkersRuntime } from "./scheduler";
 
 function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
-  assert.ok(publicRelativeUrl.startsWith("/health-atlas/"), `${label} must live under /health-atlas/`);
+  assert.ok(
+    publicRelativeUrl.startsWith("/health-atlas/") || publicRelativeUrl.startsWith("/about/"),
+    `${label} must live under /health-atlas/ or /about/`,
+  );
   const diskPath = path.join(process.cwd(), "public", publicRelativeUrl.replace(/^\//, ""));
   assert.ok(fs.existsSync(diskPath), `${label} missing on disk at ${diskPath}`);
   const buf = fs.readFileSync(diskPath);
@@ -30,6 +33,8 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
   assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 9);
   assert.ok(UPCOMING_HEALTH_TOPICS.length >= 35, "Expected deep queued expansion roadmap");
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
+  assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
+  assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
 
   const coveredSections = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.sectionId));
   for (const sec of HEALTH_SECTIONS) {
@@ -52,6 +57,16 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
       `${entry.slug} truth scorecard must sum to total audited claims`,
     );
     assert.ok(entry.ourUnderstanding.length >= 3, `${entry.slug} needs >=3 synthesis paragraphs`);
+    assert.ok(
+      !/shorts audited|vlogs audited/i.test(entry.trendingBadge),
+      `${entry.slug} trendingBadge must stay reader-focused without pipeline counts`,
+    );
+    for (const para of entry.ourUnderstanding) {
+      assert.ok(
+        !/Navigators Insights|audited YouTube/i.test(para),
+        `${entry.slug} body copy must avoid self-referential pipeline phrasing`,
+      );
+    }
     assert.ok(entry.visualGallery.length >= 3, `${entry.slug} needs >=3 verified images`);
     for (const img of entry.visualGallery) {
       assert.ok(img.url.startsWith("https://"), `${entry.slug} visual url must be https`);

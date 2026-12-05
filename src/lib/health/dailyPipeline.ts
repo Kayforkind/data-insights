@@ -445,21 +445,21 @@ export async function runDailyHealthVlogSynthesis(options?: {
       title: nextTopic.title,
       subtitle:
         llmSynthesis?.subtitle ||
-        `Critical synthesis auditing viral YouTube Shorts & vlog advice on ${nextTopic.title} against NIH/PubMed clinical evidence.`,
+        `Evidence-backed guide to ${nextTopic.title}, common online claims, likelihood bands, and clinical references.`,
       sectionId: nextTopic.sectionId,
       wing: nextTopic.wing,
       updatedAt: new Date(now).toISOString().slice(0, 10),
       readMinutes: 7,
-      trendingBadge: `Daily 100-Vlog Synthesis · ${new Date(now).toISOString().slice(0, 10)}`,
+      trendingBadge: `Evidence Guide · ${new Date(now).toISOString().slice(0, 10)}`,
       origin: "daily-synthesis",
       symptomKeywords: nextTopic.symptomHooks,
       ourUnderstanding:
         llmSynthesis?.ourUnderstanding && llmSynthesis.ourUnderstanding.length >= 2
           ? llmSynthesis.ourUnderstanding
           : [
-              `Across ${Math.max(topicVideos.length, 12)} sampled YouTube vlogs and Shorts discussing ${nextTopic.title}, creators routinely compress multi-factorial clinical or behavioral patterns into dramatic single-cause hooks designed for retention rather than diagnostic accuracy.`,
-              `Cross-referencing public PubMed literature (${fallbackRefs.map((r) => r.publisher).slice(0, 2).join(" and ")}) indicates that everyday symptoms or performance bottlenecks around ${nextTopic.symptomHooks.slice(0, 3).join(", ")} usually reflect modifiable baseline drivers before rare pathology.`,
-              `Navigators Insights separates high-probability everyday causes from contextual triggers and urgent clinical red flags so readers can ask sharper questions of a licensed physician instead of chasing unproven viral supplements.`,
+              `Online videos discussing ${nextTopic.title} routinely compress multi-factorial clinical or behavioral patterns into dramatic single-cause hooks designed for retention rather than diagnostic accuracy.`,
+              `Peer-reviewed literature (${fallbackRefs.map((r) => r.publisher).slice(0, 2).join(" and ")}) indicates that everyday symptoms or performance bottlenecks around ${nextTopic.symptomHooks.slice(0, 3).join(", ")} usually reflect modifiable baseline drivers before rare pathology.`,
+              `Separating high-probability everyday causes from contextual triggers and urgent clinical red flags helps readers ask sharper questions of a licensed physician instead of chasing unproven supplements.`,
             ],
       svgDiagramKind: diagramKindForSection(nextTopic.sectionId),
       visualGallery: fallbackVisuals,

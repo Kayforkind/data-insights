@@ -53,9 +53,8 @@ const DESK_LINKS = [
 ];
 
 const TRUST_LINKS = [
-  { href: "/about", label: "About" },
+  { href: "/about", label: "About & How We Work" },
   { href: "/sources", label: "Sources Registry" },
-  { href: "/methodology", label: "Methodology" },
   { href: "/contact", label: "Contact" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
@@ -72,11 +71,8 @@ export function SiteFooter() {
                 Navigators<span className="text-gold">Insights</span>
               </div>
               <p className="mt-2 text-[13px] leading-6">
-                One-stop daily intelligence, money-flow analytics, creator angles, and startup
-                blueprints for founders, investors, researchers, and curious readers — assembled
-                from multiple verified public sources. We keep the publisher&apos;s headline, a
-                feed thumbnail when provided, a capped teaser, and a link out — never republishing
-                full articles.
+                Daily news, market analytics, health &amp; performance guides, and startup
+                blueprints by NavigatorsLab.
               </p>
               <div className="mt-4 flex flex-wrap gap-3 text-xs">
                 <a
@@ -145,9 +141,9 @@ export function SiteFooter() {
               </ul>
             </nav>
 
-            <nav aria-label="Trust and methodology">
+            <nav aria-label="About and legal">
               <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">
-                How This Works
+                About
               </div>
               <ul className="mt-3 space-y-1.5 text-[13px]">
                 {TRUST_LINKS.map((link) => (
@@ -176,9 +172,13 @@ export function SiteFooter() {
           </div>
 
           <p className="mt-8 border-t border-white/10 pt-5 text-[11.5px] leading-5 text-white/45">
-            Corrections: tell us and we will date the fix. Outbound links go to the original
-            publisher, who owns the story — every story page states exactly how much text was
-            available when our summary was written.
+            © NavigatorsLab · Outbound links credit original publishers.{" "}
+            <Link
+              href="/about#how-we-work"
+              className="text-gold/90 underline decoration-gold/40 underline-offset-4 hover:text-gold"
+            >
+              How we work →
+            </Link>
           </p>
         </div>
       </footer>

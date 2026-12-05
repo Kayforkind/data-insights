@@ -53,8 +53,7 @@ type Props = {
   searchParams: Promise<{ view?: string | string[]; ref?: string | string[] }>;
 };
 
-const UNLICENSED_NOTICE =
-  "We keep the publisher's headline, an optional feed thumbnail and short teaser, and link directly to the original article — our synthesis and insights are written in our own words and we never store or republish publisher full text.";
+const UNLICENSED_NOTICE = "Original reporting belongs to the linked publisher.";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;

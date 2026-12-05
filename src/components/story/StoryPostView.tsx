@@ -449,7 +449,7 @@ function CausalFlow6D({
               showLabel
             />
             <span className="text-[11px] uppercase tracking-[0.14em] text-[#8B98B0]">
-              {brief.scanTimeLabel} · {story.contentBasisLabel}
+              {brief.scanTimeLabel}
             </span>
           </div>
         </div>
@@ -511,7 +511,7 @@ function CausalFlow6D({
                 {brief.whatWeLookedAt.length > 0 ? (
                   <div className="mt-4 rounded-sm border border-[#253552] bg-[#0C1424]/85 p-3.5">
                     <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E4C78A]">
-                      What We Looked At (Evidence &amp; Signals Examined)
+                      Key Signals &amp; Evidence
                     </div>
                     <ul className="mt-2 space-y-1.5">
                       {brief.whatWeLookedAt.map((item, idx) => (
@@ -691,8 +691,7 @@ function CausalFlow6D({
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/20 pt-3 text-[11.5px]">
                 <span className="text-emerald-200/80">
-                  {brief.hasAI ? "AI synthesis" : "Desk framework"}
-                  {brief.confidence ? ` · ${brief.confidence} confidence` : ""}
+                  {brief.confidence ? `${brief.confidence} confidence` : "Opportunity signal"}
                 </span>
                 {ideasCount > 0 ? (
                   <a
@@ -1088,7 +1087,7 @@ function PaperDossier6F({
               {brief.whatWeLookedAt.length > 0 ? (
                 <div className="mt-4 rounded-sm border border-[#D8CEBC] bg-[#F3EDE1] p-4">
                   <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B5B3E]">
-                    What We Looked At (Evidence &amp; Signals Examined)
+                    Key Signals &amp; Evidence
                   </div>
                   <ul className="mt-2 space-y-1.5">
                     {brief.whatWeLookedAt.map((item, idx) => (
@@ -1395,16 +1394,23 @@ function SecondaryDrawers({
       {/* Related stories */}
       <div className={dark ? "pt-4" : "pt-4"}>{relatedNode}</div>
 
-      {/* Subtle provenance & rights line */}
+      {/* Discreet single-line source credit + dedicated About link */}
       <p
         className={`mt-8 border-t pt-4 text-[11.5px] leading-5 ${
           dark ? "border-[#22314C] text-[#7E8BA3]" : "border-[#DCD3C3] text-[#5B687C]"
         }`}
       >
-        <strong className={dark ? "text-[#AEB8CC]" : "text-[#142033]"}>
-          Provenance &amp; rights:
-        </strong>{" "}
-        {provenanceNotice}
+        {provenanceNotice}{" "}
+        <Link
+          href="/about#how-we-work"
+          className={`font-semibold underline underline-offset-4 ${
+            dark
+              ? "text-[#E4C78A] decoration-[#E4C78A]/50 hover:text-white"
+              : "text-[#142033] decoration-[#B88B3D] hover:text-[#8A621D]"
+          }`}
+        >
+          How we work →
+        </Link>
       </p>
     </div>
   );
