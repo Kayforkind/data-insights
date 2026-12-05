@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   HEALTH_SECTIONS,
+  HEALTH_SUBTOPICS,
   HEALTH_WINGS,
   QUICK_SYMPTOM_CHIPS,
+  inferSubTopicForEntry,
   sectionMetaFor,
 } from "@/lib/health/taxonomy";
 import {
@@ -15,9 +17,12 @@ import {
 import type {
   HealthAtlasEntry,
   HealthSectionId,
+  HealthSubTopicId,
   HealthWing,
   SampledYoutubeVideo,
 } from "@/lib/health/types";
+
+const GUIDES_PER_PAGE = 24;
 
 export interface HubAuditClip {
   video: SampledYoutubeVideo;
@@ -179,34 +184,57 @@ export function HealthHubConceptBClient({
   auditClips,
   totalRefs,
   initialSection = "all",
+  initialSubTopic = "all",
   initialWing = "all",
   initialQuery = "",
+  initialPage = 1,
 }: {
   entries: HealthAtlasEntry[];
   auditClips: HubAuditClip[];
   totalRefs: number;
   initialSection?: HealthSectionId | "all";
+  initialSubTopic?: HealthSubTopicId | "all";
   initialWing?: HealthWing | "all";
   initialQuery?: string;
+  initialPage?: number;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [wing, setWing] = useState<HealthWing | "all">(initialWing);
   const [sectionId, setSectionId] = useState<HealthSectionId | "all">(initialSection);
+  const [subTopic, setSubTopic] = useState<HealthSubTopicId | "all">(initialSubTopic);
+  const [page, setPage] = useState(Math.max(1, initialPage));
 
   const hits = useMemo(
-    () => searchHealthDictionary(entries, query, { wing, sectionId }),
-    [entries, query, wing, sectionId],
+    () => searchHealthDictionary(entries, query, { wing, sectionId, subTopic }),
+    [entries, query, wing, sectionId, subTopic],
   );
 
+  const subTopicCounts = useMemo(() => {
+    const counts: Partial<Record<HealthSubTopicId, number>> = {};
+    for (const e of entries) {
+      const st = inferSubTopicForEntry(e);
+      counts[st] = (counts[st] ?? 0) + 1;
+    }
+    return counts;
+  }, [entries]);
+
+  const totalPages = Math.max(1, Math.ceil(hits.length / GUIDES_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pagedHits = useMemo(() => {
+    const start = (safePage - 1) * GUIDES_PER_PAGE;
+    return hits.slice(start, start + GUIDES_PER_PAGE);
+  }, [hits, safePage]);
+
   // Featured right-hand triage stack: when unfiltered, highlight our 3 signature cross-wing dossiers
-  // (Lone Star Tick, Cortisol Face, Executive Confidence) so above-the-fold mirrors Hub Concept B cleanly.
-  const isUnfiltered = !query.trim() && wing === "all" && sectionId === "all";
+  // (Lone Star Tick, Rosemary vs Minoxidil, Hydroxyapatite vs Fluoride) so above-the-fold stays crisp.
+  const isUnfiltered =
+    !query.trim() && wing === "all" && sectionId === "all" && subTopic === "all";
   const rightRailHits = useMemo(() => {
     if (!isUnfiltered) return hits.slice(0, 4);
     const featuredSlugs = [
       "lone-star-tick-alpha-gal-heartland-guide",
-      "cortisol-face-puffiness-stress-biomarkers",
-      "high-stakes-confidence-executive-presence",
+      "rosemary-oil-vs-minoxidil-hair-regrowth-guide",
+      "hydroxyapatite-vs-fluoride-toothpaste-remineralization",
     ];
     const picked: typeof hits = [];
     for (const slug of featuredSlugs) {
@@ -221,8 +249,11 @@ export function HealthHubConceptBClient({
   }, [hits, isUnfiltered]);
 
   const activePin = ANATOMICAL_ZONE_PINS.find((p) => p.sectionId === sectionId) ?? null;
+  const activeSubMeta = HEALTH_SUBTOPICS.find((s) => s.id === subTopic) ?? null;
 
   const toggleZonePin = (pin: AnatomicalZonePin) => {
+    setPage(1);
+    setSubTopic("all");
     if (sectionId === pin.sectionId) {
       setSectionId("all");
       setWing("all");
@@ -236,6 +267,19 @@ export function HealthHubConceptBClient({
     setQuery("");
     setWing("all");
     setSectionId("all");
+    setSubTopic("all");
+    setPage(1);
+  };
+
+  const buildPageHref = (targetPage: number): string => {
+    const params = new URLSearchParams();
+    if (wing !== "all") params.set("wing", wing);
+    if (sectionId !== "all") params.set("section", sectionId);
+    if (subTopic !== "all") params.set("sub", subTopic);
+    if (query.trim()) params.set("q", query.trim());
+    if (targetPage > 1) params.set("page", String(targetPage));
+    const qs = params.toString();
+    return qs ? `/health?${qs}#all-evidence-dossiers` : "/health#all-evidence-dossiers";
   };
 
   return (
@@ -263,7 +307,10 @@ export function HealthHubConceptBClient({
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Tap a body or mind zone — or type symptoms..."
               aria-label="Tap a body or mind zone or type symptoms, bites, viral claims, or leadership topics"
               className="w-full rounded-full border-2 border-[#18181B] bg-white py-2 pl-9 pr-16 text-xs font-medium text-[#121212] placeholder:text-[#71717A] shadow-[2px_2px_0px_#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB] sm:text-sm"
@@ -444,6 +491,8 @@ export function HealthHubConceptBClient({
                       onClick={() => {
                         setWing(w.id);
                         setSectionId("all");
+                        setSubTopic("all");
+                        setPage(1);
                       }}
                       className={`rounded-full border-[1.5px] border-[#18181B] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em] transition ${
                         active
@@ -664,22 +713,26 @@ export function HealthHubConceptBClient({
                 BODY &amp; MIND EVIDENCE GUIDES
               </div>
               <h2 className="mt-1 font-serif-display text-2xl font-black text-[#121212] sm:text-3xl">
-                {activePin
-                  ? `${activePin.label} — Evidence Guides`
-                  : query.trim()
-                    ? `Results for "${query.trim()}"`
-                    : "All Body, Symptom, Confidence & Leadership Guides"}
+                {activeSubMeta
+                  ? `${activeSubMeta.icon} ${activeSubMeta.label} — Evidence Guides`
+                  : activePin
+                    ? `${activePin.label} — Evidence Guides`
+                    : query.trim()
+                      ? `Results for "${query.trim()}"`
+                      : "All Body, Symptom, Confidence & Leadership Guides"}
               </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {HEALTH_SECTIONS.map((sec) => {
-                const active = sectionId === sec.id;
+                const active = sectionId === sec.id && subTopic === "all";
                 return (
                   <button
                     key={sec.id}
                     type="button"
                     onClick={() => {
+                      setPage(1);
+                      setSubTopic("all");
                       if (active) {
                         setSectionId("all");
                         setWing("all");
@@ -704,6 +757,60 @@ export function HealthHubConceptBClient({
             </div>
           </div>
 
+          {/* 16 Sub-Topic Topic Filters (Hair, Teeth, Skin, Gut, Heart, Confidence, etc.) */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-[1.5px] border-[#18181B] bg-white p-3">
+            <span className="mr-1 text-[10.5px] font-black uppercase tracking-[0.16em] text-[#2563EB]">
+              Browse by Topic:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSubTopic("all");
+                setSectionId("all");
+                setWing("all");
+                setPage(1);
+              }}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                subTopic === "all" && sectionId === "all" && wing === "all"
+                  ? "border-[#18181B] bg-[#121212] text-white"
+                  : "border-[#D4D4D8] bg-[#FCFCFA] text-[#121212] hover:border-[#18181B]"
+              }`}
+            >
+              All ({entries.length})
+            </button>
+            {HEALTH_SUBTOPICS.map((st) => {
+              const count = subTopicCounts[st.id] ?? 0;
+              const active = subTopic === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setPage(1);
+                    if (active) {
+                      setSubTopic("all");
+                    } else {
+                      setSubTopic(st.id);
+                      setSectionId("all");
+                      setWing("all");
+                    }
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    active
+                      ? "border-[#18181B] bg-[#2563EB] text-white"
+                      : "border-[#D4D4D8] bg-[#FCFCFA] text-[#121212] hover:border-[#18181B] hover:bg-[#F3F2EC]"
+                  }`}
+                >
+                  <span aria-hidden className="mr-1">
+                    {st.icon}
+                  </span>
+                  {st.label}
+                  {count > 0 ? <span className="ml-1 opacity-75">({count})</span> : null}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Quick Symptom & Goal Chips */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[10.5px] font-black uppercase tracking-[0.16em] text-[#52525B]">
@@ -717,6 +824,8 @@ export function HealthHubConceptBClient({
                   setQuery(chip.query);
                   setWing("all");
                   setSectionId("all");
+                  setSubTopic("all");
+                  setPage(1);
                 }}
                 className="rounded-full border-[1.5px] border-[#18181B] bg-white px-3 py-1 text-[11px] font-bold text-[#121212] transition hover:bg-[#121212] hover:text-white"
               >
@@ -739,8 +848,9 @@ export function HealthHubConceptBClient({
               </button>
             </div>
           ) : (
+            <>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {hits.map(({ entry, matchedTerms }) => {
+              {pagedHits.map(({ entry, matchedTerms }) => {
                 const sec = sectionMetaFor(entry.sectionId);
                 const coverSrc = entry.heroImageUrl ?? entry.visualGallery[0]?.url;
                 const coverAlt = entry.heroImageAlt ?? entry.visualGallery[0]?.alt ?? entry.title;
@@ -852,6 +962,63 @@ export function HealthHubConceptBClient({
                 );
               })}
             </div>
+            {totalPages > 1 ? (
+              <nav
+                aria-label="Health and Mind Atlas pagination"
+                className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#18181B] bg-white px-4 py-3 shadow-[3px_3px_0px_#18181B]"
+              >
+                <span className="tnum text-xs font-bold text-[#52525B]">
+                  Showing {(safePage - 1) * GUIDES_PER_PAGE + 1}–
+                  {Math.min(safePage * GUIDES_PER_PAGE, hits.length)} of {hits.length} guides · Page{" "}
+                  <strong className="text-[#121212]">{safePage}</strong> of {totalPages}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {safePage > 1 ? (
+                    <Link
+                      href={buildPageHref(safePage - 1)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPage(safePage - 1);
+                      }}
+                      className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] px-3 py-1.5 text-xs font-black text-[#121212] hover:bg-[#121212] hover:text-white"
+                    >
+                      ← Prev
+                    </Link>
+                  ) : null}
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                    <Link
+                      key={p}
+                      href={buildPageHref(p)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPage(p);
+                      }}
+                      aria-current={p === safePage ? "page" : undefined}
+                      className={`tnum rounded-lg border-[1.5px] border-[#18181B] px-3 py-1.5 text-xs font-black transition ${
+                        p === safePage
+                          ? "bg-[#121212] text-white"
+                          : "bg-white text-[#121212] hover:bg-[#F3F2EC]"
+                      }`}
+                    >
+                      {p}
+                    </Link>
+                  ))}
+                  {safePage < totalPages ? (
+                    <Link
+                      href={buildPageHref(safePage + 1)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPage(safePage + 1);
+                      }}
+                      className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] px-3 py-1.5 text-xs font-black text-[#121212] hover:bg-[#121212] hover:text-white"
+                    >
+                      Next →
+                    </Link>
+                  ) : null}
+                </div>
+              </nav>
+            ) : null}
+            </>
           )}
         </section>
       </div>

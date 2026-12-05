@@ -6,14 +6,24 @@ import {
   HealthHubConceptBClient,
   type HubAuditClip,
 } from "@/components/health/HealthHubConceptBClient";
-import { HEALTH_SECTIONS, HEALTH_WINGS, sectionMetaFor } from "@/lib/health/taxonomy";
+import {
+  HEALTH_SECTIONS,
+  HEALTH_SUBTOPICS,
+  HEALTH_WINGS,
+  sectionMetaFor,
+} from "@/lib/health/taxonomy";
 import { mergeHealthAtlasEntries } from "@/lib/health/catalog/registry";
 import { readDynamicHealthEntries } from "@/lib/health/dailyPipeline";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { storyPath } from "@/lib/storySlug";
 import { absUrl } from "@/lib/siteUrl";
 import { buildPageMetadata } from "@/lib/seoMeta";
-import type { HealthAtlasEntry, HealthSectionId, HealthWing } from "@/lib/health/types";
+import type {
+  HealthAtlasEntry,
+  HealthSectionId,
+  HealthSubTopicId,
+  HealthWing,
+} from "@/lib/health/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -29,8 +39,10 @@ export const metadata: Metadata = buildPageMetadata({
 type Props = {
   searchParams: Promise<{
     section?: string | string[];
+    sub?: string | string[];
     wing?: string | string[];
     q?: string | string[];
+    page?: string | string[];
   }>;
 };
 
@@ -70,14 +82,21 @@ function buildHubAuditClips(entries: readonly HealthAtlasEntry[]): HubAuditClip[
 export default async function HealthAtlasHubPage({ searchParams }: Props) {
   const sp = await searchParams;
   const rawSection = Array.isArray(sp.section) ? sp.section[0] : sp.section;
+  const rawSub = Array.isArray(sp.sub) ? sp.sub[0] : sp.sub;
   const rawWing = Array.isArray(sp.wing) ? sp.wing[0] : sp.wing;
   const rawQuery = (Array.isArray(sp.q) ? sp.q[0] : sp.q) ?? "";
+  const rawPage = Array.isArray(sp.page) ? sp.page[0] : sp.page;
 
   const validSection: HealthSectionId | "all" = HEALTH_SECTIONS.some((s) => s.id === rawSection)
     ? (rawSection as HealthSectionId)
     : "all";
+  const validSubTopic: HealthSubTopicId | "all" = HEALTH_SUBTOPICS.some((s) => s.id === rawSub)
+    ? (rawSub as HealthSubTopicId)
+    : "all";
   const validWing: HealthWing | "all" =
     rawWing === "body" || rawWing === "mind" ? rawWing : "all";
+  const parsedPage = Number.parseInt(rawPage ?? "1", 10);
+  const validPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
   const [dynamicEntries, allStories] = await Promise.all([
     readDynamicHealthEntries(),
@@ -124,8 +143,10 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
         auditClips={auditClips}
         totalRefs={totalRefs}
         initialSection={validSection}
+        initialSubTopic={validSubTopic}
         initialWing={validWing}
         initialQuery={rawQuery.trim()}
+        initialPage={validPage}
       />
 
       <div className="mx-auto max-w-7xl space-y-12 px-4 pt-12 sm:px-8">
@@ -183,7 +204,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
                             {sec.description}
                           </p>
                           <div className="mt-3 space-y-1 border-t border-[#E4E4E7] pt-2">
-                            {secEntries.map((entry) => (
+                            {secEntries.slice(0, 6).map((entry) => (
                               <Link
                                 key={entry.slug}
                                 href={`/health/${entry.slug}`}
@@ -192,6 +213,14 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
                                 → {entry.title}
                               </Link>
                             ))}
+                            {secEntries.length > 6 ? (
+                              <Link
+                                href={`/health?section=${sec.id}#all-evidence-dossiers`}
+                                className="block pt-1 text-[11px] font-black text-[#2563EB] hover:underline"
+                              >
+                                View all {secEntries.length} {sec.shortLabel} guides →
+                              </Link>
+                            ) : null}
                           </div>
                         </div>
                       );

@@ -5,16 +5,23 @@ import { JsonLd } from "@/components/JsonLd";
 import { SiteNavServer as SiteNav } from "@/components/SiteNavServer";
 import { HealthImageFigure } from "@/components/health/HealthImageFigure";
 import { HealthMechanismSvg } from "@/components/health/HealthMechanismSvg";
+import { HealthDiscussionSection } from "@/components/health/HealthDiscussionSection";
 import {
   ConceptFiveDeskBannerIcon,
   ConceptFiveStepIllustration,
 } from "@/components/health/ConceptFiveVisuals";
-import { HEALTH_SECTIONS, sectionMetaFor } from "@/lib/health/taxonomy";
+import {
+  HEALTH_SECTIONS,
+  HEALTH_SUBTOPIC_MAP,
+  inferSubTopicForEntry,
+  sectionMetaFor,
+} from "@/lib/health/taxonomy";
 import {
   computeTruthScorecard,
   findHealthEntryBySlug,
   mergeHealthAtlasEntries,
 } from "@/lib/health/catalog/registry";
+import { readHealthComments, visibleHealthComments } from "@/lib/health/comments";
 import { readDynamicHealthEntries } from "@/lib/health/dailyPipeline";
 import { absUrl } from "@/lib/siteUrl";
 import { buildPageMetadata } from "@/lib/seoMeta";
@@ -22,6 +29,7 @@ import type {
   ConceptFiveShortStep,
   ConceptFiveStepIconKind,
   HealthAtlasEntry,
+  HopeAndOutlookBlock,
   LikelihoodTier,
   ViralClaimVerdict,
 } from "@/lib/health/types";
@@ -108,6 +116,40 @@ function resolveActionSteps(entry: HealthAtlasEntry): ConceptFiveShortStep[] {
   }));
 }
 
+function resolveHopeAndOutlook(entry: HealthAtlasEntry): HopeAndOutlookBlock {
+  if (entry.hopeAndOutlook && entry.hopeAndOutlook.encouragingFacts.length > 0) {
+    return entry.hopeAndOutlook;
+  }
+  const supportedClaims = entry.viralAudit.claims.filter((c) => c.verdict === "Supported");
+  const topSteps = entry.protocols.preventionAndRemediation.slice(0, 2);
+  const facts: string[] = [];
+  if (supportedClaims[0]) {
+    facts.push(`${supportedClaims[0].claim} (${supportedClaims[0].evidenceStrength}).`);
+  }
+  if (topSteps[0]) {
+    facts.push(`${topSteps[0].title}: ${topSteps[0].action}`);
+  }
+  if (topSteps[1]) {
+    facts.push(`${topSteps[1].title}: ${topSteps[1].evidenceNote}`);
+  }
+  while (facts.length < 3) {
+    facts.push(
+      "Most everyday symptoms and performance bottlenecks respond reliably once high-probability triggers are separated from viral noise.",
+    );
+  }
+  return {
+    headline:
+      entry.wing === "mind"
+        ? "High-stress cognitive patterns are trainable biological habits — not permanent personality flaws."
+        : "Most cases are far more manageable and reversible than alarming short-form clips suggest once you focus on what actually works.",
+    realisticTimeline:
+      entry.wing === "mind"
+        ? "Targeted nervous-system and behavioral resets often lower acute friction within days, with durable habit shifts compounding over 3–8 weeks."
+        : "Foundational steps typically deliver noticeable comfort within 1–4 weeks, while deeper biological recovery builds steadily over 1–3 months.",
+    encouragingFacts: facts.slice(0, 3),
+  };
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const dynamicEntries = await readDynamicHealthEntries();
@@ -130,9 +172,17 @@ export default async function HealthEntryDetailPage({ params }: Props) {
   const entry = findHealthEntryBySlug(slug, dynamicEntries);
   if (!entry) notFound();
 
+  const initialComments = visibleHealthComments(await readHealthComments(entry.slug));
   const sec = sectionMetaFor(entry.sectionId);
+  const subTopicId = inferSubTopicForEntry(entry);
+  const subMeta = HEALTH_SUBTOPIC_MAP[subTopicId];
   const scorecard = computeTruthScorecard(entry.viralAudit.claims);
   const actionSteps = resolveActionSteps(entry);
+  const hopeBlock = resolveHopeAndOutlook(entry);
+  const supportedClaims = entry.viralAudit.claims.filter((c) => c.verdict === "Supported");
+  const mythAndOverhypedClaims = entry.viralAudit.claims.filter((c) => c.verdict !== "Supported");
+  const totalClaims = Math.max(1, entry.viralAudit.claims.length);
+  const supportedPct = Math.round((supportedClaims.length / totalClaims) * 100);
   const heroPhoto = entry.visualGallery[0];
   const heroSrc = entry.heroImageUrl ?? heroPhoto?.url ?? null;
   const heroAlt = entry.heroImageAlt ?? heroPhoto?.alt ?? entry.title;
@@ -141,51 +191,46 @@ export default async function HealthEntryDetailPage({ params }: Props) {
   const heroBadge = entry.heroScaleBadge || `${entry.references.length} Clinical Sources`;
   const stripHeading = entry.actionStripTitle || "4 EVIDENCE-BACKED STEPS";
 
-  // Pick 4 distinct spotlight dossiers spanning both Body & Mind for Concept 5's vibrant bottom strip.
+  // Pick 4 closely related guides (same sub-topic first, then same section, then cross-wing highlights).
   const otherEntries = allEntries.filter((e) => e.slug !== entry.slug);
-  const preferredSlugs = [
-    "cortisol-face-puffiness-stress-biomarkers",
-    "seed-oils-inflammation-rct-audit",
-    "high-stakes-confidence-executive-presence",
-    "burnout-allostatic-load-nervous-system-recovery",
-    "lone-star-tick-alpha-gal-heartland-guide",
-  ];
   const deskStripEntries: HealthAtlasEntry[] = [];
-  for (const pref of preferredSlugs) {
-    const found = otherEntries.find((e) => e.slug === pref);
-    if (found && deskStripEntries.length < 4) deskStripEntries.push(found);
-  }
-  for (const fallback of otherEntries) {
+  for (const cand of otherEntries) {
     if (deskStripEntries.length >= 4) break;
-    if (!deskStripEntries.some((d) => d.slug === fallback.slug)) deskStripEntries.push(fallback);
+    if (inferSubTopicForEntry(cand) === subTopicId) deskStripEntries.push(cand);
+  }
+  for (const cand of otherEntries) {
+    if (deskStripEntries.length >= 4) break;
+    if (cand.sectionId === entry.sectionId && !deskStripEntries.some((d) => d.slug === cand.slug)) {
+      deskStripEntries.push(cand);
+    }
+  }
+  for (const cand of otherEntries) {
+    if (deskStripEntries.length >= 4) break;
+    if (!deskStripEntries.some((d) => d.slug === cand.slug)) deskStripEntries.push(cand);
   }
 
   const shortCardTitle = (e: HealthAtlasEntry): string => {
-    switch (e.slug) {
-      case "cortisol-face-puffiness-stress-biomarkers":
-        return "Cortisol Face Audit";
-      case "seed-oils-inflammation-rct-audit":
-        return "Seed Oils RCTs";
-      case "high-stakes-confidence-executive-presence":
-        return "Executive Confidence";
-      case "burnout-allostatic-load-nervous-system-recovery":
-        return "Burnout Recovery";
-      case "lone-star-tick-alpha-gal-heartland-guide":
-        return "Lone Star Tick Guide";
-      case "microplastics-exposure-detox-myths":
-        return "Microplastics Audit";
-      case "mouth-taping-sleep-apnea-magnesium-audit":
-        return "Mouth Taping & Sleep";
-      case "leadership-under-pressure-scarf-decisions":
-        return "Leadership & SCARF";
-      case "dopamine-detox-myths-ultradian-focus":
-        return "Dopamine & Focus";
-      default:
-        return sectionMetaFor(e.sectionId).shortLabel;
-    }
+    const clean = (e.consumerHeadline || e.title).split(":")[0]!.trim();
+    if (clean.length <= 36) return clean;
+    return `${clean.slice(0, 35).trimEnd()}…`;
   };
 
   const schemaData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absUrl("/") },
+        { "@type": "ListItem", position: 2, name: "Health & Mind Atlas", item: absUrl("/health") },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: subMeta.label,
+          item: absUrl(`/health?sub=${subMeta.id}`),
+        },
+        { "@type": "ListItem", position: 4, name: entry.title, item: absUrl(`/health/${entry.slug}`) },
+      ],
+    },
     {
       "@context": "https://schema.org",
       "@type": entry.wing === "body" ? "MedicalWebPage" : "Article",
@@ -423,6 +468,48 @@ export default async function HealthEntryDetailPage({ params }: Props) {
           </div>
         </section>
 
+        {/* Evidence-Based Hope & Realistic Outlook */}
+        <section
+          id="what-gives-hope"
+          aria-labelledby="hope-heading"
+          className="rounded-xl border-2 border-[#18181B] bg-gradient-to-br from-[#ECFDF5] via-[#FCFCFA] to-[#EFF6FF] p-5 shadow-[4px_4px_0px_#18181B] sm:p-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#18181B] bg-[#10B981] px-3 py-0.5 text-[10.5px] font-black uppercase tracking-[0.14em] text-[#052E16]">
+              ✦ EVIDENCE-BASED HOPE &amp; REALISTIC OUTLOOK
+            </span>
+            <Link
+              href={`/health?sub=${subMeta.id}`}
+              className="rounded-full border border-[#18181B] bg-white px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#121212] hover:bg-[#121212] hover:text-white"
+            >
+              {subMeta.icon} {subMeta.label}
+            </Link>
+          </div>
+          <h2
+            id="hope-heading"
+            className="mt-3 font-serif-display text-xl font-black leading-snug text-[#121212] sm:text-2xl"
+          >
+            {hopeBlock.headline}
+          </h2>
+          <p className="mt-2 rounded-lg border border-[#10B981]/50 bg-white/90 px-3.5 py-2.5 text-xs font-semibold leading-5 text-[#065F46]">
+            <strong className="uppercase tracking-[0.08em] text-[#047857]">
+              Realistic Timeline:{" "}
+            </strong>
+            {hopeBlock.realisticTimeline}
+          </p>
+          <ul className="mt-3.5 grid gap-2.5 md:grid-cols-3">
+            {hopeBlock.encouragingFacts.map((fact) => (
+              <li
+                key={fact}
+                className="flex gap-2 rounded-lg border-[1.5px] border-[#18181B] bg-white p-3 text-xs leading-5 text-[#27272A]"
+              >
+                <span className="shrink-0 font-black text-[#059669]">✓</span>
+                <span>{fact}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {/* 1. Symptom & Likelihood Differential Matrix (3-Column Stamped Magazine Cards) */}
         <section id="likelihood-decoder" className="space-y-4">
           <div>
@@ -508,75 +595,113 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             </div>
           </div>
 
-          <div className="mt-5 space-y-3">
-            {entry.viralAudit.claims.map((item) => {
-              const stamp = VERDICT_STAMP[item.verdict];
-              return (
+          {/* Proportional Evidence Balance Meter */}
+          <div className="mt-5 rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black uppercase tracking-[0.1em]">
+              <span className="text-[#047857]">
+                ✓ What Works ({supportedClaims.length} Supported · {supportedPct}%)
+              </span>
+              <span className="text-[#BE123C]">
+                ✕ Myths &amp; Overhyped Shortcuts ({mythAndOverhypedClaims.length} ·{" "}
+                {100 - supportedPct}%)
+              </span>
+            </div>
+            <div className="mt-2 flex h-3 w-full overflow-hidden rounded-full border border-[#18181B] bg-[#E4E4E7]">
+              {supportedPct > 0 ? (
                 <div
-                  key={item.claim}
-                  className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <h3 className="max-w-3xl text-sm font-extrabold text-[#121212] sm:text-[15px]">
-                      &ldquo;{item.claim}&rdquo;
-                    </h3>
-                    <span
-                      className={`shrink-0 rounded-md border-[1.5px] px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.08em] ${stamp.cls}`}
-                    >
-                      {stamp.label}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-6 text-[#3F3F46] sm:text-[13.5px]">
-                    {item.critique}
-                  </p>
-                  <div className="mt-2 text-[11px] font-bold text-[#52525B]">
-                    Evidence Grade: <span className="text-[#121212]">{item.evidenceStrength}</span>
-                  </div>
-                </div>
-              );
-            })}
+                  style={{ width: `${supportedPct}%` }}
+                  className="h-full bg-[#10B981]"
+                  aria-hidden
+                />
+              ) : null}
+              {100 - supportedPct > 0 ? (
+                <div
+                  style={{ width: `${100 - supportedPct}%` }}
+                  className="h-full bg-[#E11D48]"
+                  aria-hidden
+                />
+              ) : null}
+            </div>
           </div>
 
-          {entry.viralAudit.sampledVideos.length > 0 ? (
-            <div className="mt-7 border-t-2 border-[#E4E4E7] pt-5">
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#52525B]">
-                Related Videos on This Topic
+          {/* Side-by-Side Strengthened Supported vs. Myths Comparison Board */}
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            {/* LEFT COLUMN: WHAT WORKS (SUPPORTED) */}
+            <div className="flex flex-col rounded-xl border-2 border-[#18181B] bg-[#ECFDF5]/60 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[#059669]/40 pb-3">
+                <h3 className="text-xs font-black uppercase tracking-[0.14em] text-[#047857]">
+                  ✓ WHAT WORKS · SUPPORTED BY CLINICAL SCIENCE
+                </h3>
+                <span className="tnum rounded-full border border-[#18181B] bg-[#10B981] px-2.5 py-0.5 text-[10.5px] font-black text-[#052E16]">
+                  {supportedClaims.length}
+                </span>
               </div>
-              <div className="mt-3 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                {entry.viralAudit.sampledVideos.map((vid) => (
-                  <a
-                    key={vid.videoId}
-                    href={vid.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex flex-col overflow-hidden rounded-lg border-[1.5px] border-[#18181B] bg-white transition hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_#18181B]"
-                  >
-                    <div className="relative aspect-video w-full overflow-hidden bg-[#121212]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={vid.thumbnailUrl}
-                        alt={vid.title}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                      <span className="absolute right-2 top-2 rounded-xs bg-[#121212]/85 px-1.5 py-0.5 text-[10px] font-black uppercase text-white">
-                        {vid.format}
-                      </span>
+              <div className="mt-3.5 space-y-3">
+                {supportedClaims.map((item) => {
+                  const stamp = VERDICT_STAMP[item.verdict];
+                  return (
+                    <div
+                      key={item.claim}
+                      className="rounded-lg border-[1.5px] border-[#18181B] bg-white p-3.5 shadow-[2px_2px_0px_#059669]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h4 className="text-sm font-extrabold leading-snug text-[#121212]">
+                          &ldquo;{item.claim}&rdquo;
+                        </h4>
+                        <span
+                          className={`shrink-0 rounded-md border-[1.5px] px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] ${stamp.cls}`}
+                        >
+                          {stamp.label}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-6 text-[#27272A]">{item.critique}</p>
+                      <div className="mt-2 text-[10.5px] font-bold text-[#047857]">
+                        Evidence Grade: <span className="text-[#121212]">{item.evidenceStrength}</span>
+                      </div>
                     </div>
-                    <div className="flex flex-1 flex-col p-3 text-xs">
-                      <span className="line-clamp-2 font-bold text-[#121212] group-hover:text-[#E11D48]">
-                        {vid.title}
-                      </span>
-                      <span className="mt-auto pt-1.5 text-[10.5px] font-medium text-[#52525B]">
-                        {vid.channelOrAngle} ↗
-                      </span>
-                    </div>
-                  </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
-          ) : null}
+
+            {/* RIGHT COLUMN: WHAT DOESN'T WORK (MYTHS & OVERHYPED) */}
+            <div className="flex flex-col rounded-xl border-2 border-[#18181B] bg-[#FFF1F2]/70 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[#E11D48]/35 pb-3">
+                <h3 className="text-xs font-black uppercase tracking-[0.14em] text-[#BE123C]">
+                  ✕ WHAT DOESN&apos;T WORK · MYTHS &amp; OVERHYPED SHORTCUTS
+                </h3>
+                <span className="tnum rounded-full border border-[#18181B] bg-[#E11D48] px-2.5 py-0.5 text-[10.5px] font-black text-white">
+                  {mythAndOverhypedClaims.length}
+                </span>
+              </div>
+              <div className="mt-3.5 space-y-3">
+                {mythAndOverhypedClaims.map((item) => {
+                  const stamp = VERDICT_STAMP[item.verdict];
+                  return (
+                    <div
+                      key={item.claim}
+                      className="rounded-lg border-[1.5px] border-[#18181B] bg-white p-3.5 shadow-[2px_2px_0px_#E11D48]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h4 className="text-sm font-extrabold leading-snug text-[#121212]">
+                          &ldquo;{item.claim}&rdquo;
+                        </h4>
+                        <span
+                          className={`shrink-0 rounded-md border-[1.5px] px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] ${stamp.cls}`}
+                        >
+                          {stamp.label}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-6 text-[#27272A]">{item.critique}</p>
+                      <div className="mt-2 text-[10.5px] font-bold text-[#BE123C]">
+                        Evidence Grade: <span className="text-[#121212]">{item.evidenceStrength}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* 3. Our Synthesis + Step-by-Step Protocol + Harmful Viral Hacks to Avoid */}
@@ -685,7 +810,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             </h2>
           </div>
 
-          <HealthMechanismSvg kind={entry.svgDiagramKind} title={entry.title} />
+          <HealthMechanismSvg kind={entry.svgDiagramKind} title={entry.title} entry={entry} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             {entry.visualGallery.map((asset, idx) => (
@@ -737,7 +862,73 @@ export default async function HealthEntryDetailPage({ params }: Props) {
           </ol>
         </section>
 
-        {/* Concept 5 Signature Bottom Strip: Vibrant 4-Card "EXPLORE ALL 8 HEALTH & MIND DESKS" */}
+        {/* 7. Related Videos on This Topic (Moved to Bottom per Editorial Spec) */}
+        {entry.viralAudit.sampledVideos.length > 0 ? (
+          <section
+            id="related-videos"
+            aria-labelledby="related-videos-heading"
+            className="rounded-xl border-2 border-[#18181B] bg-white p-6 shadow-[3px_3px_0px_#18181B] sm:p-8"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-[#18181B] pb-4">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#52525B]">
+                  07 · WATCH FURTHER · RELATED VIDEOS
+                </div>
+                <h2
+                  id="related-videos-heading"
+                  className="mt-1 font-serif-display text-2xl font-black text-[#121212]"
+                >
+                  Related Videos on This Topic
+                </h2>
+              </div>
+              <span className="text-[11px] font-semibold text-[#52525B]">
+                External explainers &amp; discussions
+              </span>
+            </div>
+            <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {entry.viralAudit.sampledVideos.map((vid) => (
+                <a
+                  key={vid.videoId}
+                  href={vid.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col overflow-hidden rounded-lg border-[1.5px] border-[#18181B] bg-[#FCFCFA] transition hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_#18181B]"
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-[#121212]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={vid.thumbnailUrl}
+                      alt={vid.title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                    <span className="absolute right-2 top-2 rounded-xs bg-[#121212]/85 px-1.5 py-0.5 text-[10px] font-black uppercase text-white">
+                      {vid.format}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col p-3 text-xs">
+                    <span className="line-clamp-2 font-bold text-[#121212] group-hover:text-[#E11D48]">
+                      {vid.title}
+                    </span>
+                    <span className="mt-auto pt-1.5 text-[10.5px] font-medium text-[#52525B]">
+                      {vid.channelOrAngle} ↗
+                    </span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {/* 8. Community Experiences & Discussion */}
+        <HealthDiscussionSection
+          slug={entry.slug}
+          topicTitle={entry.title}
+          initialComments={initialComments}
+        />
+
+        {/* Concept 5 Signature Bottom Strip: Vibrant 4-Card Related Guides */}
         <section aria-labelledby="explore-desks-heading" className="space-y-4 pt-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2

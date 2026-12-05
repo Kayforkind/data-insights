@@ -1,4 +1,10 @@
-import type { HealthSectionId, HealthSectionMeta, HealthWing } from "./types";
+import type {
+  HealthAtlasEntry,
+  HealthSectionId,
+  HealthSectionMeta,
+  HealthSubTopicId,
+  HealthWing,
+} from "./types";
 
 export const HEALTH_WINGS: readonly {
   id: HealthWing;
@@ -121,15 +127,89 @@ export function sectionMetaFor(id: HealthSectionId): HealthSectionMeta {
   return HEALTH_SECTION_MAP[id];
 }
 
+export interface HealthSubTopicMeta {
+  id: HealthSubTopicId;
+  label: string;
+  icon: string;
+  sectionId: HealthSectionId;
+  wing: HealthWing;
+}
+
+export const HEALTH_SUBTOPICS: readonly HealthSubTopicMeta[] = [
+  { id: "hair-scalp", label: "Hair & Scalp", icon: "💇", sectionId: "symptoms-triage", wing: "body" },
+  { id: "teeth-oral", label: "Teeth & Oral", icon: "🦷", sectionId: "symptoms-triage", wing: "body" },
+  { id: "skin-dermatology", label: "Skin & Acne", icon: "✨", sectionId: "symptoms-triage", wing: "body" },
+  { id: "gut-digestion", label: "Gut & Digestion", icon: "🥗", sectionId: "nutrition-metabolism", wing: "body" },
+  { id: "nutrition-supplements", label: "Nutrition & GLP-1", icon: "💊", sectionId: "nutrition-metabolism", wing: "body" },
+  { id: "hormones-metabolism", label: "Hormones & Labs", icon: "🩺", sectionId: "symptoms-triage", wing: "body" },
+  { id: "sleep-airways", label: "Sleep & Airways", icon: "🌙", sectionId: "sleep-longevity", wing: "body" },
+  { id: "pain-posture", label: "Pain & Posture", icon: "🦴", sectionId: "symptoms-triage", wing: "body" },
+  { id: "eyes-ears-head", label: "Eyes, Ears & Head", icon: "👁️", sectionId: "symptoms-triage", wing: "body" },
+  { id: "heart-longevity", label: "Heart & Longevity", icon: "🫀", sectionId: "sleep-longevity", wing: "body" },
+  { id: "bites-infections", label: "Bites & Infections", icon: "🪲", sectionId: "infectious-vectors", wing: "body" },
+  { id: "toxins-environment", label: "Water & Toxins", icon: "💧", sectionId: "nutrition-metabolism", wing: "body" },
+  { id: "confidence-speaking", label: "Confidence", icon: "🎙️", sectionId: "confidence-presence", wing: "mind" },
+  { id: "leadership-career", label: "Leadership", icon: "🏛️", sectionId: "leadership-decisions", wing: "mind" },
+  { id: "focus-habits", label: "Focus & ADHD", icon: "⚡", sectionId: "motivation-focus", wing: "mind" },
+  { id: "stress-relationships", label: "Stress & Anxiety", icon: "🌿", sectionId: "stress-burnout", wing: "mind" },
+];
+
+export const HEALTH_SUBTOPIC_MAP: Record<HealthSubTopicId, HealthSubTopicMeta> = Object.fromEntries(
+  HEALTH_SUBTOPICS.map((s) => [s.id, s]),
+) as Record<HealthSubTopicId, HealthSubTopicMeta>;
+
+export function inferSubTopicForEntry(entry: Pick<HealthAtlasEntry, "slug" | "sectionId" | "subTopic">): HealthSubTopicId {
+  if (entry.subTopic) return entry.subTopic;
+  const s = entry.slug.toLowerCase();
+  if (s.includes("tick") || s.includes("lyme") || s.includes("mosquito") || s.includes("norovirus")) {
+    return "bites-infections";
+  }
+  if (s.includes("microplastic") || s.includes("pfas") || s.includes("water-filter")) {
+    return "toxins-environment";
+  }
+  if (s.includes("cortisol") || s.includes("ferritin") || s.includes("thyroid")) {
+    return "hormones-metabolism";
+  }
+  if (s.includes("hair") || s.includes("scalp") || s.includes("rosemary") || s.includes("minoxidil")) {
+    return "hair-scalp";
+  }
+  if (s.includes("tooth") || s.includes("teeth") || s.includes("gum") || s.includes("fluoride") || s.includes("oil-pulling")) {
+    return "teeth-oral";
+  }
+  if (s.includes("skin") || s.includes("acne") || s.includes("retinol") || s.includes("tallow") || s.includes("sunscreen")) {
+    return "skin-dermatology";
+  }
+  switch (entry.sectionId) {
+    case "infectious-vectors":
+      return "bites-infections";
+    case "symptoms-triage":
+      return "hormones-metabolism";
+    case "nutrition-metabolism":
+      return "nutrition-supplements";
+    case "sleep-longevity":
+      return "sleep-airways";
+    case "confidence-presence":
+      return "confidence-speaking";
+    case "leadership-decisions":
+      return "leadership-career";
+    case "motivation-focus":
+      return "focus-habits";
+    case "stress-burnout":
+      return "stress-relationships";
+  }
+}
+
 export const QUICK_SYMPTOM_CHIPS: readonly { label: string; query: string }[] = [
-  { label: "Tick with white star on back", query: "lone star tick white star" },
-  { label: "Hives 2–6h after red meat", query: "hives hours after beef alpha gal" },
-  { label: "Puffy morning face ('cortisol')", query: "cortisol face puffy morning" },
-  { label: "Seed oils toxic or safe?", query: "seed oils inflammation" },
-  { label: "Microplastics detox?", query: "microplastics plastic detox" },
-  { label: "Mouth taping & snoring", query: "mouth taping sleep apnea magnesium" },
-  { label: "Nervous in leadership meetings", query: "confidence executive presence meeting" },
-  { label: "Leading stressed teams", query: "leadership role psychological safety scarf" },
-  { label: "Zero motivation / scroll fog", query: "dopamine detox focus procrastination" },
-  { label: "Burnout vs tired", query: "burnout exhausted nervous system" },
+  { label: "Rosemary oil vs minoxidil", query: "rosemary oil minoxidil hair loss" },
+  { label: "Hydroxyapatite vs fluoride", query: "hydroxyapatite fluoride toothpaste enamel" },
+  { label: "Bleeding gums", query: "bleeding receding gums gingivitis" },
+  { label: "Beef tallow on face", query: "beef tallow moisturizer acne ceramides" },
+  { label: "Tick with white star", query: "lone star tick white star" },
+  { label: "Waking up at 3 AM", query: "waking up 3am cortisol liver" },
+  { label: "Ringing in ears (tinnitus)", query: "tinnitus ringing ear drops" },
+  { label: "Puffy morning face", query: "cortisol face puffy morning" },
+  { label: "Seed oils safe?", query: "seed oils inflammation" },
+  { label: "Mouth taping & snoring", query: "mouth taping sleep apnea" },
+  { label: "Imposter syndrome", query: "imposter syndrome promotion confidence" },
+  { label: "High-functioning anxiety", query: "high functioning anxiety jaw clenching" },
 ];

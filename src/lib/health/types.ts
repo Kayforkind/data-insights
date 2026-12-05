@@ -1,5 +1,23 @@
 export type HealthWing = "body" | "mind";
 
+export type HealthSubTopicId =
+  | "hair-scalp"
+  | "teeth-oral"
+  | "skin-dermatology"
+  | "gut-digestion"
+  | "nutrition-supplements"
+  | "hormones-metabolism"
+  | "sleep-airways"
+  | "pain-posture"
+  | "eyes-ears-head"
+  | "heart-longevity"
+  | "bites-infections"
+  | "toxins-environment"
+  | "confidence-speaking"
+  | "leadership-career"
+  | "focus-habits"
+  | "stress-relationships";
+
 export type HealthSectionId =
   | "infectious-vectors"
   | "symptoms-triage"
@@ -19,7 +37,8 @@ export type HealthSvgDiagramKind =
   | "amygdala-pfc-sigh"
   | "scarf-leadership"
   | "ultradian-dopamine"
-  | "burnout-allostatic";
+  | "burnout-allostatic"
+  | "dynamic-evidence-schematic";
 
 export type ViralClaimVerdict =
   | "Supported"
@@ -116,11 +135,18 @@ export interface HealthReference {
   takeaway: string;
 }
 
+export interface HopeAndOutlookBlock {
+  headline: string;
+  realisticTimeline: string;
+  encouragingFacts: string[];
+}
+
 export interface HealthAtlasEntry {
   slug: string;
   title: string;
   subtitle: string;
   sectionId: HealthSectionId;
+  subTopic?: HealthSubTopicId;
   wing: HealthWing;
   updatedAt: string;
   readMinutes: number;
@@ -132,6 +158,7 @@ export interface HealthAtlasEntry {
   heroImageAlt?: string;
   actionStripTitle?: string;
   shortSteps?: ConceptFiveShortStep[];
+  hopeAndOutlook?: HopeAndOutlookBlock;
   symptomKeywords: string[];
   ourUnderstanding: string[];
   svgDiagramKind: HealthSvgDiagramKind;
@@ -159,11 +186,36 @@ export interface QueuedHealthTopic {
   slug: string;
   title: string;
   sectionId: HealthSectionId;
+  subTopic?: HealthSubTopicId;
   wing: HealthWing;
   youtubeQuery: string;
   pubmedQuery: string;
   wikimediaQuery: string;
   symptomHooks: string[];
+}
+
+export type HealthPerspectiveTag =
+  | "What Worked for Me"
+  | "Personal Experience"
+  | "Question"
+  | "Research Note";
+
+export const HEALTH_PERSPECTIVE_TAGS: readonly HealthPerspectiveTag[] = [
+  "What Worked for Me",
+  "Personal Experience",
+  "Question",
+  "Research Note",
+];
+
+export interface HealthStoryComment {
+  id: string;
+  slug: string;
+  author: string;
+  perspectiveTag: HealthPerspectiveTag;
+  text: string;
+  status: "approved" | "pending" | "removed";
+  moderationReason?: string;
+  createdAt: number;
 }
 
 export interface HealthVlogScanLedger {

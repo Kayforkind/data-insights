@@ -1,4 +1,30 @@
-import type { HealthSvgDiagramKind } from "@/lib/health/types";
+import type { HealthAtlasEntry, HealthSvgDiagramKind } from "@/lib/health/types";
+
+function clipSvgText(text: string, maxChars: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxChars) return clean;
+  return `${clean.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+function wrapSvgLines(text: string, maxChars: number, maxLines = 2): string[] {
+  const words = text.replace(/\s+/g, " ").trim().split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const candidate = cur ? `${cur} ${w}` : w;
+    if (candidate.length <= maxChars) {
+      cur = candidate;
+    } else {
+      if (cur) lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (cur && lines.length < maxLines) {
+    lines.push(clipSvgText(cur, maxChars));
+  }
+  return lines.slice(0, maxLines);
+}
 
 /**
  * Deterministic, crisp editorial SVG clinical & neurobiological diagrams
@@ -7,15 +33,17 @@ import type { HealthSvgDiagramKind } from "@/lib/health/types";
 export function HealthMechanismSvg({
   kind,
   title,
+  entry,
 }: {
   kind: HealthSvgDiagramKind;
   title: string;
+  entry?: HealthAtlasEntry;
 }) {
   return (
     <figure className="overflow-hidden rounded-lg border border-rule bg-[#0b1324] text-white shadow-sm">
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold">
-          Navigators Analytical Visual Plate
+          Clinical Mechanism &amp; Evidence Schematic
         </span>
         <span className="text-[11px] text-white/55">Schematic Diagram · Not Clinical Imaging</span>
       </div>
@@ -45,14 +73,14 @@ export function HealthMechanismSvg({
             <line x1="440" y1="0" x2="440" y2="340" />
             <line x1="660" y1="0" x2="660" y2="340" />
           </g>
-          {renderDiagramBody(kind)}
+          {renderDiagramBody(kind, entry)}
         </svg>
       </div>
     </figure>
   );
 }
 
-function renderDiagramBody(kind: HealthSvgDiagramKind) {
+function renderDiagramBody(kind: HealthSvgDiagramKind, entry?: HealthAtlasEntry) {
   switch (kind) {
     case "lone-star-tick-id":
       return (
@@ -421,5 +449,165 @@ function renderDiagramBody(kind: HealthSvgDiagramKind) {
           <text x="484" y="262" fill="#e2e8f0" fontSize="10.5">autonomy) + screen with a clinician for clinical depression.</text>
         </g>
       );
+
+    case "dynamic-evidence-schematic":
+    default: {
+      const claims = entry?.viralAudit.claims ?? [];
+      const totalClaims = Math.max(1, claims.length);
+      const supportedCount = claims.filter((c) => c.verdict === "Supported").length;
+      const overhypedCount = claims.filter((c) => c.verdict === "Nuanced / Overhyped").length;
+      const mythCount = claims.filter(
+        (c) => c.verdict === "Unproven Marketing" || c.verdict === "Dangerous Myth",
+      ).length;
+
+      const supW = Math.round((supportedCount / totalClaims) * 236);
+      const ovW = Math.round((overhypedCount / totalClaims) * 236);
+      const mythW = Math.max(0, 236 - supW - ovW);
+
+      const bands = entry?.likelihoodMatrix.bands;
+      const b0 = bands?.[0]?.label ?? "Primary Everyday Driver";
+      const b1 = bands?.[1]?.label ?? "Contextual Secondary Factor";
+      const b2 = bands?.[2]?.label ?? "Urgent Clinical Red Flag";
+
+      const timelineLines = wrapSvgLines(
+        entry?.hopeAndOutlook?.realisticTimeline ??
+          "Consistent foundational steps build measurable progress over weeks.",
+        36,
+        3,
+      );
+      const topWorked = wrapSvgLines(
+        claims.find((c) => c.verdict === "Supported")?.claim ??
+          entry?.protocols.preventionAndRemediation[0]?.title ??
+          "Evidence-backed clinical anchor",
+        35,
+        2,
+      );
+      const topMyth = wrapSvgLines(
+        claims.find((c) => c.verdict === "Dangerous Myth" || c.verdict === "Unproven Marketing")
+          ?.claim ??
+          entry?.protocols.whatToAvoid[0]?.mythAction ??
+          "Unproven viral shortcut",
+        35,
+        2,
+      );
+      const redFlagLines = wrapSvgLines(
+        entry?.protocols.consultDoctorWhen[0] ?? "Consult a licensed physician for persistent symptoms.",
+        36,
+        2,
+      );
+      const heading = clipSvgText(
+        (entry?.consumerHeadline || entry?.title || "CLINICAL MECHANISM & EVIDENCE MATRIX").toUpperCase(),
+        72,
+      );
+
+      return (
+        <g fontFamily="system-ui, -apple-system, sans-serif">
+          <text x="28" y="34" fill="#f3d27a" fontSize="12.5" fontWeight="700" letterSpacing="1.2">
+            {heading}
+          </text>
+
+          {/* Panel 1: Differential Mechanism Drivers */}
+          <rect x="28" y="54" width="262" height="258" rx="8" fill="#13223d" stroke="#38bdf8" strokeOpacity="0.5" />
+          <text x="44" y="78" fill="#7dd3fc" fontSize="11.5" fontWeight="700">
+            01 · LIKELIHOOD DRIVERS
+          </text>
+
+          <rect x="44" y="94" width="230" height="58" rx="6" fill="#0f2922" stroke="#10b981" strokeOpacity="0.5" />
+          <text x="54" y="112" fill="#6ee7b7" fontSize="9.5" fontWeight="700">MORE LIKELY · PRIMARY</text>
+          {wrapSvgLines(b0, 32, 2).map((line, i) => (
+            <text key={`b0-${i}`} x="54" y={128 + i * 14} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          <rect x="44" y="164" width="230" height="58" rx="6" fill="#231f14" stroke="#f59e0b" strokeOpacity="0.5" />
+          <text x="54" y="182" fill="#fcd34d" fontSize="9.5" fontWeight="700">CONTEXTUAL · MODIFIABLE</text>
+          {wrapSvgLines(b1, 32, 2).map((line, i) => (
+            <text key={`b1-${i}`} x="54" y={198 + i * 14} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          <rect x="44" y="234" width="230" height="62" rx="6" fill="#2a1215" stroke="#ef4444" strokeOpacity="0.55" />
+          <text x="54" y="252" fill="#fca5a5" fontSize="9.5" fontWeight="700">LESS LIKELY · URGENT CHECK</text>
+          {wrapSvgLines(b2, 32, 2).map((line, i) => (
+            <text key={`b2-${i}`} x="54" y={268 + i * 14} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          {/* Panel 2: Supported vs Myths Evidence Balance */}
+          <rect x="308" y="54" width="268" height="258" rx="8" fill="#13223d" stroke="#d4af37" strokeOpacity="0.5" />
+          <text x="324" y="78" fill="#f3d27a" fontSize="11.5" fontWeight="700">
+            02 · EVIDENCE BALANCE ({claims.length} CLAIMS)
+          </text>
+
+          {/* Proportional segmented bar */}
+          <rect x="324" y="94" width="236" height="16" rx="8" fill="#0f172a" />
+          {supW > 0 ? <rect x="324" y="94" width={supW} height="16" rx="4" fill="#10b981" /> : null}
+          {ovW > 0 ? <rect x={324 + supW} y="94" width={ovW} height="16" fill="#f59e0b" /> : null}
+          {mythW > 0 ? <rect x={324 + supW + ovW} y="94" width={mythW} height="16" rx="4" fill="#e11d48" /> : null}
+
+          <text x="324" y="126" fill="#6ee7b7" fontSize="10" fontWeight="700">
+            ✓ {supportedCount} Supported
+          </text>
+          <text x="412" y="126" fill="#fcd34d" fontSize="10" fontWeight="700">
+            ~ {overhypedCount} Overhyped
+          </text>
+          <text x="502" y="126" fill="#fda4af" fontSize="10" fontWeight="700">
+            ✕ {mythCount} Myths
+          </text>
+
+          <rect x="324" y="142" width="236" height="72" rx="6" fill="#0f2922" stroke="#10b981" strokeOpacity="0.45" />
+          <text x="334" y="160" fill="#86efac" fontSize="9.5" fontWeight="700">
+            ✓ TOP SUPPORTED ANCHOR
+          </text>
+          {topWorked.map((line, i) => (
+            <text key={`tw-${i}`} x="334" y={178 + i * 15} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          <rect x="324" y="224" width="236" height="72" rx="6" fill="#2a1215" stroke="#ef4444" strokeOpacity="0.45" />
+          <text x="334" y="242" fill="#fca5a5" fontSize="9.5" fontWeight="700">
+            ✕ TOP MYTH / TRAP TO SKIP
+          </text>
+          {topMyth.map((line, i) => (
+            <text key={`tm-${i}`} x="334" y={260 + i * 15} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          {/* Panel 3: Recovery Outlook & Doctor Escalation */}
+          <rect x="594" y="54" width="258" height="258" rx="8" fill="#13223d" stroke="#10b981" strokeOpacity="0.5" />
+          <text x="610" y="78" fill="#86efac" fontSize="11.5" fontWeight="700">
+            03 · OUTLOOK &amp; CLINICAL GATE
+          </text>
+
+          <rect x="610" y="94" width="226" height="96" rx="6" fill="#0f2922" stroke="#22c55e" strokeOpacity="0.4" />
+          <text x="620" y="112" fill="#6ee7b7" fontSize="9.5" fontWeight="700">
+            REALISTIC RECOVERY TIMELINE
+          </text>
+          {timelineLines.map((line, i) => (
+            <text key={`tl-${i}`} x="620" y={130 + i * 15} fill="#e2e8f0" fontSize="10">
+              {line}
+            </text>
+          ))}
+
+          <rect x="610" y="202" width="226" height="94" rx="6" fill="#2b210d" stroke="#f59e0b" strokeOpacity="0.5" />
+          <text x="620" y="220" fill="#fde047" fontSize="9.5" fontWeight="700">
+            CONSULT A PHYSICIAN WHEN
+          </text>
+          {redFlagLines.map((line, i) => (
+            <text key={`rf-${i}`} x="620" y={238 + i * 15} fill="#f8fafc" fontSize="10">
+              {line}
+            </text>
+          ))}
+          <text x="620" y="282" fill="#94a3b8" fontSize="9.5">
+            {entry?.references.length ?? 4} primary peer-reviewed sources below
+          </text>
+        </g>
+      );
+    }
   }
 }

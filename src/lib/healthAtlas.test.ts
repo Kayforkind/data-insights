@@ -9,7 +9,20 @@ import {
   findHealthEntryBySlug,
   searchHealthDictionary,
 } from "./health/catalog/registry";
-import { HEALTH_SECTIONS, HEALTH_WINGS } from "./health/taxonomy";
+import {
+  HEALTH_SECTIONS,
+  HEALTH_SUBTOPICS,
+  HEALTH_WINGS,
+} from "./health/taxonomy";
+import {
+  MASTER_HEALTH_TOPIC_BLUEPRINTS,
+  getMasterBlueprintCountsBySubTopic,
+} from "./health/topicBlueprint800";
+import {
+  addHealthComment,
+  readHealthComments,
+  visibleHealthComments,
+} from "./health/comments";
 import { isWorkersRuntime } from "./scheduler";
 
 function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
@@ -27,15 +40,16 @@ function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
   assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
 }
 
-test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sections and 2 wings", () => {
+test("Health & Mind Atlas ships 39 complete flagship dossiers (9 original + 30 Batch #1) across all 8 sections", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
-  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 9);
-  assert.ok(UPCOMING_HEALTH_TOPICS.length >= 35, "Expected deep queued expansion roadmap");
+  assert.equal(HEALTH_SUBTOPICS.length, 16);
+  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 39);
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
   assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
   assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
 
+  const seenSlugs = new Set<string>();
   const coveredSections = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.sectionId));
   for (const sec of HEALTH_SECTIONS) {
     assert.ok(coveredSections.has(sec.id), `Missing flagship entry for section ${sec.id}`);
@@ -43,6 +57,8 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
 
   for (const entry of FLAGSHIP_HEALTH_ENTRIES) {
     assert.ok(entry.slug.length > 5);
+    assert.ok(!seenSlugs.has(entry.slug), `Duplicate flagship slug ${entry.slug}`);
+    seenSlugs.add(entry.slug);
     assert.ok(entry.consumerHeadline && entry.consumerHeadline.length >= 20, `${entry.slug} needs Concept 5 headline`);
     assert.ok(entry.heroScaleBadge && entry.heroScaleBadge.length >= 5, `${entry.slug} needs Concept 5 hero badge`);
     assert.ok(entry.heroImageUrl, `${entry.slug} needs bespoke Nano Banana heroImageUrl`);
@@ -55,6 +71,11 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
       sc.supported + sc.overhyped + sc.mythsAndUnproven,
       entry.viralAudit.claims.length,
       `${entry.slug} truth scorecard must sum to total audited claims`,
+    );
+    assert.ok(sc.supported >= 1, `${entry.slug} needs >=1 Supported claim for balanced guidance`);
+    assert.ok(
+      sc.overhyped + sc.mythsAndUnproven >= 2,
+      `${entry.slug} needs >=2 Myth/Overhyped critiques`,
     );
     assert.ok(entry.ourUnderstanding.length >= 3, `${entry.slug} needs >=3 synthesis paragraphs`);
     assert.ok(
@@ -88,31 +109,82 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
   }
 });
 
-test("searchHealthDictionary ranks Lone Star Tick, Cortisol Face, Confidence, Leadership & Burnout accurately", () => {
+test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs covering all 16 sub-topics", () => {
+  assert.ok(
+    MASTER_HEALTH_TOPIC_BLUEPRINTS.length >= 800,
+    `Expected >= 800 unique blueprint topics, got ${MASTER_HEALTH_TOPIC_BLUEPRINTS.length}`,
+  );
+  assert.ok(
+    UPCOMING_HEALTH_TOPICS.length >= 770,
+    `Expected >= 770 remaining queued topics after Batch #1, got ${UPCOMING_HEALTH_TOPICS.length}`,
+  );
+
+  const uniqueSlugs = new Set(MASTER_HEALTH_TOPIC_BLUEPRINTS.map((t) => t.slug));
+  assert.equal(uniqueSlugs.size, MASTER_HEALTH_TOPIC_BLUEPRINTS.length, "All blueprint slugs must be unique");
+
+  const counts = getMasterBlueprintCountsBySubTopic();
+  for (const st of HEALTH_SUBTOPICS) {
+    assert.ok(
+      (counts[st.id] ?? 0) >= 40,
+      `Sub-topic ${st.id} expected >= 40 blueprint topics, got ${counts[st.id] ?? 0}`,
+    );
+  }
+});
+
+test("searchHealthDictionary ranks original & Batch #1 entries and filters by subTopic cleanly", () => {
   const tickHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "tick with white star on back hives after beef");
   assert.equal(tickHits[0]?.entry.slug, "lone-star-tick-alpha-gal-heartland-guide");
 
-  const puffHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "puffy morning face cortisol");
-  assert.equal(puffHits[0]?.entry.slug, "cortisol-face-puffiness-stress-biomarkers");
+  const hairHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "rosemary oil vs minoxidil hair loss");
+  assert.equal(hairHits[0]?.entry.slug, "rosemary-oil-vs-minoxidil-hair-regrowth-guide");
 
-  const confHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "nervous in executive meetings public speaking");
-  assert.equal(confHits[0]?.entry.slug, "high-stakes-confidence-executive-presence");
+  const teethHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "hydroxyapatite vs fluoride toothpaste");
+  assert.equal(teethHits[0]?.entry.slug, "hydroxyapatite-vs-fluoride-toothpaste-remineralization");
 
-  const leadHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "leadership role psychological safety scarf");
-  assert.equal(leadHits[0]?.entry.slug, "leadership-under-pressure-scarf-decisions");
+  const imposterHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "imposter syndrome promotion feel like fraud");
+  assert.equal(imposterHits[0]?.entry.slug, "imposter-syndrome-new-role-promotion-evidence-guide");
 
-  const burnHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "burnout exhausted after sleep allostatic");
-  assert.equal(burnHits[0]?.entry.slug, "burnout-allostatic-load-nervous-system-recovery");
+  const hairSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "hair-scalp" });
+  assert.equal(hairSubOnly.length, 3);
+
+  const teethSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "teeth-oral" });
+  assert.equal(teethSubOnly.length, 4);
 
   const mindOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { wing: "mind" });
-  assert.equal(mindOnly.length, 4);
+  assert.equal(mindOnly.length, 9);
   assert.ok(mindOnly.every((h) => h.entry.wing === "mind"));
 });
 
-test("findHealthEntryBySlug resolves flagship entries case-insensitively", () => {
+test("Health Atlas per-slug comments store persists and filters comments cleanly", async () => {
+  const testSlug = `test-health-guide-${Date.now()}`;
+  const added = await addHealthComment({
+    slug: testSlug,
+    author: "Test Reader",
+    perspectiveTag: "What Worked for Me",
+    text: "Spitting without rinsing after 10% hydroxyapatite paste eased my sensitivity in two weeks.",
+    status: "approved",
+  });
+  assert.equal(added.slug, testSlug);
+  assert.equal(added.perspectiveTag, "What Worked for Me");
+
+  const loaded = await readHealthComments(testSlug);
+  const visible = visibleHealthComments(loaded);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0]?.author, "Test Reader");
+
+  // Clean up scratch test JSON in data/store
+  const storeFile = path.join(process.cwd(), "data", "store", `health-comments--${testSlug}.json`);
+  if (fs.existsSync(storeFile)) fs.unlinkSync(storeFile);
+});
+
+test("findHealthEntryBySlug resolves original & Batch #1 entries case-insensitively", () => {
   const entry = findHealthEntryBySlug("LONE-STAR-TICK-ALPHA-GAL-HEARTLAND-GUIDE");
   assert.ok(entry);
   assert.equal(entry.sectionId, "infectious-vectors");
+
+  const b1 = findHealthEntryBySlug("HYDROXYAPATITE-VS-FLUORIDE-TOOTHPASTE-REMINERALIZATION");
+  assert.ok(b1);
+  assert.equal(b1.subTopic, "teeth-oral");
 });
 
 test("isWorkersRuntime reports false in standard Node test runtime", () => {

@@ -79,3 +79,20 @@ Consumers search health symptoms, insect bites, supplement myths, confidence tac
 3. **Standing Visual Craft Law Going Forward (All Future Pages & Dossiers):**
    - Every new flagship page, section hub, or Health & Mind dossier MUST pair real verified evidence photography with bespoke **text-free 16:9 Nano Banana / `image-generator` museum-grade editorial artwork**.
    - Mandatory QA Pipeline: Visually inspect every generated image via `read_file` (confirming zero unwanted embedded text, clean Steelyard balance, and zero visual defects), optimize via `sharp` (`1440×810`, `mozjpeg` quality `86`, verified `0xFFD8..0xFFD9`), and serve directly from Cloudflare Static Assets (`public/health-atlas/` or route-specific `public/` asset folders) at `\$0` Worker CPU overhead.
+
+---
+
+## 6. 800+ Story Scale Architecture & Continuous 30-at-a-Time Engine (Shipped 2026-12-05)
+
+1. **832-Topic Master Blueprint (`src/lib/health/topicBlueprint800.ts`):**
+   - 16 sub-topics (`hair-scalp`, `teeth-oral`, `skin-dermatology`, `gut-digestion`, `nutrition-supplements`, `hormones-metabolism`, `sleep-airways`, `pain-posture`, `eyes-ears-head`, `heart-longevity`, `bites-infections`, `toxins-environment`, `confidence-speaking`, `leadership-career`, `focus-habits`, `stress-relationships`), 52 unique topics each = **832 unique SEO dossiers**.
+2. **Batch #1 Shipped Live (`39` Total Flagship Visual Guides):**
+   - Added **30 deep SEO dossiers** (`src/lib/health/batches/batch-01.json`), each with a visually verified `1440×810` text-free Nano Banana hero (`/health-atlas/heroes/hero-*.jpg`), 3 verified `HTTP 200` Wikimedia Commons clinical photos, 3 real YouTube explainers, 5–6 balanced claims (`Supported` vs. Myths), dynamic topic-specific SVG schematic, and 4+ primary PubMed/CDC/NIH/Cochrane references.
+3. **Reader-First UX Upgrades Applied Across Every `/health/[slug]` & `/health` Page:**
+   - **Evidence-Based Hope & Realistic Outlook (`#what-gives-hope`)** directly under the 4-Step Action Strip.
+   - **Side-by-Side Supported vs. Myths Board** with proportional Evidence Balance Meter inside Section 02 (`#viral-audit`).
+   - **Related Videos Moved to the Bottom** as Section 07 (`#related-videos`) after Section 06 (Primary References).
+   - **Interactive Community Comments & Discussion** as Section 08 (`#comments`), powered by per-slug KV storage (`health-comments--<slug>.json`) and rate-limited/moderated `GET`/`POST /api/health-atlas/[slug]/comments` with 4 perspective tags.
+   - **16 Sub-Topic Filter Pills + Crawlable `24`/Page Pagination (`?sub=`, `?page=`)** on `/health` + `BreadcrumbList` JSON-LD on every `/health/[slug]`.
+4. **Continuous 30-at-a-Time Batch Pipeline:**
+   - Sharded KV storage (`health-atlas-batch-01..30.json`, 30 entries/shard, indexed by `health-atlas-shards-index.json`), `batchSize: 1..30` on `POST /api/health-atlas/scan`, automatic `pushIndexNow` notification, and `npm run health:batch` (`scripts/generate-health-batch.mjs`) for seamless Batch #2 (`#40–#69`) through Batch #27 (`800+`).

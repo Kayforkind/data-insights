@@ -1,4 +1,6 @@
 import { atomEntries, mapAtomEntry } from "@/lib/feedParse";
+import { pushIndexNow } from "@/lib/instantIndex";
+import { absUrl } from "@/lib/siteUrl";
 import { readDoc, writeDoc } from "@/lib/storage";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { UPCOMING_HEALTH_TOPICS } from "./catalog/registry";
@@ -12,6 +14,9 @@ import type {
 } from "./types";
 
 const DYNAMIC_ATLAS_DOC = "health-atlas-dynamic.json";
+const SHARD_INDEX_DOC = "health-atlas-shards-index.json";
+const SHARD_CAPACITY = 30;
+const MAX_SHARDS = 30;
 const VLOG_LEDGER_DOC = "health-vlog-ledger.json";
 const SCAN_INTERVAL_MS = 23 * 3_600_000; // Once per ~24 hours
 
@@ -55,14 +60,76 @@ interface DynamicAtlasDoc {
   updatedAt: number;
 }
 
+interface HealthShardIndexDoc {
+  shards: string[];
+  updatedAt: number;
+}
+
+function shardDocName(shardNumber: number): string {
+  return `health-atlas-batch-${String(shardNumber).padStart(2, "0")}.json`;
+}
+
+/**
+ * Reads both legacy `health-atlas-dynamic.json` and sharded
+ * `health-atlas-batch-01..30.json` docs (30 entries/shard, supporting 900+ entries
+ * well below Cloudflare KV's 25 MB value ceiling).
+ */
 export async function readDynamicHealthEntries(): Promise<HealthAtlasEntry[]> {
   try {
-    const doc = await readDoc<DynamicAtlasDoc>(DYNAMIC_ATLAS_DOC);
-    if (doc && Array.isArray(doc.entries)) return doc.entries;
+    const [legacyDoc, indexDoc] = await Promise.all([
+      readDoc<DynamicAtlasDoc>(DYNAMIC_ATLAS_DOC),
+      readDoc<HealthShardIndexDoc>(SHARD_INDEX_DOC),
+    ]);
+    const shardNames = Array.isArray(indexDoc?.shards) ? indexDoc.shards.slice(0, MAX_SHARDS) : [];
+    const shardDocs =
+      shardNames.length > 0
+        ? await Promise.all(shardNames.map((name) => readDoc<DynamicAtlasDoc>(name)))
+        : [];
+
+    const bySlug = new Map<string, HealthAtlasEntry>();
+    for (const sDoc of shardDocs) {
+      if (!sDoc || !Array.isArray(sDoc.entries)) continue;
+      for (const e of sDoc.entries) {
+        if (e?.slug && !bySlug.has(e.slug)) bySlug.set(e.slug, e);
+      }
+    }
+    if (legacyDoc && Array.isArray(legacyDoc.entries)) {
+      for (const e of legacyDoc.entries) {
+        if (e?.slug && !bySlug.has(e.slug)) bySlug.set(e.slug, e);
+      }
+    }
+    return [...bySlug.values()];
   } catch {
     // non-fatal
   }
   return [];
+}
+
+async function appendDynamicEntriesToShards(newEntries: readonly HealthAtlasEntry[], now: number) {
+  if (newEntries.length === 0) return;
+  const indexDoc = (await readDoc<HealthShardIndexDoc>(SHARD_INDEX_DOC)) ?? {
+    shards: [],
+    updatedAt: now,
+  };
+  const shards = Array.isArray(indexDoc.shards) ? [...indexDoc.shards] : [];
+
+  for (const entry of newEntries) {
+    let targetShard = shards[shards.length - 1];
+    let targetDoc = targetShard ? await readDoc<DynamicAtlasDoc>(targetShard) : null;
+    if (!targetShard || !targetDoc || targetDoc.entries.length >= SHARD_CAPACITY) {
+      if (shards.length >= MAX_SHARDS) break;
+      targetShard = shardDocName(shards.length + 1);
+      if (!shards.includes(targetShard)) shards.push(targetShard);
+      targetDoc = { entries: [], updatedAt: now };
+    }
+    const nextEntries = [
+      entry,
+      ...targetDoc.entries.filter((e) => e.slug !== entry.slug),
+    ].slice(0, SHARD_CAPACITY);
+    await writeDoc(targetShard, { entries: nextEntries, updatedAt: now }, { compact: true });
+  }
+
+  await writeDoc(SHARD_INDEX_DOC, { shards, updatedAt: now }, { compact: true });
 }
 
 export async function readHealthVlogLedger(): Promise<HealthVlogScanLedger> {
@@ -288,19 +355,21 @@ export interface DailyHealthScanResult {
   reason?: string;
   videosScanned: number;
   synthesizedSlug: string | null;
+  synthesizedSlugs?: string[];
   pubmedRefsFound: number;
   visualsFound: number;
 }
 
 /**
- * Daily 100-YouTube-Vlog/Shorts + PubMed + Wikimedia synthesis pass.
- * Scans up to 100 real YouTube videos across rotating health & human-performance
- * topics, cross-references PubMed and archived KV stories, and optionally
- * synthesizes the next queued dictionary entry into `health-atlas-dynamic.json`.
+ * Daily & on-demand Health Atlas synthesis pass (1 to 30 topics per call).
+ * Cross-references YouTube Vlogs/Shorts, NCBI PubMed, Wikimedia Commons, and
+ * archived stories, writes into 30-entry KV shards (`health-atlas-batch-01..30.json`),
+ * and pings IndexNow for immediate search discovery.
  */
 export async function runDailyHealthVlogSynthesis(options?: {
   force?: boolean;
   synthesizeNextTopic?: boolean;
+  batchSize?: number;
 }): Promise<DailyHealthScanResult> {
   const ledger = await readHealthVlogLedger();
   const now = Date.now();
@@ -310,6 +379,7 @@ export async function runDailyHealthVlogSynthesis(options?: {
       reason: "within-24h-cadence",
       videosScanned: 0,
       synthesizedSlug: null,
+      synthesizedSlugs: [],
       pubmedRefsFound: 0,
       visualsFound: 0,
     };
@@ -335,24 +405,33 @@ export async function runDailyHealthVlogSynthesis(options?: {
     if (combinedVideos.length >= 100) break;
   }
 
-  // 2. Pick the next unbuilt topic from UPCOMING_HEALTH_TOPICS (if requested)
+  // 2. Pick the next 1..30 unbuilt topics from UPCOMING_HEALTH_TOPICS (if requested)
   const existingDynamic = await readDynamicHealthEntries();
   const existingSlugs = new Set(existingDynamic.map((e) => e.slug));
-  const nextTopic = UPCOMING_HEALTH_TOPICS.find((t) => !existingSlugs.has(t.slug));
+  const requestedBatchSize = Math.max(1, Math.min(30, Math.floor(options?.batchSize ?? 1)));
+  const pendingTopics =
+    options?.synthesizeNextTopic !== false
+      ? UPCOMING_HEALTH_TOPICS.filter((t) => !existingSlugs.has(t.slug)).slice(
+          0,
+          requestedBatchSize,
+        )
+      : [];
 
   let synthesizedSlug: string | null = null;
+  const synthesizedSlugs: string[] = [];
+  const newlyBuiltEntries: HealthAtlasEntry[] = [];
   let pubmedRefsFound = 0;
   let visualsFound = 0;
+  const archivedStories = pendingTopics.length > 0 ? await readArchiveStories() : [];
 
-  if (options?.synthesizeNextTopic !== false && nextTopic) {
-    const [topicVideos, pubmedRefs, visuals, archivedStories] = await Promise.all([
+  for (const nextTopic of pendingTopics) {
+    const [topicVideos, pubmedRefs, visuals] = await Promise.all([
       scanYoutubeSearchQuery(nextTopic.youtubeQuery, 12),
       fetchPubMedReferences(nextTopic.pubmedQuery, 4),
       fetchWikimediaVisuals(nextTopic.wikimediaQuery, 3),
-      readArchiveStories(),
     ]);
-    pubmedRefsFound = pubmedRefs.length;
-    visualsFound = visuals.length;
+    pubmedRefsFound += pubmedRefs.length;
+    visualsFound += visuals.length;
 
     const relatedNews = archivedStories
       .filter((s) =>
@@ -398,6 +477,7 @@ export async function runDailyHealthVlogSynthesis(options?: {
     interface HealthLlmSynthesis {
       subtitle?: string;
       ourUnderstanding?: string[];
+      hopeAndOutlook?: HealthAtlasEntry["hopeAndOutlook"];
       viralHookPattern?: string;
       criticalVerdictSummary?: string;
       claims?: HealthAtlasEntry["viralAudit"]["claims"];
@@ -410,10 +490,10 @@ export async function runDailyHealthVlogSynthesis(options?: {
     try {
       const { chatJSON } = await import("@/lib/enrich");
       const system =
-        "You are an evidence-based medical & behavioral data analyst auditing viral YouTube Shorts/vlogs against peer-reviewed clinical literature (CDC/NIH/PubMed). Never diagnose individuals. Output STRICT valid JSON with fields: subtitle (string), ourUnderstanding (3 paragraphs string[]), viralHookPattern (string), criticalVerdictSummary (string), claims (4 items with claim, verdict in ['Supported','Nuanced / Overhyped','Unproven Marketing','Dangerous Myth'], critique, evidenceStrength in ['High (RCT / CDC / Meta-Analysis)','Moderate (Observational / Mechanistic)','Low / Anecdotal']), likelihoodMatrix ({questionPrompt, bands: exactly 3 items with tier 'more-likely' | 'contextual' | 'less-likely-urgent', label, probabilityNote, triggersAndClues string[], explanation}), protocols ({preventionAndRemediation: 4 items {title, action, mechanism, evidenceNote}, whatToAvoid: 3 items {mythAction, whyHarmful}, consultDoctorWhen: 4 strings}).";
+        "You are an evidence-based medical & behavioral analyst reviewing popular claims against peer-reviewed clinical literature (CDC/NIH/PubMed). Never diagnose individuals and never mention 'Navigators Insights' or 'Shorts Audited'. Output STRICT valid JSON with fields: subtitle (string), ourUnderstanding (3 reader-focused paragraphs string[]), hopeAndOutlook ({headline, realisticTimeline, encouragingFacts: 3 strings}), viralHookPattern (string), criticalVerdictSummary (string), claims (5 items with at least 2 'Supported' and 3 myths/overhyped: verdict in ['Supported','Nuanced / Overhyped','Unproven Marketing','Dangerous Myth'], claim, critique, evidenceStrength in ['High (RCT / CDC / Meta-Analysis)','Moderate (Observational / Mechanistic)','Low / Anecdotal']), likelihoodMatrix ({questionPrompt, bands: exactly 3 items with tier 'more-likely' | 'contextual' | 'less-likely-urgent', label, probabilityNote, triggersAndClues string[], explanation}), protocols ({preventionAndRemediation: 4 items {title, action, mechanism, evidenceNote}, whatToAvoid: 3 items {mythAction, whyHarmful}, consultDoctorWhen: 4 strings}).";
       const user = [
         `Topic: ${nextTopic.title}`,
-        `Section: ${nextTopic.sectionId} (Wing: ${nextTopic.wing})`,
+        `Section: ${nextTopic.sectionId} (SubTopic: ${nextTopic.subTopic ?? "general"}, Wing: ${nextTopic.wing})`,
         `Symptom/Goal hooks: ${nextTopic.symptomHooks.join(", ")}`,
         `Sampled YouTube titles: ${topicVideos.slice(0, 8).map((v) => v.title).join(" | ") || "General YouTube Shorts health discourse"}`,
         `PubMed citations: ${fallbackRefs.map((r) => `${r.title} (${r.publisher}, ${r.year})`).join(" | ")}`,
@@ -423,7 +503,7 @@ export async function runDailyHealthVlogSynthesis(options?: {
         .join("\n");
 
       const out = await chatJSON<HealthLlmSynthesis>(system, user, {
-        maxTokens: 1800,
+        maxTokens: 1900,
         temperature: 0.25,
         validate: (d): d is HealthLlmSynthesis =>
           Boolean(
@@ -447,11 +527,22 @@ export async function runDailyHealthVlogSynthesis(options?: {
         llmSynthesis?.subtitle ||
         `Evidence-backed guide to ${nextTopic.title}, common online claims, likelihood bands, and clinical references.`,
       sectionId: nextTopic.sectionId,
+      subTopic: nextTopic.subTopic,
       wing: nextTopic.wing,
       updatedAt: new Date(now).toISOString().slice(0, 10),
       readMinutes: 7,
       trendingBadge: `Evidence Guide · ${new Date(now).toISOString().slice(0, 10)}`,
       origin: "daily-synthesis",
+      hopeAndOutlook: llmSynthesis?.hopeAndOutlook ?? {
+        headline: `Most everyday issues involving ${nextTopic.title.split(":")[0]} respond reliably once evidence-backed habits replace viral shortcuts.`,
+        realisticTimeline:
+          "Targeted baseline habits typically show noticeable relief within 2–4 weeks, with deeper improvements compounding over 1–3 months.",
+        encouragingFacts: [
+          "Separating common modifiable triggers from rare emergencies eliminates guesswork and restores steady control.",
+          "Peer-reviewed guidance consistently favors low-cost foundational actions over high-margin viral miracle products.",
+          "Tracking concrete symptom patterns for 7–14 days gives your physician clear data for rapid targeted care.",
+        ],
+      },
       symptomKeywords: nextTopic.symptomHooks,
       ourUnderstanding:
         llmSynthesis?.ourUnderstanding && llmSynthesis.ourUnderstanding.length >= 2
@@ -461,7 +552,8 @@ export async function runDailyHealthVlogSynthesis(options?: {
               `Peer-reviewed literature (${fallbackRefs.map((r) => r.publisher).slice(0, 2).join(" and ")}) indicates that everyday symptoms or performance bottlenecks around ${nextTopic.symptomHooks.slice(0, 3).join(", ")} usually reflect modifiable baseline drivers before rare pathology.`,
               `Separating high-probability everyday causes from contextual triggers and urgent clinical red flags helps readers ask sharper questions of a licensed physician instead of chasing unproven supplements.`,
             ],
-      svgDiagramKind: diagramKindForSection(nextTopic.sectionId),
+      svgDiagramKind:
+        nextTopic.subTopic ? "dynamic-evidence-schematic" : diagramKindForSection(nextTopic.sectionId),
       visualGallery: fallbackVisuals,
       viralAudit: {
         vlogsAndShortsReviewed: Math.max(combinedVideos.length, topicVideos.length, 24),
@@ -476,6 +568,13 @@ export async function runDailyHealthVlogSynthesis(options?: {
             ? llmSynthesis.claims
             : [
                 {
+                  claim: "Tracking concrete triggers, timing, and symptom patterns improves clinical conversations.",
+                  verdict: "Supported",
+                  critique:
+                    "Structured symptom diaries and objective baseline habits are strongly supported across primary care and behavioral medicine.",
+                  evidenceStrength: "High (RCT / CDC / Meta-Analysis)",
+                },
+                {
                   claim: `A single viral hack or over-the-counter supplement resolves ${nextTopic.title} overnight.`,
                   verdict: "Unproven Marketing",
                   critique:
@@ -487,13 +586,6 @@ export async function runDailyHealthVlogSynthesis(options?: {
                   verdict: "Dangerous Myth",
                   critique:
                     "Masking persistent symptoms with unverified routines can delay evaluation of treatable clinical deficiencies or conditions.",
-                  evidenceStrength: "High (RCT / CDC / Meta-Analysis)",
-                },
-                {
-                  claim: "Tracking concrete triggers, timing, and symptom patterns improves clinical conversations.",
-                  verdict: "Supported",
-                  critique:
-                    "Structured symptom diaries and objective baseline habits are strongly supported across primary care and behavioral medicine.",
                   evidenceStrength: "High (RCT / CDC / Meta-Analysis)",
                 },
               ],
@@ -548,6 +640,12 @@ export async function runDailyHealthVlogSynthesis(options?: {
             mechanism: "Reduces autonomic and circadian noise that amplifies both physical and cognitive symptoms.",
             evidenceNote: "High-grade meta-analytic support across body and mind endpoints.",
           },
+          {
+            title: "Review Progress & Refine After 4 Weeks",
+            action: "Reassess symptom frequency after consistent baseline changes and escalate persistent issues promptly.",
+            mechanism: "Prevents lingering with ineffective routines while celebrating real improvements.",
+            evidenceNote: "Evidence-based primary care follow-up standard.",
+          },
         ],
         whatToAvoid: [
           {
@@ -555,8 +653,12 @@ export async function runDailyHealthVlogSynthesis(options?: {
             whyHarmful: "Unregulated supplements lack efficacy proof and can cause liver, kidney, or drug-interaction harm.",
           },
           {
-            mythAction: "Stopping prescribed medication based on a YouTube vlog",
+            mythAction: "Stopping prescribed medication based on an online video",
             whyHarmful: "Abrupt discontinuation of clinical therapy can trigger rebound or life-threatening complications.",
+          },
+          {
+            mythAction: "Delaying physician evaluation when symptoms worsen or persist beyond 3 weeks",
+            whyHarmful: "Early clinical evaluation leads to simpler, faster, safer treatment.",
           },
         ],
         consultDoctorWhen: [
@@ -569,12 +671,21 @@ export async function runDailyHealthVlogSynthesis(options?: {
       references: fallbackRefs,
     };
 
-    const updatedDynamic: DynamicAtlasDoc = {
-      entries: [newEntry, ...existingDynamic.filter((e) => e.slug !== newEntry.slug)].slice(0, 120),
-      updatedAt: now,
-    };
-    await writeDoc(DYNAMIC_ATLAS_DOC, updatedDynamic, { compact: true });
+    newlyBuiltEntries.push(newEntry);
+    synthesizedSlugs.push(newEntry.slug);
     synthesizedSlug = newEntry.slug;
+  }
+
+  if (newlyBuiltEntries.length > 0) {
+    await appendDynamicEntriesToShards(newlyBuiltEntries, now);
+    try {
+      await pushIndexNow(
+        [absUrl("/health"), ...synthesizedSlugs.map((s) => absUrl(`/health/${s}`))],
+        { note: `health-atlas-batch-${synthesizedSlugs.length}` },
+      );
+    } catch {
+      // non-fatal instant indexing notification
+    }
   }
 
   const nextLedger: HealthVlogScanLedger = {
@@ -592,6 +703,7 @@ export async function runDailyHealthVlogSynthesis(options?: {
     ran: true,
     videosScanned: combinedVideos.length,
     synthesizedSlug,
+    synthesizedSlugs,
     pubmedRefsFound,
     visualsFound,
   };
