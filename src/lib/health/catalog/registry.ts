@@ -437,6 +437,27 @@ export function mergeHealthAtlasEntries(
   return [...bySlug.values()];
 }
 
+export interface TruthScorecardCounts {
+  supported: number;
+  overhyped: number;
+  mythsAndUnproven: number;
+}
+
+/** Compute Concept 5 stamped Truth Scorecard counters from audited viral claims. */
+export function computeTruthScorecard(
+  claims: readonly HealthAtlasEntry["viralAudit"]["claims"][number][],
+): TruthScorecardCounts {
+  let supported = 0;
+  let overhyped = 0;
+  let mythsAndUnproven = 0;
+  for (const c of claims) {
+    if (c.verdict === "Supported") supported += 1;
+    else if (c.verdict === "Nuanced / Overhyped") overhyped += 1;
+    else mythsAndUnproven += 1;
+  }
+  return { supported, overhyped, mythsAndUnproven };
+}
+
 export function findHealthEntryBySlug(
   slug: string,
   dynamicEntries: readonly HealthAtlasEntry[] = [],

@@ -29,6 +29,30 @@ export type ViralClaimVerdict =
 
 export type LikelihoodTier = "more-likely" | "contextual" | "less-likely-urgent";
 
+export type ConceptFiveStepIconKind =
+  | "tweezers-up"
+  | "phone-calendar"
+  | "clock-meat"
+  | "boot-spray"
+  | "sleep-airway"
+  | "sunlight-clock"
+  | "water-salt"
+  | "oil-bottle"
+  | "water-filter"
+  | "glass-heat"
+  | "vagus-sigh"
+  | "podium-speak"
+  | "scarf-team"
+  | "focus-timer"
+  | "boundary-shield"
+  | "doctor-check";
+
+export interface ConceptFiveShortStep {
+  stepTitle: string;
+  iconKind: ConceptFiveStepIconKind;
+  summary: string;
+}
+
 export interface HealthSectionMeta {
   id: HealthSectionId;
   wing: HealthWing;
@@ -102,6 +126,10 @@ export interface HealthAtlasEntry {
   readMinutes: number;
   trendingBadge: string;
   origin: "curated-flagship" | "daily-synthesis";
+  consumerHeadline?: string;
+  heroScaleBadge?: string;
+  actionStripTitle?: string;
+  shortSteps?: ConceptFiveShortStep[];
   symptomKeywords: string[];
   ourUnderstanding: string[];
   svgDiagramKind: HealthSvgDiagramKind;

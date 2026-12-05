@@ -12,6 +12,31 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     readMinutes: 8,
     trendingBadge: "118 Viral Shorts Audited · High Debate",
     origin: "curated-flagship",
+    consumerHeadline: "ARE SEED OILS REALLY 'TOXIC SLUDGE' IN HUMAN TRIALS?",
+    heroScaleBadge: "15+ Human RCTs Audited",
+    actionStripTitle: "4 EVIDENCE-BASED OIL RULES",
+    shortSteps: [
+      {
+        stepTitle: "Default to EVOO",
+        iconKind: "oil-bottle",
+        summary: "Use extra-virgin olive oil & avocado oil for everyday cooking and high polyphenol value.",
+      },
+      {
+        stepTitle: "Cut Deep-Fried UPFs",
+        iconKind: "boundary-shield",
+        summary: "Skip repeatedly reheated restaurant fryers and packaged snacks — the real metabolic culprit.",
+      },
+      {
+        stepTitle: "Add Fatty Fish 2x/Wk",
+        iconKind: "clock-meat",
+        summary: "Raise EPA/DHA directly via salmon or sardines rather than stressing trace salad dressing oil.",
+      },
+      {
+        stepTitle: "Check ApoB & LDL-C",
+        iconKind: "doctor-check",
+        summary: "Verify fasting lipids 8–12 weeks after any high-butter or tallow diet experiment.",
+      },
+    ],
     symptomKeywords: [
       "seed oils",
       "canola oil",
@@ -261,6 +286,31 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     readMinutes: 7,
     trendingBadge: "94 Viral Videos Audited · Emerging Research",
     origin: "curated-flagship",
+    consumerHeadline: "CAN $2,000 CLINICS REALLY 'WASH' MICROPLASTICS FROM BLOOD?",
+    heroScaleBadge: ">90% Cut via Filtered Tap",
+    actionStripTitle: "4 PROVEN EXPOSURE CUTS",
+    shortSteps: [
+      {
+        stepTitle: "Never Heat Plastic",
+        iconKind: "glass-heat",
+        summary: "Move leftovers to glass or ceramic before microwaving — cuts thermal shedding orders of magnitude.",
+      },
+      {
+        stepTitle: "Filter Tap in Steel",
+        iconKind: "water-filter",
+        summary: "Replace bottled water with NSF carbon/RO filtered tap in glass or stainless steel.",
+      },
+      {
+        stepTitle: "Skip Nylon Tea Bags",
+        iconKind: "boundary-shield",
+        summary: "Use loose-leaf tea, hardwood/steel cutting boards, and weekly HEPA vacuuming.",
+      },
+      {
+        stepTitle: "Skip $2k Blood-Wash",
+        iconKind: "doctor-check",
+        summary: "Zero RCTs prove plastic apheresis or detox gummies work; focus on core vascular markers.",
+      },
+    ],
     symptomKeywords: [
       "microplastics",
       "nanoplastics",
@@ -507,6 +557,31 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     readMinutes: 7,
     trendingBadge: "112 Viral Shorts Audited · Safety Warning",
     origin: "curated-flagship",
+    consumerHeadline: "DOES MOUTH TAPING FIX SNORING — OR BLOCK YOUR AIRWAY?",
+    heroScaleBadge: "Screen STOP-BANG First",
+    actionStripTitle: "4 SAFE SLEEP AIRWAY STEPS",
+    shortSteps: [
+      {
+        stepTitle: "Clear the Nose First",
+        iconKind: "sleep-airway",
+        summary: "Use saline rinse, nasal strips, allergy control, and side-sleeping — never seal an obstructed airway.",
+      },
+      {
+        stepTitle: "10m Morning Sunlight",
+        iconKind: "sunlight-clock",
+        summary: "Get outdoor light within 60 minutes of waking to lock circadian melatonin timing naturally.",
+      },
+      {
+        stepTitle: "Modest Magnesium Only",
+        iconKind: "water-salt",
+        summary: "Prioritize dietary magnesium or modest 100–250mg glycinate only if deficient and approved.",
+      },
+      {
+        stepTitle: "Test for Sleep Apnea",
+        iconKind: "doctor-check",
+        summary: "Loud snoring, gasping, or morning headaches warrant a physician home sleep apnea test.",
+      },
+    ],
     symptomKeywords: [
       "mouth taping",
       "mouth tape sleep",

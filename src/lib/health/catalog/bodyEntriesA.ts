@@ -12,6 +12,31 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     readMinutes: 9,
     trendingBadge: "Rising US Vector Alert · 108 Shorts Audited",
     origin: "curated-flagship",
+    consumerHeadline: "IS WHAT YOUTUBE SAYS ABOUT THIS WHITE-STAR TICK TRUE?",
+    heroScaleBadge: "Actual Size: 3mm · Adult ♀",
+    actionStripTitle: "4 STEPS IF BITTEN",
+    shortSteps: [
+      {
+        stepTitle: "Tweezers Straight Up",
+        iconKind: "tweezers-up",
+        summary: "Grasp close to skin with fine tweezers and pull evenly upward — zero twisting or heat.",
+      },
+      {
+        stepTitle: "Photo & Date",
+        iconKind: "phone-calendar",
+        summary: "Snap a close dorsal photo and mark the bite date for a 30-day symptom log.",
+      },
+      {
+        stepTitle: "Watch 2–6h Meat Clock",
+        iconKind: "clock-meat",
+        summary: "Note delayed hives, swelling, or GI cramps 2–6 hours after beef, pork, lamb, or dairy.",
+      },
+      {
+        stepTitle: "Permethrin Boots",
+        iconKind: "boot-spray",
+        summary: "Treat hiking boots, socks & pants with 0.5% permethrin + use DEET/picaridin on skin.",
+      },
+    ],
     symptomKeywords: [
       "lone star tick",
       "tick with white star on back",
@@ -287,6 +312,31 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     readMinutes: 7,
     trendingBadge: "110 Viral Shorts Audited · Symptom Decoder",
     origin: "curated-flagship",
+    consumerHeadline: "IS MORNING FACIAL PUFFINESS REALLY 'TOXIC CORTISOL FACE'?",
+    heroScaleBadge: "Normal Peak: 30–45m Post-Wake",
+    actionStripTitle: "4 STEPS TO DE-PUFF SAFELY",
+    shortSteps: [
+      {
+        stepTitle: "Cut Late Salt & Alcohol",
+        iconKind: "water-salt",
+        summary: "Audit evening sodium and alcohol for 7 days — the #1 driver of overnight facial fluid shift.",
+      },
+      {
+        stepTitle: "Cool Compress + Walk",
+        iconKind: "sunlight-clock",
+        summary: "Use a cool cloth for 2 minutes plus upright morning movement to drain pooled interstitial fluid.",
+      },
+      {
+        stepTitle: "Check Allergies First",
+        iconKind: "sleep-airway",
+        summary: "Address nasal allergies or sinus congestion instead of buying unproven 'adrenal cocktails.'",
+      },
+      {
+        stepTitle: "Verify Real Labs",
+        iconKind: "doctor-check",
+        summary: "If swelling never fades, ask a physician for TSH, kidney, or validated endocrinology panels.",
+      },
+    ],
     symptomKeywords: [
       "cortisol face",
       "puffy face morning",

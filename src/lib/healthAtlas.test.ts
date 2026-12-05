@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   FLAGSHIP_HEALTH_ENTRIES,
   UPCOMING_HEALTH_TOPICS,
+  computeTruthScorecard,
   findHealthEntryBySlug,
   searchHealthDictionary,
 } from "./health/catalog/registry";
@@ -22,6 +23,16 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
 
   for (const entry of FLAGSHIP_HEALTH_ENTRIES) {
     assert.ok(entry.slug.length > 5);
+    assert.ok(entry.consumerHeadline && entry.consumerHeadline.length >= 20, `${entry.slug} needs Concept 5 headline`);
+    assert.ok(entry.heroScaleBadge && entry.heroScaleBadge.length >= 5, `${entry.slug} needs Concept 5 hero badge`);
+    assert.ok(entry.actionStripTitle && entry.actionStripTitle.length >= 8, `${entry.slug} needs Concept 5 actionStripTitle`);
+    assert.equal(entry.shortSteps?.length, 4, `${entry.slug} needs 4 Concept 5 shortSteps`);
+    const sc = computeTruthScorecard(entry.viralAudit.claims);
+    assert.equal(
+      sc.supported + sc.overhyped + sc.mythsAndUnproven,
+      entry.viralAudit.claims.length,
+      `${entry.slug} truth scorecard must sum to total audited claims`,
+    );
     assert.ok(entry.ourUnderstanding.length >= 3, `${entry.slug} needs >=3 synthesis paragraphs`);
     assert.ok(entry.visualGallery.length >= 3, `${entry.slug} needs >=3 verified images`);
     for (const img of entry.visualGallery) {

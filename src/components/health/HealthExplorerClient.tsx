@@ -27,12 +27,14 @@ export function HealthExplorerClient({
   entries,
   initialSection = "all",
   initialWing = "all",
+  initialQuery = "",
 }: {
   entries: HealthAtlasEntry[];
   initialSection?: HealthSectionId | "all";
   initialWing?: HealthWing | "all";
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [wing, setWing] = useState<HealthWing | "all">(initialWing);
   const [sectionId, setSectionId] = useState<HealthSectionId | "all">(initialSection);
 

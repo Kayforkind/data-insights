@@ -12,6 +12,31 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     readMinutes: 8,
     trendingBadge: "106 Viral Vlogs Audited · Executive Strategy",
     origin: "curated-flagship",
+    consumerHeadline: "DO 'POWER POSES' WORK — OR HOW DOES REAL CONFIDENCE FORM?",
+    heroScaleBadge: "10-Sec Vagal Brake",
+    actionStripTitle: "4 HIGH-STAKES ROOM MOVES",
+    shortSteps: [
+      {
+        stepTitle: "2 Physiological Sighs",
+        iconKind: "vagus-sigh",
+        summary: "Double nasal inhale + slow extended exhale triggers the vagal heart-rate brake in 10 seconds.",
+      },
+      {
+        stepTitle: "Lead With BLUF + 3",
+        iconKind: "podium-speak",
+        summary: "State your headline recommendation first, give 3 crisp reasons, then stop speaking.",
+      },
+      {
+        stepTitle: "Pause 1.5 Seconds",
+        iconKind: "focus-timer",
+        summary: "Count silently before answering tough challenges to kill defensive speed-talking.",
+      },
+      {
+        stepTitle: "6-Week Graded Reps",
+        iconKind: "phone-calendar",
+        summary: "Log 1 structured speaking rep weekly — mastery experiences drop amygdala threat far more than hype.",
+      },
+    ],
     symptomKeywords: [
       "confidence",
       "executive presence",
@@ -259,6 +284,31 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     readMinutes: 8,
     trendingBadge: "98 Leadership Vlogs Audited · Team Systems",
     origin: "curated-flagship",
+    consumerHeadline: "DOES FEAR OR PSYCHOLOGICAL SAFETY BUILD STRONGER TEAMS?",
+    heroScaleBadge: "-66% Turnover Intent",
+    actionStripTitle: "4 LEADERSHIP OPERATING RULES",
+    shortSteps: [
+      {
+        stepTitle: "Use Private SBI Feedback",
+        iconKind: "scarf-team",
+        summary: "Name Situation → Behavior → Impact privately within 48h to protect status while keeping standards high.",
+      },
+      {
+        stepTitle: "Delegate the 'How'",
+        iconKind: "boundary-shield",
+        summary: "Write clear outcomes, guardrails, and deadlines — then step back to unlock team autonomy.",
+      },
+      {
+        stepTitle: "Reward Early Bad News",
+        iconKind: "podium-speak",
+        summary: "Publicly thank the first teammate who surfaces a risk so defects emerge while still cheap to fix.",
+      },
+      {
+        stepTitle: "Weekly Top-3 Reset",
+        iconKind: "phone-calendar",
+        summary: "Name Top 3 priorities and explicitly pause 2 items every Monday to kill hidden context-switching.",
+      },
+    ],
     symptomKeywords: [
       "leadership",
       "leadership roles",
@@ -507,6 +557,31 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     readMinutes: 7,
     trendingBadge: "124 Viral Shorts Audited · Productivity Science",
     origin: "curated-flagship",
+    consumerHeadline: "CAN A 48-HOUR 'DOPAMINE DETOX' ACTUALLY RESET YOUR BRAIN?",
+    heroScaleBadge: "90-Min Ultradian Block",
+    actionStripTitle: "4 DEEP-FOCUS PROTOCOLS",
+    shortSteps: [
+      {
+        stepTitle: "Zero Morning Scroll",
+        iconKind: "boundary-shield",
+        summary: "Keep your phone out of reach for the first 60–90 minutes so meaningful work feels engaging.",
+      },
+      {
+        stepTitle: "2-Min Starter Step",
+        iconKind: "focus-timer",
+        summary: "Shrink dreaded work into a tiny physical opening step so action triggers Zeigarnik momentum.",
+      },
+      {
+        stepTitle: "90m Block + Real Rest",
+        iconKind: "sunlight-clock",
+        summary: "Single-task for 90 minutes, then take a 15-minute screen-free walk or eyes-closed NSDR.",
+      },
+      {
+        stepTitle: "Sleep Before Nootropics",
+        iconKind: "sleep-airway",
+        summary: "Protect 7.5–8h of sleep first to restore striatal D2/D3 dopamine receptor sensitivity.",
+      },
+    ],
     symptomKeywords: [
       "dopamine detox",
       "no motivation",
@@ -755,6 +830,31 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     readMinutes: 8,
     trendingBadge: "102 Viral Vlogs Audited · Stress Biology",
     origin: "curated-flagship",
+    consumerHeadline: "WHY DON'T WEEKEND BREAKS CURE REAL OCCUPATIONAL BURNOUT?",
+    heroScaleBadge: "3-Part Maslach Triad",
+    actionStripTitle: "4 STRUCTURAL RECOVERY STEPS",
+    shortSteps: [
+      {
+        stepTitle: "Cut 20% Workload First",
+        iconKind: "boundary-shield",
+        summary: "Drop or renegotiate low-leverage recurring meetings before adding more self-care chores.",
+      },
+      {
+        stepTitle: "Hard Evening Cutoff",
+        iconKind: "phone-calendar",
+        summary: "Silence work notifications after hours so vagal recovery and overnight HRV can rebound.",
+      },
+      {
+        stepTitle: "25m Aerobic Walk",
+        iconKind: "vagus-sigh",
+        summary: "Complete the physical stress cycle with moderate movement — zero work podcasts in your ears.",
+      },
+      {
+        stepTitle: "Rule Out Labs & Mood",
+        iconKind: "doctor-check",
+        summary: "Check CBC/ferritin, TSH, B12, vitamin D and screen honestly for depression with a clinician.",
+      },
+    ],
     symptomKeywords: [
       "burnout",
       "exhausted after sleep",

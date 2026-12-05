@@ -24,13 +24,18 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 type Props = {
-  searchParams: Promise<{ section?: string | string[]; wing?: string | string[] }>;
+  searchParams: Promise<{
+    section?: string | string[];
+    wing?: string | string[];
+    q?: string | string[];
+  }>;
 };
 
 export default async function HealthAtlasHubPage({ searchParams }: Props) {
   const sp = await searchParams;
   const rawSection = Array.isArray(sp.section) ? sp.section[0] : sp.section;
   const rawWing = Array.isArray(sp.wing) ? sp.wing[0] : sp.wing;
+  const rawQuery = (Array.isArray(sp.q) ? sp.q[0] : sp.q) ?? "";
 
   const validSection: HealthSectionId | "all" = HEALTH_SECTIONS.some((s) => s.id === rawSection)
     ? (rawSection as HealthSectionId)
@@ -150,6 +155,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
           entries={entries}
           initialSection={validSection}
           initialWing={validWing}
+          initialQuery={rawQuery.trim()}
         />
 
         {/* Holistic 2-Wing / 8-Section Architecture Directory */}
