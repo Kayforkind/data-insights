@@ -2,8 +2,12 @@ import { BODY_ENTRIES_A } from "./bodyEntriesA";
 import { BODY_ENTRIES_B } from "./bodyEntriesB";
 import { MIND_ENTRIES } from "./mindEntries";
 import batch01Raw from "../batches/batch-01.json";
+import batch02Raw from "../batches/batch-02.json";
 import { inferSubTopicForEntry } from "../taxonomy";
-import { MASTER_HEALTH_TOPIC_BLUEPRINTS } from "../topicBlueprint800";
+import {
+  MASTER_HEALTH_TOPIC_BLUEPRINTS,
+  interleaveTopicsBySubTopic,
+} from "../topicBlueprint800";
 import type {
   HealthAtlasEntry,
   HealthSectionId,
@@ -13,12 +17,14 @@ import type {
 } from "../types";
 
 const BATCH_01_ENTRIES = batch01Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_02_ENTRIES = batch02Raw as unknown as readonly HealthAtlasEntry[];
 
 export const FLAGSHIP_HEALTH_ENTRIES: readonly HealthAtlasEntry[] = [
   ...BODY_ENTRIES_A,
   ...BODY_ENTRIES_B,
   ...MIND_ENTRIES,
   ...BATCH_01_ENTRIES,
+  ...BATCH_02_ENTRIES,
 ];
 
 const FLAGSHIP_SLUG_SET = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.slug));
@@ -28,7 +34,9 @@ const FLAGSHIP_SLUG_SET = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.slug));
  * Body & Mind, excluding slugs already shipped in static flagship batches.
  */
 export const UPCOMING_HEALTH_TOPICS: readonly QueuedHealthTopic[] =
-  MASTER_HEALTH_TOPIC_BLUEPRINTS.filter((t) => !FLAGSHIP_SLUG_SET.has(t.slug));
+  interleaveTopicsBySubTopic(
+    MASTER_HEALTH_TOPIC_BLUEPRINTS.filter((t) => !FLAGSHIP_SLUG_SET.has(t.slug)),
+  );
 
 export function mergeHealthAtlasEntries(
   dynamicEntries: readonly HealthAtlasEntry[] = [],

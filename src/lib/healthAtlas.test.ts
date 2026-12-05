@@ -40,11 +40,11 @@ function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
   assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
 }
 
-test("Health & Mind Atlas ships 39 complete flagship dossiers (9 original + 30 Batch #1) across all 8 sections", () => {
+test("Health & Mind Atlas ships 69 complete flagship dossiers (9 original + 30 Batch #1 + 30 Batch #2) across all 8 sections and 16 sub-topics", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
   assert.equal(HEALTH_SUBTOPICS.length, 16);
-  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 39);
+  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 69);
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
   assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
   assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
@@ -115,8 +115,16 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
     `Expected >= 800 unique blueprint topics, got ${MASTER_HEALTH_TOPIC_BLUEPRINTS.length}`,
   );
   assert.ok(
-    UPCOMING_HEALTH_TOPICS.length >= 770,
-    `Expected >= 770 remaining queued topics after Batch #1, got ${UPCOMING_HEALTH_TOPICS.length}`,
+    UPCOMING_HEALTH_TOPICS.length >= 760,
+    `Expected >= 760 remaining queued topics after Batch #2, got ${UPCOMING_HEALTH_TOPICS.length}`,
+  );
+
+  // Verify round-robin interleaving across all 16 sub-topics for balanced future batches
+  const firstSliceSubTopics = new Set(UPCOMING_HEALTH_TOPICS.slice(0, 16).map((t) => t.subTopic));
+  assert.equal(
+    firstSliceSubTopics.size,
+    16,
+    `Expected upcoming queue to cover all 16 sub-topics in first 16 entries, got ${firstSliceSubTopics.size}`,
   );
 
   const uniqueSlugs = new Set(MASTER_HEALTH_TOPIC_BLUEPRINTS.map((t) => t.slug));
@@ -131,7 +139,7 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
   }
 });
 
-test("searchHealthDictionary ranks original & Batch #1 entries and filters by subTopic cleanly", () => {
+test("searchHealthDictionary ranks original, Batch #1, and Batch #2 entries and filters by subTopic cleanly", () => {
   const tickHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "tick with white star on back hives after beef");
   assert.equal(tickHits[0]?.entry.slug, "lone-star-tick-alpha-gal-heartland-guide");
 
@@ -144,14 +152,23 @@ test("searchHealthDictionary ranks original & Batch #1 entries and filters by su
   const imposterHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "imposter syndrome promotion feel like fraud");
   assert.equal(imposterHits[0]?.entry.slug, "imposter-syndrome-new-role-promotion-evidence-guide");
 
+  const apobHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "apob vs ldl cholesterol heart attack risk");
+  assert.equal(apobHits[0]?.entry.slug, "apob-vs-ldl-cholesterol-heart-risk-explained");
+
+  const pfasHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "pfas forever chemicals reverse osmosis water filter nonstick");
+  assert.equal(pfasHits[0]?.entry.slug, "pfas-forever-chemicals-water-filters-nonstick");
+
+  const salaryHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "salary negotiation anchoring counteroffer");
+  assert.equal(salaryHits[0]?.entry.slug, "salary-negotiation-anchoring-evidence-guide");
+
   const hairSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "hair-scalp" });
-  assert.equal(hairSubOnly.length, 3);
+  assert.equal(hairSubOnly.length, 5);
 
   const teethSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "teeth-oral" });
-  assert.equal(teethSubOnly.length, 4);
+  assert.equal(teethSubOnly.length, 6);
 
   const mindOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { wing: "mind" });
-  assert.equal(mindOnly.length, 9);
+  assert.equal(mindOnly.length, 17);
   assert.ok(mindOnly.every((h) => h.entry.wing === "mind"));
 });
 

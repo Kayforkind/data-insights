@@ -80,7 +80,35 @@ for (const f of blueprintFiles) {
   }
 }
 
-const remaining = allTopics.filter((t) => !shippedSlugs.has(t.slug));
+function roundRobinBySubTopic(topics) {
+  const buckets = new Map();
+  const order = [];
+  for (const t of topics) {
+    const key = t.subTopic || "general";
+    if (!buckets.has(key)) {
+      buckets.set(key, []);
+      order.push(key);
+    }
+    buckets.get(key).push(t);
+  }
+  const interleaved = [];
+  let round = 0;
+  while (true) {
+    let added = false;
+    for (const key of order) {
+      const list = buckets.get(key);
+      if (round < list.length) {
+        interleaved.push(list[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round += 1;
+  }
+  return interleaved;
+}
+
+const remaining = roundRobinBySubTopic(allTopics.filter((t) => !shippedSlugs.has(t.slug)));
 const nextBatch = remaining.slice(0, count);
 
 console.log(`Health & Mind Atlas 800+ Continuous Batch Planner`);
