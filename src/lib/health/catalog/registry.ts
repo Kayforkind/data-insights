@@ -7,6 +7,11 @@ import batch03Raw from "../batches/batch-03.json";
 import batch04Raw from "../batches/batch-04.json";
 import batch05Raw from "../batches/batch-05.json";
 import batch06Raw from "../batches/batch-06.json";
+import batch07Raw from "../batches/batch-07.json";
+import batch08Raw from "../batches/batch-08.json";
+import batch09Raw from "../batches/batch-09.json";
+import batch10Raw from "../batches/batch-10.json";
+import batch11Raw from "../batches/batch-11.json";
 import {
   MASTER_HEALTH_TOPIC_BLUEPRINTS,
   interleaveTopicsBySubTopic,
@@ -29,6 +34,11 @@ const BATCH_03_ENTRIES = batch03Raw as unknown as readonly HealthAtlasEntry[];
 const BATCH_04_ENTRIES = batch04Raw as unknown as readonly HealthAtlasEntry[];
 const BATCH_05_ENTRIES = batch05Raw as unknown as readonly HealthAtlasEntry[];
 const BATCH_06_ENTRIES = batch06Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_07_ENTRIES = batch07Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_08_ENTRIES = batch08Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_09_ENTRIES = batch09Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_10_ENTRIES = batch10Raw as unknown as readonly HealthAtlasEntry[];
+const BATCH_11_ENTRIES = batch11Raw as unknown as readonly HealthAtlasEntry[];
 
 export const FLAGSHIP_HEALTH_ENTRIES: readonly HealthAtlasEntry[] = [
   ...BODY_ENTRIES_A,
@@ -40,6 +50,11 @@ export const FLAGSHIP_HEALTH_ENTRIES: readonly HealthAtlasEntry[] = [
   ...BATCH_04_ENTRIES,
   ...BATCH_05_ENTRIES,
   ...BATCH_06_ENTRIES,
+  ...BATCH_07_ENTRIES,
+  ...BATCH_08_ENTRIES,
+  ...BATCH_09_ENTRIES,
+  ...BATCH_10_ENTRIES,
+  ...BATCH_11_ENTRIES,
 ];
 
 const FLAGSHIP_SLUG_SET = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.slug));

@@ -40,11 +40,11 @@ function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
   assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
 }
 
-test("Health & Mind Atlas ships 189 complete flagship dossiers (9 original + Batches #1–#6) across all 8 sections and 16 sub-topics", () => {
+test("Health & Mind Atlas ships 339 complete flagship dossiers (9 original + Batches #1–#11) across all 8 sections and 16 sub-topics", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
   assert.equal(HEALTH_SUBTOPICS.length, 16);
-  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 189);
+  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 339);
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
   assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
   assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
@@ -115,8 +115,8 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
     `Expected >= 800 unique blueprint topics, got ${MASTER_HEALTH_TOPIC_BLUEPRINTS.length}`,
   );
   assert.ok(
-    UPCOMING_HEALTH_TOPICS.length >= 640,
-    `Expected >= 640 remaining queued topics after Batch #6, got ${UPCOMING_HEALTH_TOPICS.length}`,
+    UPCOMING_HEALTH_TOPICS.length >= 490,
+    `Expected >= 490 remaining queued topics after Batch #11, got ${UPCOMING_HEALTH_TOPICS.length}`,
   );
 
   // Verify round-robin interleaving across all 16 sub-topics for balanced future batches
@@ -179,14 +179,29 @@ test("searchHealthDictionary ranks original, Batch #1, Batch #2, and Batch #3 en
   const radonHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "radon gas basement lung cancer testing");
   assert.equal(radonHits[0]?.entry.slug, "radon-gas-basement-lung-cancer-testing-guide");
 
+  const melasmaHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "melasma heat visible light tinted iron oxide spf");
+  assert.equal(melasmaHits[0]?.entry.slug, "melasma-heat-visible-light-tinted-iron-oxide-spf");
+
+  const netiHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "sinus pressure neti pot distilled water safety");
+  assert.equal(netiHits[0]?.entry.slug, "sinus-pressure-neti-pot-distilled-water-safety");
+
+  const hibiscusHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "hibiscus tea systolic blood pressure clinical trials");
+  assert.equal(hibiscusHits[0]?.entry.slug, "hibiscus-tea-systolic-blood-pressure-trials");
+
+  const shilajitHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "shilajit resin testosterone heavy metals lead");
+  assert.equal(shilajitHits[0]?.entry.slug, "shilajit-resin-testosterone-heavy-metals-audit");
+
+  const lpaHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "high lipoprotein a genetic cholesterol action plan");
+  assert.equal(lpaHits[0]?.entry.slug, "high-lpa-genetic-cholesterol-action-plan");
+
   const hairSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "hair-scalp" });
-  assert.equal(hairSubOnly.length, 13);
+  assert.equal(hairSubOnly.length, 22);
 
   const teethSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "teeth-oral" });
-  assert.equal(teethSubOnly.length, 14);
+  assert.equal(teethSubOnly.length, 23);
 
   const mindOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { wing: "mind" });
-  assert.equal(mindOnly.length, 45);
+  assert.equal(mindOnly.length, 85);
   assert.ok(mindOnly.every((h) => h.entry.wing === "mind"));
 });
 
