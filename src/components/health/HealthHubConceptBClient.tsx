@@ -13,7 +13,7 @@ import {
 import {
   computeTruthScorecard,
   searchHealthDictionary,
-} from "@/lib/health/catalog/registry";
+} from "@/lib/health/search";
 import type {
   HealthAtlasEntry,
   HealthSectionId,

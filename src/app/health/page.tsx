@@ -13,6 +13,7 @@ import {
   sectionMetaFor,
 } from "@/lib/health/taxonomy";
 import { mergeHealthAtlasEntries } from "@/lib/health/catalog/registry";
+import { toHealthHubClientEntry } from "@/lib/health/search";
 import { readDynamicHealthEntries } from "@/lib/health/dailyPipeline";
 import { readArchiveStories } from "@/lib/storyArchive";
 import { storyPath } from "@/lib/storySlug";
@@ -139,7 +140,7 @@ export default async function HealthAtlasHubPage({ searchParams }: Props) {
 
       {/* Hub Concept B Interactive Body & Brain Map Hero + Popular Claims Strip + Full Visual Directory */}
       <HealthHubConceptBClient
-        entries={entries}
+        entries={entries.map(toHealthHubClientEntry)}
         auditClips={auditClips}
         totalRefs={totalRefs}
         initialSection={validSection}

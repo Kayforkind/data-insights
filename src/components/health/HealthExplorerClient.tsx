@@ -8,7 +8,7 @@ import {
   QUICK_SYMPTOM_CHIPS,
   sectionMetaFor,
 } from "@/lib/health/taxonomy";
-import { searchHealthDictionary } from "@/lib/health/catalog/registry";
+import { searchHealthDictionary } from "@/lib/health/search";
 import type {
   HealthAtlasEntry,
   HealthSectionId,

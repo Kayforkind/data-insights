@@ -40,11 +40,11 @@ function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
   assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
 }
 
-test("Health & Mind Atlas ships 99 complete flagship dossiers (9 original + 30 Batch #1 + 30 Batch #2 + 30 Batch #3) across all 8 sections and 16 sub-topics", () => {
+test("Health & Mind Atlas ships 189 complete flagship dossiers (9 original + Batches #1–#6) across all 8 sections and 16 sub-topics", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
   assert.equal(HEALTH_SUBTOPICS.length, 16);
-  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 99);
+  assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 189);
   assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
   assertValidPublicJpeg("/about/about-observatory-hero.jpg", "About page observatory hero");
   assertValidPublicJpeg("/about/about-synthesis-craft.jpg", "About page synthesis craft");
@@ -115,8 +115,8 @@ test("Master 800+ Health & Mind Topic Blueprint contains >= 800 unique slugs cov
     `Expected >= 800 unique blueprint topics, got ${MASTER_HEALTH_TOPIC_BLUEPRINTS.length}`,
   );
   assert.ok(
-    UPCOMING_HEALTH_TOPICS.length >= 730,
-    `Expected >= 730 remaining queued topics after Batch #3, got ${UPCOMING_HEALTH_TOPICS.length}`,
+    UPCOMING_HEALTH_TOPICS.length >= 640,
+    `Expected >= 640 remaining queued topics after Batch #6, got ${UPCOMING_HEALTH_TOPICS.length}`,
   );
 
   // Verify round-robin interleaving across all 16 sub-topics for balanced future batches
@@ -170,14 +170,23 @@ test("searchHealthDictionary ranks original, Batch #1, Batch #2, and Batch #3 en
   const habitHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "21 days habit myth 66 days lally ucl study");
   assert.equal(habitHits[0]?.entry.slug, "habit-formation-66-days-not-21-lally-study");
 
+  const saunaHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "sauna longevity heat shock cardiovascular");
+  assert.equal(saunaHits[0]?.entry.slug, "sauna-longevity-heat-shock-cardiovascular-audit");
+
+  const shinglesHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "shingles early tingling rash 72 hour antiviral");
+  assert.equal(shinglesHits[0]?.entry.slug, "shingles-early-tingling-rash-72-hour-antiviral");
+
+  const radonHits = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "radon gas basement lung cancer testing");
+  assert.equal(radonHits[0]?.entry.slug, "radon-gas-basement-lung-cancer-testing-guide");
+
   const hairSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "hair-scalp" });
-  assert.equal(hairSubOnly.length, 7);
+  assert.equal(hairSubOnly.length, 13);
 
   const teethSubOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { subTopic: "teeth-oral" });
-  assert.equal(teethSubOnly.length, 8);
+  assert.equal(teethSubOnly.length, 14);
 
   const mindOnly = searchHealthDictionary(FLAGSHIP_HEALTH_ENTRIES, "", { wing: "mind" });
-  assert.equal(mindOnly.length, 25);
+  assert.equal(mindOnly.length, 45);
   assert.ok(mindOnly.every((h) => h.entry.wing === "mind"));
 });
 
