@@ -14,6 +14,9 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "DO 'POWER POSES' WORK — OR HOW DOES REAL CONFIDENCE FORM?",
     heroScaleBadge: "10-Sec Vagal Brake",
+    heroImageUrl: "/health-atlas/heroes/hero-executive-confidence.jpg",
+    heroImageAlt:
+      "Composed executive seated calmly at a sunlit walnut-and-glass boardroom table with a delicate translucent gold-and-cyan vagal-to-prefrontal neural ribbon",
     actionStripTitle: "4 HIGH-STAKES ROOM MOVES",
     shortSteps: [
       {
@@ -286,6 +289,9 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "DOES FEAR OR PSYCHOLOGICAL SAFETY BUILD STRONGER TEAMS?",
     heroScaleBadge: "-66% Turnover Intent",
+    heroImageUrl: "/health-atlas/heroes/hero-leadership-scarf.jpg",
+    heroImageAlt:
+      "Sunlit Nordic-modern strategy round-table with five aligned collaborators beneath five translucent geometric light ribbons converging into a balanced central prism",
     actionStripTitle: "4 LEADERSHIP OPERATING RULES",
     shortSteps: [
       {
@@ -559,6 +565,9 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "CAN A 48-HOUR 'DOPAMINE DETOX' ACTUALLY RESET YOUR BRAIN?",
     heroScaleBadge: "90-Min Ultradian Block",
+    heroImageUrl: "/health-atlas/heroes/hero-dopamine-focus.jpg",
+    heroImageAlt:
+      "Sunlit minimalist oak desk with open blank cream notebook, matte-black fountain pen, brushed-brass desk timer, green tea, cyan focus wave, and screen-down phone set far aside",
     actionStripTitle: "4 DEEP-FOCUS PROTOCOLS",
     shortSteps: [
       {
@@ -832,6 +841,9 @@ export const MIND_ENTRIES: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "WHY DON'T WEEKEND BREAKS CURE REAL OCCUPATIONAL BURNOUT?",
     heroScaleBadge: "3-Part Maslach Triad",
+    heroImageUrl: "/health-atlas/heroes/hero-burnout-recovery.jpg",
+    heroImageAlt:
+      "Restorative dawn pine-trail artwork showing jagged crimson stress waves behind a calm walker dissolving into smooth sunlit emerald harmonic waves ahead",
     actionStripTitle: "4 STRUCTURAL RECOVERY STEPS",
     shortSteps: [
       {

@@ -22,10 +22,11 @@ export function HealthImageFigure({
 }) {
   const [stage, setStage] = useState<"direct" | "proxy" | "fallback">("direct");
 
+  const isLocalStatic = asset.url.startsWith("/");
   const resolvedSrc =
     stage === "direct"
       ? asset.url
-      : stage === "proxy"
+      : stage === "proxy" && !isLocalStatic
         ? `/api/img?u=${encodeURIComponent(asset.url)}`
         : null;
 
@@ -40,7 +41,9 @@ export function HealthImageFigure({
             loading={priority ? "eager" : "lazy"}
             referrerPolicy="no-referrer"
             onError={() =>
-              setStage((prev) => (prev === "direct" ? "proxy" : "fallback"))
+              setStage((prev) =>
+                prev === "direct" && !isLocalStatic ? "proxy" : "fallback",
+              )
             }
             className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           />

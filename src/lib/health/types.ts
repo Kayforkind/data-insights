@@ -128,6 +128,8 @@ export interface HealthAtlasEntry {
   origin: "curated-flagship" | "daily-synthesis";
   consumerHeadline?: string;
   heroScaleBadge?: string;
+  heroImageUrl?: string;
+  heroImageAlt?: string;
   actionStripTitle?: string;
   shortSteps?: ConceptFiveShortStep[];
   symptomKeywords: string[];

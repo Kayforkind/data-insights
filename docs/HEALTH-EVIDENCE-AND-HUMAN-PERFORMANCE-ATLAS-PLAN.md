@@ -60,3 +60,22 @@ Consumers search health symptoms, insect bites, supplement myths, confidence tac
   - *Nutrition & Metabolism:* Berberine vs GLP-1 "Nature's Ozempic" Claims; Apple Cider Vinegar Glucose Hacks; Creatine Monohydrate for Cognition & Aging; Raw Milk vs Pasteurization Evidence; Intermittent Fasting & Muscle Retention; Artificial Sweeteners & Gut Microbiome; Electrolytes & Sodium Myths; Collagen Peptides vs Dietary Protein.
   - *Sleep & Longevity:* Blue-Light Glasses vs Lux Intensity; Cold Plunge Timing & Muscle Hypertrophy Blunting; Zone 2 Cardio & VO2 Max Longevity Curves; Melatonin Overdosing (0.3mg vs 10mg Gummies); Creatine + Sleep Deprivation Recovery.
   - *Confidence, Leadership, Motivation & Stress:* Imposter Syndrome in Senior Technical Roles; Recovering After Public Speaking Blunders; Giving Hard Feedback Without Triggering Defensiveness; Managing Up to Volatile Executives; Negotiating Compensation Without Anchor Collapse; Overcoming Chronic Procrastination & Perfectionism; Managing Information Overload & Doomscrolling; Rebuilding Identity & Confidence After a Layoff; High-Trust Asynchronous Leadership; Deep Work for Neurodivergent Brains; Breathwork (Box Breathing vs Physiological Sigh vs Wim Hof Safety).
+
+
+---
+
+## 5. Locked Design System & Standing Nano Banana Visual Craft Mandate (Locked 2026-12-05)
+
+1. **Main `/health` Hub — LOCKED to Hub Concept B (*Interactive Body & Brain Map Triage Hub*):**
+   - Daylight editorial paper canvas (`#FCFCFA`) with crisp `#18181B` `2px` ink borders and hard editorial offset shadows (`shadow-[4px_4px_0px_#18181B]`) matching Concept 5.
+   - Left Hero Stage: Bespoke text-free Nano Banana bioluminescent dual torso + sagittal brain anatomical plate (`/health-atlas/hub-body-mind-map.jpg`) overlaid with 8 clickable interactive HTML/React zone pin pills (`Skin & Bites`, `Airways & Sleep`, `Gut & Diet`, `Stress Hormones`, `Confidence`, `Leadership`, `Deep Focus`, `Burnout`) and precision SVG leader dots (`HealthHubConceptBClient.tsx`).
+   - Right Hero Stage: Live-filtering **Matched Evidence Dossiers** Concept-5-styled cards showing each dossier's bespoke Nano Banana studio thumbnail, concise headline, and stamped `SUPPORTED` / `MYTHS` scorecard pills.
+   - Signature Middle Strip: **`LIVE DAILY AUDIT: 100 YOUTUBE SHORTS SCANNED`** with playable YouTube audit thumbnails linking directly into each dossier's `#viral-audit` breakdown.
+
+2. **Individual `/health/[slug]` Pages — LOCKED to Concept 5 (*Wired × Examine.com Visual Magazine*):**
+   - 50/50 asymmetric bordered hero with bold consumer headline + perforated green/amber/crimson Truth Scorecard on the left and a bespoke `16:9` Nano Banana studio editorial hero (`/health-atlas/heroes/hero-*.jpg`) on the right.
+   - Preserves all verified Wikimedia Commons clinical/macro photographs inside Section 05 (`#visual-plates`) alongside the precision inline SVG mechanism diagram.
+
+3. **Standing Visual Craft Law Going Forward (All Future Pages & Dossiers):**
+   - Every new flagship page, section hub, or Health & Mind dossier MUST pair real verified evidence photography with bespoke **text-free 16:9 Nano Banana / `image-generator` museum-grade editorial artwork**.
+   - Mandatory QA Pipeline: Visually inspect every generated image via `read_file` (confirming zero unwanted embedded text, clean Steelyard balance, and zero visual defects), optimize via `sharp` (`1440×810`, `mozjpeg` quality `86`, verified `0xFFD8..0xFFD9`), and serve directly from Cloudflare Static Assets (`public/health-atlas/` or route-specific `public/` asset folders) at `\$0` Worker CPU overhead.

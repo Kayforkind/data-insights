@@ -14,6 +14,9 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "IS WHAT YOUTUBE SAYS ABOUT THIS WHITE-STAR TICK TRUE?",
     heroScaleBadge: "Actual Size: 3mm · Adult ♀",
+    heroImageUrl: "/health-atlas/heroes/hero-lone-star-tick.jpg",
+    heroImageAlt:
+      "Studio macro illustration of an adult female Lone Star tick displaying the distinctive white star spot on its reddish-brown back beside a golden sesame seed for 3mm scale on warm linen",
     actionStripTitle: "4 STEPS IF BITTEN",
     shortSteps: [
       {
@@ -314,6 +317,9 @@ export const BODY_ENTRIES_A: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "IS MORNING FACIAL PUFFINESS REALLY 'TOXIC CORTISOL FACE'?",
     heroScaleBadge: "Normal Peak: 30–45m Post-Wake",
+    heroImageUrl: "/health-atlas/heroes/hero-cortisol-face.jpg",
+    heroImageAlt:
+      "Daylight editorial portrait beside morning window light paired with a chilled glass of water and cool ivory linen compress on travertine stone",
     actionStripTitle: "4 STEPS TO DE-PUFF SAFELY",
     shortSteps: [
       {

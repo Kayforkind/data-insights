@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   FLAGSHIP_HEALTH_ENTRIES,
   UPCOMING_HEALTH_TOPICS,
@@ -10,11 +12,24 @@ import {
 import { HEALTH_SECTIONS, HEALTH_WINGS } from "./health/taxonomy";
 import { isWorkersRuntime } from "./scheduler";
 
+function assertValidPublicJpeg(publicRelativeUrl: string, label: string) {
+  assert.ok(publicRelativeUrl.startsWith("/health-atlas/"), `${label} must live under /health-atlas/`);
+  const diskPath = path.join(process.cwd(), "public", publicRelativeUrl.replace(/^\//, ""));
+  assert.ok(fs.existsSync(diskPath), `${label} missing on disk at ${diskPath}`);
+  const buf = fs.readFileSync(diskPath);
+  assert.ok(buf.length > 20_000, `${label} unexpectedly small (${buf.length} bytes)`);
+  assert.equal(buf[0], 0xff, `${label} missing JPEG SOI byte 0`);
+  assert.equal(buf[1], 0xd8, `${label} missing JPEG SOI byte 1`);
+  assert.equal(buf[buf.length - 2], 0xff, `${label} missing JPEG EOI byte -2`);
+  assert.equal(buf[buf.length - 1], 0xd9, `${label} missing JPEG EOI byte -1`);
+}
+
 test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sections and 2 wings", () => {
   assert.equal(HEALTH_WINGS.length, 2);
   assert.equal(HEALTH_SECTIONS.length, 8);
   assert.equal(FLAGSHIP_HEALTH_ENTRIES.length, 9);
   assert.ok(UPCOMING_HEALTH_TOPICS.length >= 35, "Expected deep queued expansion roadmap");
+  assertValidPublicJpeg("/health-atlas/hub-body-mind-map.jpg", "Hub Concept B anatomical plate");
 
   const coveredSections = new Set(FLAGSHIP_HEALTH_ENTRIES.map((e) => e.sectionId));
   for (const sec of HEALTH_SECTIONS) {
@@ -25,6 +40,9 @@ test("Health & Mind Atlas ships 9 complete flagship dossiers across all 8 sectio
     assert.ok(entry.slug.length > 5);
     assert.ok(entry.consumerHeadline && entry.consumerHeadline.length >= 20, `${entry.slug} needs Concept 5 headline`);
     assert.ok(entry.heroScaleBadge && entry.heroScaleBadge.length >= 5, `${entry.slug} needs Concept 5 hero badge`);
+    assert.ok(entry.heroImageUrl, `${entry.slug} needs bespoke Nano Banana heroImageUrl`);
+    assert.ok(entry.heroImageAlt && entry.heroImageAlt.length >= 20, `${entry.slug} needs heroImageAlt`);
+    assertValidPublicJpeg(entry.heroImageUrl, `${entry.slug} bespoke hero`);
     assert.ok(entry.actionStripTitle && entry.actionStripTitle.length >= 8, `${entry.slug} needs Concept 5 actionStripTitle`);
     assert.equal(entry.shortSteps?.length, 4, `${entry.slug} needs 4 Concept 5 shortSteps`);
     const sc = computeTruthScorecard(entry.viralAudit.claims);

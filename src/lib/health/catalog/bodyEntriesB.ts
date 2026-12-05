@@ -14,6 +14,9 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "ARE SEED OILS REALLY 'TOXIC SLUDGE' IN HUMAN TRIALS?",
     heroScaleBadge: "15+ Human RCTs Audited",
+    heroImageUrl: "/health-atlas/heroes/hero-seed-oils.jpg",
+    heroImageAlt:
+      "Editorial split still-life contrasting fresh emerald extra-virgin olive oil, olives, and seeds in daylight against a dark commercial deep-fryer basket steaming over reused oil",
     actionStripTitle: "4 EVIDENCE-BASED OIL RULES",
     shortSteps: [
       {
@@ -288,6 +291,9 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "CAN $2,000 CLINICS REALLY 'WASH' MICROPLASTICS FROM BLOOD?",
     heroScaleBadge: ">90% Cut via Filtered Tap",
+    heroImageUrl: "/health-atlas/heroes/hero-microplastics.jpg",
+    heroImageAlt:
+      "Borosilicate glass carafe and brushed steel water tumbler paired with a circular dark-field microscopy inset illuminating glowing microplastic fragments",
     actionStripTitle: "4 PROVEN EXPOSURE CUTS",
     shortSteps: [
       {
@@ -559,6 +565,9 @@ export const BODY_ENTRIES_B: readonly HealthAtlasEntry[] = [
     origin: "curated-flagship",
     consumerHeadline: "DOES MOUTH TAPING FIX SNORING — OR BLOCK YOUR AIRWAY?",
     heroScaleBadge: "Screen STOP-BANG First",
+    heroImageUrl: "/health-atlas/heroes/hero-mouth-taping-sleep.jpg",
+    heroImageAlt:
+      "Calm side-sleeping profile on slate-blue linen in twilight-to-dawn gradient with a luminous translucent cyan airflow ribbon gliding unobstructed through the nasal passage",
     actionStripTitle: "4 SAFE SLEEP AIRWAY STEPS",
     shortSteps: [
       {

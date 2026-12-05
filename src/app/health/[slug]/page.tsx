@@ -119,7 +119,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${entry.title} — Health & Mind Atlas`,
     description: entry.subtitle,
     path: `/health/${entry.slug}`,
-    ogImage: entry.visualGallery[0]?.url,
+    ogImage: entry.heroImageUrl ?? entry.visualGallery[0]?.url,
   });
 }
 
@@ -134,6 +134,9 @@ export default async function HealthEntryDetailPage({ params }: Props) {
   const scorecard = computeTruthScorecard(entry.viralAudit.claims);
   const actionSteps = resolveActionSteps(entry);
   const heroPhoto = entry.visualGallery[0];
+  const heroSrc = entry.heroImageUrl ?? heroPhoto?.url ?? null;
+  const heroAlt = entry.heroImageAlt ?? heroPhoto?.alt ?? entry.title;
+  const usesBespokeStudioHero = Boolean(entry.heroImageUrl);
   const displayHeadline = entry.consumerHeadline || entry.title.toUpperCase();
   const heroBadge = entry.heroScaleBadge || `${entry.viralAudit.vlogsAndShortsReviewed} Shorts Audited`;
   const stripHeading = entry.actionStripTitle || "4 EVIDENCE-BACKED STEPS";
@@ -198,7 +201,10 @@ export default async function HealthEntryDetailPage({ params }: Props) {
         url: absUrl("/methodology"),
       },
       citation: entry.references.map((r) => r.url),
-      image: entry.visualGallery.map((v) => v.url),
+      image: [
+        ...(entry.heroImageUrl ? [absUrl(entry.heroImageUrl)] : []),
+        ...entry.visualGallery.map((v) => (v.url.startsWith("/") ? absUrl(v.url) : v.url)),
+      ],
     },
     {
       "@context": "https://schema.org",
@@ -331,36 +337,50 @@ export default async function HealthEntryDetailPage({ params }: Props) {
             </div>
           </div>
 
-          {/* Right Hero Column: Crisp Studio Specimen / Reference Photograph + Scale Pill */}
-          <div className="relative flex min-h-[290px] flex-col justify-between bg-[#F3F2EC] p-5 sm:p-8">
-            <div className="relative flex-1 overflow-hidden rounded-xl border-2 border-[#18181B] bg-white shadow-[4px_4px_0px_#18181B]">
-              {heroPhoto ? (
+          {/* Right Hero Column: Bespoke Nano Banana Studio Artwork + Scale Pill */}
+          <div className="relative flex flex-col justify-between bg-[#F3F2EC] p-5 sm:p-8">
+            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border-2 border-[#18181B] bg-[#081121] shadow-[4px_4px_0px_#18181B]">
+              {heroSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={heroPhoto.url}
-                  alt={heroPhoto.alt}
+                  src={heroSrc}
+                  alt={heroAlt}
                   loading="eager"
-                  referrerPolicy="no-referrer"
-                  className="h-full max-h-[390px] w-full object-cover"
+                  referrerPolicy={usesBespokeStudioHero ? undefined : "no-referrer"}
+                  className="h-full w-full object-cover"
                 />
               ) : null}
               <span className="absolute bottom-3 right-3 rounded-full border-[1.5px] border-[#18181B] bg-white/95 px-3.5 py-1 text-xs font-extrabold text-[#121212] shadow-sm backdrop-blur-xs">
                 {heroBadge}
               </span>
             </div>
-            {heroPhoto ? (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52525B]">
-                <span className="line-clamp-1 font-medium">{heroPhoto.caption}</span>
-                <a
-                  href={heroPhoto.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-2"
-                >
-                  {heroPhoto.credit} ↗
-                </a>
-              </div>
-            ) : null}
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52525B]">
+              {usesBespokeStudioHero ? (
+                <>
+                  <span className="line-clamp-1 font-medium">
+                    Editorial Studio Artwork · Navigators Health &amp; Mind Visual Desk
+                  </span>
+                  <a
+                    href="#visual-plates"
+                    className="shrink-0 font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-2 hover:text-[#E11D48]"
+                  >
+                    {entry.visualGallery.length} Clinical Reference Photos ↓
+                  </a>
+                </>
+              ) : heroPhoto ? (
+                <>
+                  <span className="line-clamp-1 font-medium">{heroPhoto.caption}</span>
+                  <a
+                    href={heroPhoto.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 font-bold text-[#121212] underline decoration-[#E11D48] underline-offset-2"
+                  >
+                    {heroPhoto.credit} ↗
+                  </a>
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -697,7 +717,7 @@ export default async function HealthEntryDetailPage({ params }: Props) {
         </section>
 
         {/* 4. Analytical Mechanism Diagram + Multi-Photo Gallery */}
-        <section className="space-y-5">
+        <section id="visual-plates" className="space-y-5">
           <div>
             <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#2563EB]">
               05 · ANALYTICAL MECHANISM DIAGRAM &amp; PHOTO GALLERY
